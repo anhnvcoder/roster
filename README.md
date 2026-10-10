@@ -215,6 +215,9 @@ nhau bằng `after:`. File sinh ra trong lúc chạy (cache, log, coverage) ph�
   `git commit/push/reset/rebase`, và trừ khi project, profile, vai hoặc card ghi `sandbox: false`,
   chạy trong sandbox của Claude Code: lệnh shell chỉ ghi được trong project và thư mục tạm, vẫn tới
   được database trên localhost. Sandbox chỉ áp cho lệnh shell, không áp cho công cụ sửa file.
+  Toolchain cần ghi cache ngoài project hoặc kiểm chứng chỉ TLS của macOS thì không chạy được trong
+  sandbox: Go báo `operation not permitted` ở `~/Library/Caches/go-build` và lỗi x509 khi tải module
+  (thử ngày 2026-10-11). Project kiểu đó đặt `"sandbox": false` trong `.roster.json`.
 - **codex:** với sandbox thì `-s workspace-write` có mạng; không thì theo `~/.codex/config.toml`.
 - **pi:** không có sandbox; `doctor` và `--dry-run` có cảnh báo.
 - **Sau mỗi lần chạy, mọi engine:** file sửa ngoài `owns` (kể cả file bị ignore như `.env`) hoặc

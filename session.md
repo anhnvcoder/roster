@@ -60,7 +60,10 @@ until you report it.
 - Read results from the card's Result and Blockers, never from the worker's reply.
 - Name a `tier:` only when you know better than the staffing model; a named tier is never moved.
 - A card whose commands the sandbox blocks (a headless browser, a video renderer) gets
-  `sandbox: false` in its frontmatter; do not turn the sandbox off for the whole project.
+  `sandbox: false` in its frontmatter; do not turn the sandbox off for the whole project unless
+  most cards need it. Go cannot build or download modules inside the sandbox (its caches live
+  outside the project, and macOS certificate checks are blocked), so a Go project sets
+  `"sandbox": false` in `.roster.json`.
 
 ## When the user says who should work
 
