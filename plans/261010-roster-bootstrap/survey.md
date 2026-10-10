@@ -104,3 +104,12 @@ Nguồn: `GET https://openrouter.ai/api/v1/models` (public, không gửi key) v�
 nằm trong `plan.md`. Số đo §7 (Sonnet 5.5 so với Opus 5.5, 3 trial mỗi ô): dev 34/34 ở cả hai, giá
 $0.33 so với $0.83; reviewer 7/7 ở cả hai, $0.36 so với $0.93. Đổi effort của dev không làm thay đổi
 chất lượng.
+
+## Cập nhật sau `roster doctor` (bước 6)
+
+`GET /models` trên gateway (danh sách thật, thay cho các ID đã suy ra lúc khảo sát):
+- `subscription-agent` (Claude): claude-fable-5, claude-fable-5-1, claude-haiku-4-5, claude-opus-4-8,
+  claude-opus-5, claude-opus-5-5, claude-sonnet-4-6, claude-sonnet-5, claude-gw-zai-…
+  → **không có `claude-sonnet-5-5`**. Assumed: `company.sonnet = claude-sonnet-5` (sonnet mới nhất có trên gateway).
+- `codex/v1`: chỉ có `gpt-5.6-sol` → `company-codex.sol = gpt-5.6-sol` (thay cho `gpt-6.1-sol`, giá trị
+  lấy từ `tui.model_availability_nux`, vốn không có trên gateway).

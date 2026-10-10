@@ -116,3 +116,22 @@ def ask(data: dict, spec: str, prompt: str, stdin_text: str = "", effort: str | 
     note(" · ".join(p for p in (f"# {r.label}", f"{time.monotonic() - started:.1f}s",
                                 usage_line(resp)) if p))
     return 0
+
+
+def list_models(cfg: dict, env: dict, timeout: float = 5) -> list[str]:
+    """Model ids the provider lists (GET /models); costs no tokens."""
+    base = cfg["base_url"].rstrip("/")
+    headers = {"Authorization": f"Bearer {env[cfg['key_env']]}"}
+    url = f"{base}/models"
+    if cfg["api"] == "anthropic":
+        headers["anthropic-version"] = ANTHROPIC_VERSION
+        url = f"{base}/v1/models"
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            data = json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        raise HttpError(f"GET {url} answered {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise HttpError(f"GET {url}: {getattr(exc, 'reason', exc)}") from None
+    return [m.get("id") for m in data.get("data", []) if isinstance(m, dict)]

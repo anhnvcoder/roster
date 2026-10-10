@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import config, http_call, project, runner
+from . import config, doctor, http_call, project, runner
 from .card import CardError
 from .config import ConfigError
 
@@ -42,6 +42,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("prompt", nargs="?", default="")
     p.add_argument("--effort")
     p.add_argument("--json", action="store_true", help="print the whole response")
+
+    p = sub.add_parser("doctor", help="check CLIs, keys, providers and what the profile resolves to")
+    p.add_argument("--profile", help="check this profile instead of the configured one")
     return ap
 
 
@@ -57,6 +60,8 @@ def main(argv: list[str] | None = None) -> int:
             return project.build(Path.cwd())
         if args.cmd == "remove":
             return project.remove(Path.cwd())
+        if args.cmd == "doctor":
+            return doctor.doctor(config.load(Path.cwd(), args.profile))
         if args.cmd == "ask":
             stdin_text = "" if sys.stdin.isatty() else sys.stdin.read()
             return http_call.ask(config.load(Path.cwd()).data, args.model, args.prompt, stdin_text,

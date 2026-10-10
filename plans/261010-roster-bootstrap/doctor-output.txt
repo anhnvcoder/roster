@@ -1,0 +1,35 @@
+CLIs
+  ✓ claude 2.1.296 (Claude Code)
+  ✓ codex codex-cli 0.160.0
+  ✓ pi 1.0.2
+Claude login (what a claude/max worker gets)
+  ✓ claude.ai · subscription max
+  ! ANTHROPIC_API_KEY is set in this shell; a plain `claude -p` would use it instead of the subscription. roster removes it from max workers.
+Providers
+  max · api anthropic
+    CLI login (only engine claude can use it)
+  company · api anthropic
+    ✓ $CODEX_API_KEY is set
+    ✓ GET models: 9 listed
+    ✓ model opus = claude-opus-5-5
+    ✓ model sonnet = claude-sonnet-5
+  company-codex · api openai
+    ✓ $CODEX_API_KEY is set
+    ✓ GET models: 1 listed
+    ✓ model sol = gpt-5.6-sol
+    ✓ codex provider 'gw' declared in ~/.codex/config.toml
+  openrouter · api openai
+    ✓ $OPENROUTER_API_KEY is set
+    ✓ GET models: 458 listed
+    ✓ model deepseek = deepseek/deepseek-v4-flash
+    ✗ model jev: no id yet
+    ✓ pi auth check openrouter: ready
+Profile default (global roster.json)
+  ✓ lead: claude/max/opus:high
+    env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL claude -p --model opus --effort high --permission-mode bypassPermissions --output-format stream-json --verbose --append-system-prompt-file '<prompt>' 'Card: <card>'
+  ✓ reviewer: claude/max/opus:high
+    env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL claude -p --model opus --effort high --permission-mode bypassPermissions --output-format stream-json --verbose --append-system-prompt-file '<prompt>' 'Card: <card>'
+  ✓ dev: claude/max/sonnet:medium
+    env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL claude -p --model sonnet --effort medium --permission-mode bypassPermissions --output-format stream-json --verbose --append-system-prompt-file '<prompt>' 'Card: <card>'
+  ✓ tester: claude/max/sonnet:medium
+    env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL claude -p --model sonnet --effort medium --permission-mode bypassPermissions --output-format stream-json --verbose --append-system-prompt-file '<prompt>' 'Card: <card>'
