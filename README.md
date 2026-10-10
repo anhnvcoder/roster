@@ -70,6 +70,7 @@ Anh: "dùng roster cho …"
 ⑤ reviewer security  Opus 5.5 xhigh          Sol 6.1 xhigh
            judgment  Opus 5.5 high           Sol 6.1 high
            pattern   Sonnet 5.5 high         Sol 6.1 medium
+                     + reviewer của profile khác khi anh bảo (--also <profile>), chạy song song
  │
  ├─ approve ─────────────────────────────────▶ ⑦
  ▼  changes-requested
@@ -112,6 +113,7 @@ lệnh sau đó) hoặc thêm cờ vào đúng một lệnh.
 | "card này / review này / lead dùng company codex" | `--engine codex --provider company-codex --model sol` cho đúng lệnh đó |
 | "review bằng Fable" | `roster review <card> --model fable` |
 | "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (qua gateway: `--also company-codex`) |
+| "review chéo bằng codex", "thêm reviewer codex" | `roster review <dev card> --also codex-sub` cho card anh nêu, không nêu thì card `security` |
 
 Không có câu nào trong số đó thì roster chỉ dùng `claude-sub`.
 
@@ -235,7 +237,11 @@ roster tự lo những gì code làm được:
   `review: none` thì bỏ qua, trừ khi gate hay `--level` đòi.
 
 Review lần sau của cùng card chuyển kết quả cũ xuống mục `## Previous review`, và reviewer nói từng
-phát hiện cũ đã sửa chưa. Reviewer soi 5 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
+phát hiện cũ đã sửa chưa. Muốn review chéo (Claude viết, Codex review cùng): `--also <profile>` thêm
+reviewer ngồi ghế cùng mức của profile đó (`--also codex-sub` với card `security` là Sol xhigh),
+chạy song song, card riêng `<id>-review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
+sửa nhận phát hiện của mọi reviewer đòi sửa. Chưa bật tự động: chờ eval cho thấy reviewer codex bắt
+được lỗi mà Claude bỏ sót. Reviewer soi 5 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
 performance, phạm vi. Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,
 `--effort` cho riêng lệnh đó.
 
@@ -334,7 +340,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 | Lệnh | Việc |
 |---|---|
 | `roster run <role> <card> [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
-| `roster review <card> [--level L] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch (`--also` thêm advisor của profile P) |
+| `roster review <card> [--level L] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch; `--also` thêm reviewer/advisor của profile P |
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, trạng thái, thời gian, chi phí; cộng tổng |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
 | `roster doctor [--profile P] [--live] [-v]` | tóm tắt: công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm, id model, chuỗi dự phòng và lệnh của worker |

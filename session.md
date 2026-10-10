@@ -40,7 +40,10 @@ until you report it.
 5. **Review.** `roster review <dev card>` writes `<id>-review.md` and runs it on the seat the
    card's risk calls for (a security tag, otherwise the higher of the gate and the card's own
    `review:` line; write `review: judgment` in a card when you know it needs one). Do not write
-   reviewer cards yourself and do not pick the reviewer's model.
+   reviewer cards yourself and do not pick the reviewer's model. When the user asks for a second
+   reviewer, `--also <profile>` adds one on that profile's seat for the same level, side by side,
+   in `<id>-review-<profile>.md`. The card passes when every reviewer approves; a fix round gets
+   the findings of every reviewer that asked for changes.
 6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
@@ -82,6 +85,7 @@ Turn what the user says into config, and say back what you set:
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |
 | "do this card / this review / the plan with company codex", "card này dùng company codex", "lead dùng company claude" | `--engine codex --provider company-codex --model sol` (company claude: `--provider company-claude`) on that one `roster run` or `roster review`; a named provider skips staffing |
 | "review this with Fable", "dùng Fable review" | `roster review <card> --model fable` for that one review; naming it outright lifts the guard, so do it only when the user named Fable |
+| "also have Codex review", "review chéo bằng codex", "thêm reviewer codex" | `roster review <dev card> --also codex-sub` (company gateway: `--also company-codex`; Claude as the second reviewer when the run is on codex: `--also claude-sub`), for the cards the user named or, if they did not say, the cards tagged `security`; only if `allow_providers` allows it |
 | "also have Astra critique the plan", "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (Astra on the ChatGPT login; on the company gateway: `--also company-codex`; Fable when the run is on codex: `--also claude-sub`), if `allow_providers` allows that provider; otherwise say it does not |
 
 This can change at any point of a session: `run.json` applies to every command after you write

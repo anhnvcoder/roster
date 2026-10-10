@@ -39,8 +39,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--level", choices=["judgment", "pattern"], help="review at this level regardless of the card")
     add_override_flags(p)  # who reviews, named outright (e.g. --model fable, --provider company-claude)
     p.add_argument("--also", action="append", default=[], metavar="PROFILE",
-                   help="a lead card only: this profile's advisor critiques the plan too, side by side, "
-                        "in its own card (e.g. --also codex-sub for Astra); repeatable")
+                   help="this profile reviews too (an advisor, for a lead card), on its own seat for the "
+                        "same level, side by side, in its own card (e.g. --also codex-sub); repeatable")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
 
     p = sub.add_parser("label", help="keep a real card as a labelled case in this project's eval sets")
