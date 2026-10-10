@@ -187,6 +187,10 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
         except ConfigError as exc:
             note += f" · {'seat' if seat else 'tier'} {tier} unavailable here ({exc}); using the role's default"
     r = r or config.resolve(cfg.data, role, override, tags)
+    if str(meta.get("sandbox", "")).lower() in ("false", "off", "no"):
+        for step in (r, *r.fallbacks):  # this card only, e.g. one that has to run a headless browser
+            step.sandbox = False
+        note = f"{note} · sandbox off (card)" if note else "sandbox off (card)"
     root = cfg.project_root
     paths = run_paths(root, card_path, card_id)
     prompt = compose_prompt(role)
@@ -238,6 +242,9 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         out(f"{job.card_id} {role} → refused: attempts {job.meta.get('attempts')}, the "
             f"{MAX_ATTEMPTS - 1} fix rounds are used up; decide what happens to this card")
         return 3
+    added = carry_review(job)
+    if added:
+        job.staffing = f"{job.staffing} · {added}" if job.staffing else added
     outcome = execute(job)
     line = outcome.line()
     if role == "dev" and outcome.status == "done":
@@ -248,6 +255,30 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     return 0 if outcome.status == "done" else 1
 
 
+def carry_review(job: Job) -> str:
+    """Before a fix round: copy the findings of the card's last review into the card under
+    "## Fix round N — review findings", when that review asked for changes after the card's last
+    run and the round has no such section yet. Returns a note for the summary, or ''."""
+    review = job.card_path.with_name(f"{job.card_path.stem}-review.md")
+    rounds = attempts_of(job.meta)
+    if not rounds or not review.is_file():
+        return ""
+    meta, body = card.read(review)
+    findings = "\n".join(ln for ln in card.section(body, "## Result").split("\n")
+                         if not ln.strip().startswith("<!--")).strip()
+    if (meta.get("status") != "done" or not VERDICT_CHANGES.match(findings)
+            or str(meta.get("updated", "")) <= str(job.meta.get("updated", ""))):
+        return ""
+    text = job.card_path.read_text(encoding="utf-8")
+    if re.search(rf"^## Fix round {rounds}\b", text, re.M):
+        return ""
+    before = "## Read first" if re.search(r"^## Read first\s*$", text, re.M) else "## Result"
+    card.set_section(job.card_path, f"## Fix round {rounds} — review findings (from `{review.name}`)",
+                     findings, before=before)
+    return f"review findings added (fix round {rounds})"
+
+
+VERDICT_CHANGES = re.compile(r"Verdict:\s*(changes-requested|revise)\b", re.I)
 FINISHED = ("done", "blocked", "failed")
 # A worker still running this long after its card is finished (and unchanged) is held open by
 # something it started, such as a command waiting on input or a background job: it is stopped.
@@ -371,8 +402,10 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     before, head_before = snapshot(root, repos), heads_of(repos)
     started = time.monotonic()
     r, cmd, hops, reason, stopped = job.resolved, job.cmd, [], None, False
-    paths.log.write_text(f"# roster run {job.role} {card_rel} · {r.label} (profile {r.profile}) · "
-                         f"{card.now_utc()}\n", encoding="utf-8")
+    log_start = paths.log.stat().st_size if paths.log.is_file() else 0
+    with open(paths.log, "a", encoding="utf-8") as log:  # earlier runs of the card stay above
+        log.write(("\n" if log_start else "") + f"# roster run {job.role} {card_rel} · {r.label} "
+                  f"(profile {r.profile}) · {card.now_utc()}\n")
     while True:
         paths.last_message.unlink(missing_ok=True)
         offset = paths.log.stat().st_size
@@ -441,10 +474,16 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
         card.add_blocker(job.card_path, f"roster: the worker changed git history ({where})")
         status = "failed"
         owns_note += " · HEAD MOVED"
-    # a model does not know the time; the card gets the real one
-    card.set_fields(job.card_path, {"status": status, "updated": card.now_utc()})
+    # a model does not know the time; the card gets the real one. A run that stopped blocked
+    # asked a question: it is not a fix round, so it does not count towards the limit.
+    fields = {"status": status, "updated": card.now_utc()}
+    if status == "blocked":
+        fields["attempts"] = attempts_of(job.meta)
+    card.set_fields(job.card_path, fields)
+    with open(paths.log, "a", encoding="utf-8") as log:
+        log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
 
-    output = read_output(r.engine, paths.log.read_text(encoding="utf-8", errors="replace"),
+    output = read_output(r.engine, paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace"),
                          paths.last_message)
     return Outcome(job, r, status, proc.returncode, check_reply(output.reply, status), owns_note,
                    seconds, output, hops, stopped)
@@ -550,8 +589,10 @@ def _events(text: str):
 
 def read_output(engine: str, text: str, last_message: Path) -> Output:
     """The worker's last message, cost, tokens and model, from each engine's own output format.
-    Costs and tokens add up over every attempt in `text`; the reply is the last one."""
+    Costs and tokens add up over every process in `text` (fallback hops, earlier runs); the reply
+    is the last one."""
     out = Output()
+    sessions: dict[str, dict] = {}  # claude: the last result of each session
 
     def add(**tokens):
         for key, value in tokens.items():
@@ -564,13 +605,10 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
             if kind == "system" and event.get("subtype") == "init":
                 out.model_seen = event.get("model")
             elif kind == "result":
+                # a session that is woken again (a background job ended) reports a second
+                # result whose cost and usage include the first
                 out.reply = event.get("result") or ""
-                if event.get("total_cost_usd") is not None:
-                    out.cost_usd = (out.cost_usd or 0) + event["total_cost_usd"]
-                u = event.get("usage") or {}
-                add(input=u.get("input_tokens"), output=u.get("output_tokens"),
-                    cache_read=u.get("cache_read_input_tokens"),
-                    cache_write=u.get("cache_creation_input_tokens"))
+                sessions[event.get("session_id") or f"#{len(sessions)}"] = event
         elif engine == "codex" and kind == "turn.completed" and isinstance(event.get("usage"), dict):
             u = event["usage"]
             add(input=u.get("input_tokens"), output=u.get("output_tokens"),
@@ -587,6 +625,12 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
                 cache_write=u.get("cacheWrite"))
             if (u.get("cost") or {}).get("total") is not None:
                 out.cost_usd = (out.cost_usd or 0) + u["cost"]["total"]
+    for event in sessions.values():
+        if event.get("total_cost_usd") is not None:
+            out.cost_usd = (out.cost_usd or 0) + event["total_cost_usd"]
+        u = event.get("usage") or {}
+        add(input=u.get("input_tokens"), output=u.get("output_tokens"),
+            cache_read=u.get("cache_read_input_tokens"), cache_write=u.get("cache_creation_input_tokens"))
     if engine == "codex" and last_message.is_file():
         out.reply = last_message.read_text(encoding="utf-8")
     return out

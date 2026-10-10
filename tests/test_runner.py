@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -189,6 +190,66 @@ class RunnerTest(RunnerBase):
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
         self.assertIn("# roster: stopped the worker, still running 1s after it finished the card", log)
 
+    def test_a_blocked_run_is_not_a_fix_round(self):
+        code, _, _ = self.run_card("blocked")
+        self.assertEqual((code, self.meta()["status"], self.meta()["attempts"]), (1, "blocked", "0"))
+        self.run_card("done")
+        self.assertEqual(self.meta()["attempts"], "1")
+
+    def review_says(self, result, updated="2026-02-01T00:00:00Z"):
+        self.card.write_text(CARD.format(attempts=1).replace("status: todo", "status: done"))
+        self.card.with_name("T-1-review.md").write_text(
+            f"---\nid: T-1-review\nrole: reviewer\nstatus: done\nupdated: {updated}\nattempts: 1\n"
+            f"owns: []\n---\n# T-1-review\n\n## Result\n{result}\n<!-- worker: at most 15 lines -->\n")
+
+    def test_review_findings_go_into_the_card_for_its_fix_round(self):
+        self.review_says("Verdict: changes-requested\nP1 src/a.py:1 — off by one — 2 → 3")
+        code, out, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+        self.assertIn("→ done · review findings added (fix round 1) · reply ok", out)
+        _, body = card.read(self.card)
+        heading = "## Fix round 1 — review findings (from `T-1-review.md`)"
+        self.assertEqual(card.section(body, heading),
+                         "Verdict: changes-requested\nP1 src/a.py:1 — off by one — 2 → 3")
+        self.assertLess(body.index(heading), body.index("## Result"))
+
+    def test_review_findings_are_copied_only_when_they_ask_for_a_new_round(self):
+        for result, updated in (("Verdict: approve", "2026-02-01T00:00:00Z"),  # nothing to fix
+                                ("Verdict: changes-requested\nP1 x", "2025-12-01T00:00:00Z")):  # older than the run
+            with self.subTest(result=result):
+                self.review_says(result, updated)
+                _, out, _ = self.run_card("done")
+                self.assertNotIn("review findings added", out)
+                self.assertNotIn("## Fix round", self.card.read_text())
+        # the main session already wrote this round's findings itself
+        self.review_says("Verdict: changes-requested\nP1 x")
+        self.card.write_text(self.card.read_text().replace("## Result", "## Fix round 1 — mine\nP1 x\n\n## Result"))
+        _, out, _ = self.run_card("done")
+        self.assertNotIn("review findings added", out)
+        self.assertEqual(self.card.read_text().count("## Fix round 1"), 1)
+
+    def test_a_card_can_turn_the_sandbox_off_for_itself(self):
+        self.card.write_text(CARD.format(attempts=0).replace("owns:", "sandbox: false\nowns:"))
+        _, out, _ = self.run_card("done", "--dry-run")
+        self.assertIn("# sandbox off (card)", out)
+        self.assertNotIn('"sandbox"', out)
+        self.card.write_text(CARD.format(attempts=0))
+        _, out, _ = self.run_card("done", "--dry-run")
+        self.assertIn('"sandbox":{"enabled":true', out)
+
+    def test_every_run_stays_in_the_log_and_status_adds_them_up(self):
+        self.run_card("done")
+        self.card.write_text(self.card.read_text().replace("status: done", "status: todo"))
+        self.run_card("done")
+        log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
+        self.assertEqual(log.count("# roster run dev"), 2)
+        self.assertEqual(len(re.findall(r"(?m)^# roster: done after \d+s$", log)), 2)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["status", "r1"])
+        self.assertIn("T-1              dev      done    attempts 2 (2 runs) · claude/max/sonnet:medium", out.getvalue())
+        self.assertIn("· $0.25", out.getvalue())  # 2 × $0.1234
+
     def test_worker_that_never_updates_the_card_fails_it(self):
         code, out, _ = self.run_card("silent")
         self.assertEqual(code, 1)
@@ -282,6 +343,18 @@ class OwnsTest(unittest.TestCase):
         after = {"a": "2", "b": "1", "c": "1", ".roster/x": "1", "card.md": "9"}
         self.assertEqual(runner.changed_outside(before, after, ["c"], "card.md"), ["a"])
         self.assertIsNone(runner.changed_outside(None, after, [], "card.md"))
+
+
+class SessionCostTest(unittest.TestCase):
+    def test_a_session_woken_again_is_not_counted_twice(self):
+        # opus55 L-1: claude -p reported 1.34, then 1.37 for the same session after a background job
+        log = "\n".join(json.dumps(e) for e in [
+            {"type": "result", "session_id": "a", "total_cost_usd": 1.34, "usage": {"output_tokens": 100}},
+            {"type": "result", "session_id": "a", "total_cost_usd": 1.37, "usage": {"output_tokens": 110}},
+            {"type": "result", "session_id": "b", "total_cost_usd": 0.5, "usage": {"output_tokens": 10}}])
+        out = runner.read_output("claude", log, Path("/nonexistent"))
+        self.assertAlmostEqual(out.cost_usd, 1.87)
+        self.assertEqual(out.tokens["output"], 120)
 
 
 class ReplyTest(unittest.TestCase):

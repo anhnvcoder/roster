@@ -18,10 +18,13 @@ uses roster. You orchestrate; roster workers do the roles (lead, advisor, dev, r
    by Jev (or the `tier:` the card names), and after it ends `done` the review gate writes
    `review: judgment|pattern` into it.
 5. **Review.** `roster review <dev card>` writes `<id>-review.md` and runs it on the seat the
-   card's risk calls for (security tag, then the gate, then the lead's decision). Do not write
+   card's risk calls for (a security tag, otherwise the higher of the gate and the card's own
+   `review:` line; write `review: judgment` in a card when you know it needs one). Do not write
    reviewer cards yourself and do not pick the reviewer's model.
-6. **Fix rounds.** A rejected or failed card runs again with the findings added to it; roster
-   moves it one seat up each time. At most two fix rounds (roster refuses a fourth run).
+6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
+   it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
+   refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
+   have answered in it, and that run is not a fix round.
 7. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
    reviewed, the time and the cost.
 
@@ -35,6 +38,8 @@ uses roster. You orchestrate; roster workers do the roles (lead, advisor, dev, r
   run) in the card itself; review cards point back to it.
 - Read results from the card's Result and Blockers, never from the worker's reply.
 - Name a `tier:` only when you know better than the staffing model; a named tier is never moved.
+- A card whose commands the sandbox blocks (a headless browser, a video renderer) gets
+  `sandbox: false` in its frontmatter; do not turn the sandbox off for the whole project.
 
 ## When the user says who should work
 

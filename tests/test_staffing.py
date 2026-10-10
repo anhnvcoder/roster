@@ -174,6 +174,14 @@ class StaffingTest(RunnerBase):
         self.assertIn("T-1 dev claude/max/sonnet:medium → done · reply ok", out)
         self.assertEqual(FakeStaffing.seen, [])
 
+    def test_a_card_back_from_blocked_keeps_its_seat(self):
+        self.run_card("blocked")
+        FakeStaffing.seen.clear()
+        _, out, _ = self.run_card("done")
+        self.assertIn("claude/max/sonnet:low → done · tier junior again (the last run stopped blocked)", out)
+        self.assertEqual(FakeStaffing.seen, [])
+        self.assertEqual(card.read(self.card)[0]["attempts"], "1")
+
     def test_no_staffing_in_config_changes_nothing(self):
         (self.w.project / ".roster.json").write_text("{}")
         code, out, _ = self.run_card("done")

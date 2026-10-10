@@ -90,6 +90,23 @@ def section(body: str, heading: str) -> str:
     return "\n".join(out).strip()
 
 
+def set_section(path: Path, heading: str, text: str, before: str | None = None) -> None:
+    """Replace the text under `heading`; a heading that is not there yet is inserted before the
+    `before` heading (or at the end)."""
+    lines = path.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    block = [heading, *text.strip("\n").split("\n"), ""]
+    try:
+        start = next(i for i, ln in enumerate(lines) if ln.strip() == heading)
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+        lines[start:end] = block
+    except StopIteration:
+        at = next((i for i, ln in enumerate(lines) if before and ln.strip() == before), len(lines))
+        if at == len(lines):
+            block = ["", *block]
+        lines[at:at] = block
+    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+
+
 def add_blocker(path: Path, text: str) -> None:
     """Append one line at the end of the Blockers / Questions section (created if missing)."""
     lines = path.read_text(encoding="utf-8").rstrip("\n").split("\n")

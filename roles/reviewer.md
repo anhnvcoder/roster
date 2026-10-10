@@ -27,4 +27,5 @@ list.
 In "## Result" the first line is `Verdict: approve` or `Verdict: changes-requested`, then one line
 per finding, most severe first:
 `P1 path:line — what is wrong — how it shows (input → wrong result)`.
+When the card has a "## Previous review", say for each of its findings whether it is resolved.
 Your status is `done` once the review is complete, whatever the verdict.

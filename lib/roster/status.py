@@ -2,7 +2,8 @@
 
 Read from the cards and their logs only: who worked each card (the last fallback step if there
 was one), how it was seated and reviewed, its status and attempts, how long it ran and what it
-cost. A card without a log has not run yet.
+cost over all its runs (each run is appended to the card's log). A card without a log has not
+run yet.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from .config import Config, ConfigError
 
 HEADER = re.compile(r"^# roster run \S+ \S+ · (\S+) \(profile [^)]*\) · (\S+)$")
 HOP = re.compile(r"^# fallback: \S+ → (\S+) · reason:")
+END = re.compile(r"^# roster: \w+ after (\d+)s$")
 
 
 def run_dir_of(cfg: Config, run: str | None) -> Path:
@@ -38,30 +40,41 @@ def card_line(run_dir: Path, path: Path) -> tuple[str, float, float | None]:
     if not log.is_file():
         return f"{head} · not run", 0.0, None
     text = log.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
-    match = HEADER.match(lines[0]) if lines else None
-    label = match.group(1) if match else "?"
-    for line in lines:
-        hop = HOP.match(line)
-        if hop:
-            label = hop.group(1)
-    minutes = 0.0
-    if match:
-        started = dt.datetime.strptime(match.group(2), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
-        minutes = (log.stat().st_mtime - started.timestamp()) / 60
-    output = runner.read_output(label.split("/")[0], text, run_dir / "logs" / f"{cid}.last.txt")
+    runs = re.split(r"(?m)^(?=# roster run )", text)
+    runs = [r for r in runs if r.strip()]
+    label, minutes, cost = "?", 0.0, None
+    for i, chunk in enumerate(runs):
+        lines = chunk.splitlines()
+        match = HEADER.match(lines[0])
+        label = match.group(1) if match else "?"
+        for line in lines:
+            hop = HOP.match(line)
+            if hop:
+                label = hop.group(1)
+        end = next((m for m in map(END.match, reversed(lines)) if m), None)
+        if end:
+            minutes += int(end.group(1)) / 60
+        elif match and i == len(runs) - 1:  # still running, or a log from before end lines
+            started = dt.datetime.strptime(match.group(2), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+            minutes += (log.stat().st_mtime - started.timestamp()) / 60
+        last = run_dir / "logs" / f"{cid}.last.txt" if i == len(runs) - 1 else Path("/nonexistent")
+        output = runner.read_output(label.split("/")[0], chunk, last)
+        if output.cost_usd is not None:
+            cost = (cost or 0) + output.cost_usd
+    if len(runs) > 1:
+        head += f" ({len(runs)} runs)"
     parts = [head, label]
     if meta.get("staffing"):
         parts.append(str(meta["staffing"]))
     if meta.get("review"):
         parts.append(f"gate {meta['review']} {meta.get('review_p', '')}".rstrip())
     parts.append(f"{minutes:.1f} min")
-    parts.append(f"${output.cost_usd:.2f}" if output.cost_usd is not None else "$?")
+    parts.append(f"${cost:.2f}" if cost is not None else "$?")
     if meta.get("status") in ("blocked", "failed"):
         first = next((ln[2:] for ln in card.section(body, card.BLOCKERS).splitlines() if ln.startswith("- ")), "")
         if first:
             parts.append(f"blocker: {first[:90]}")
-    return " · ".join(parts), minutes, output.cost_usd
+    return " · ".join(parts), minutes, cost
 
 
 def status(cfg: Config, run: str | None = None, out=print) -> int:

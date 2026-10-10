@@ -141,7 +141,7 @@ roster init      # writes .roster.json and the in-session agents, then prints wh
    the intent: "Dùng roster cho …".
 
 Project tweaks go in `.roster.json`, e.g. `"sandbox": false` when the project's tooling must read
-files the sandbox blocks. In-session agents are generated only for roles on the Claude
+files the sandbox blocks (for a single card, `sandbox: false` in its frontmatter is enough). In-session agents are generated only for roles on the Claude
 subscription (`claude-sub`). `roster remove` deletes exactly what `init` and `build`
 created and keeps `.roster/runs`.
 
@@ -190,7 +190,7 @@ card, using the descriptions in `staffing.choices`. `staffing.floor` raises the 
 staffing. The pick is written to the card (`staffing:`, `tier_used:`) and the summary line.
 When a staffed card comes back for a fix round, it moves one seat up from `tier_used` (junior →
 mid → senior → staff → expert) without asking Jev again; a `tier:` named on the card is never
-moved.
+moved. A card back from `blocked` keeps its seat: it asked a question, nobody did it badly.
 `roster eval staffing` scores the picks against the labelled cards in `evals/staffing/`.
 
 ## Review gate
@@ -208,24 +208,33 @@ configured threshold and at a sweep of others, and saves the run to `evals/gate/
 
 `roster review <dev card>` writes `<id>-review.md` beside the card (role reviewer, scoped to the
 dev card's owned paths, carrying its tags) and runs it on a seat from the profile's `review`:
-`judgment` (Opus high on claude-sub) or `pattern` (Sonnet high). The level comes from the card: a `security` tag, then the gate,
-then the lead's `review:` line, else judgment; `review: none` skips unless `--level` is given.
+`judgment` (Opus high on claude-sub) or `pattern` (Sonnet high). The level comes from the card: a
+`security` tag means judgment; otherwise the higher of the gate's answer and the card's own
+`review:` line (the lead's, or the main session's), so the gate can raise a review but never lower
+one; with neither, judgment. `review: none` skips unless the gate or `--level` asks for a review.
+A second review of the same card moves the last verdict under "## Previous review" and the
+reviewer says which of those findings are resolved.
 `roster review <lead card>` runs the advisor on the `plan` seat (Opus high): it critiques the
 lead card and the cards it wrote before any dev card runs.
 
 ## Cards
 
 `templates/card.md` is the format: frontmatter `id`, `role`, `status`, `updated`, `attempts`,
-`owns`, optional `tags`; sections Goal, Read first, Edge cases, Definition of Done, Result,
-Blockers / Questions. Every worker gets `templates/worker-rules.md` after its role prompt.
+`owns`, optional `tags`, `tier` and `sandbox: false` (this card only, e.g. one that runs a
+headless browser the sandbox blocks); sections Goal, Read first, Edge cases, Definition of Done,
+Result, Blockers / Questions. Every worker gets `templates/worker-rules.md` after its role prompt.
 roster decides what code can: it sets `status`, `attempts` and `updated`, fails a card the worker
-left unfinished or that changed files outside `owns` (git), and refuses a fourth run of a card.
+left unfinished or that changed files outside `owns` (git), and refuses a fourth run of a card. A
+run that ends `blocked` (a question) does not count towards that limit. Before a fix round, when
+the card's review asked for changes after its last run, roster copies the findings into the card
+under "## Fix round N — review findings". Every run of a card is appended to its log, so `roster
+status` adds up the time and cost of all of them.
 
 ## What a worker may do
 
 - **claude:** `bypassPermissions` (nobody is there to approve), but every worker gets deny rules
-  for `git commit/push/reset/rebase` (they hold in bypass mode) and, unless the project, profile
-  or role sets `"sandbox": false`, Claude Code's Bash sandbox: writes only inside the project and temp,
+  for `git commit/push/reset/rebase` (they hold in bypass mode) and, unless the project, profile,
+  role or card sets `"sandbox": false`, Claude Code's Bash sandbox: writes only inside the project and temp,
   localhost still reachable for local databases, no retry outside the sandbox. The sandbox
   covers shell commands only, not the Edit/Write tools; in a probe on 2026-10-10 it did not
   block outbound HTTPS either.

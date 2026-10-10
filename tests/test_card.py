@@ -66,6 +66,21 @@ class CardTest(unittest.TestCase):
         _, body = card.read(self.path)
         self.assertEqual(card.section(body, "## Blockers / Questions"), "- x")
 
+    def test_set_section_replaces_one_section_only(self):
+        card.set_section(self.path, "## Result", "new result\nline 2")
+        _, body = card.read(self.path)
+        self.assertEqual(card.section(body, "## Result"), "new result\nline 2")
+        self.assertEqual(card.section(body, "## Goal"), "Do it.")
+        self.assertEqual(card.section(body, "## Blockers / Questions"), "- Assumed: nothing")
+
+    def test_set_section_inserts_a_missing_one_before_another(self):
+        card.set_section(self.path, "## Fix round 1", "P1 x", before="## Result")
+        _, body = card.read(self.path)
+        self.assertLess(body.index("## Fix round 1"), body.index("## Result"))
+        self.assertEqual(card.section(body, "## Fix round 1"), "P1 x")
+        card.set_section(self.path, "## Appendix", "a")
+        self.assertTrue(self.path.read_text().endswith("keep me\n\n## Appendix\na\n"))
+
     def test_frontmatter_is_required(self):
         with self.assertRaisesRegex(CardError, "no frontmatter"):
             card.parse("# no frontmatter")

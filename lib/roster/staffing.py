@@ -4,7 +4,7 @@
 the junior seat from Haiku to DeepSeek is one line. For the roles listed in `staffing`, a card
 that names its `tier` gets that seat; otherwise a decisions model (Jev) reads the card and picks
 one. When the card comes back for a fix round, it moves one seat up from the one it last used
-instead. A card tag can set a floor (`security` → at least `senior`). Explicit `--engine`,
+instead; back from `blocked` (a question, not a fix round) it keeps that seat. A card tag can set a floor (`security` → at least `senior`). Explicit `--engine`,
 `--provider` or `--model` on the command line skip staffing.
 """
 from __future__ import annotations
@@ -41,6 +41,9 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         name = order[min(order.index(previous) + 1, len(order) - 1)]
         note = (f"escalated {previous} → {name} (fix round {fix_round})" if name != previous
                 else f"tier {name}, already the top (fix round {fix_round})")
+    elif meta.get("tier_used") in tiers:
+        # runs so far all stopped blocked: the question was the problem, not whoever sat there
+        name, note = meta["tier_used"], f"tier {meta['tier_used']} again (the last run stopped blocked)"
     else:
         try:
             name, p = ask(data, card_text)

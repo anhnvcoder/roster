@@ -27,9 +27,20 @@ class LevelTest(unittest.TestCase):
         self.assertEqual(self.level(review="pattern", review_p="0.49"),
                          ("judgment", "review judgment (gate 0.49 is borderline)"))
         self.assertEqual(self.level(review="judgment", review_p="0.97"), ("judgment", "review judgment (gate 0.97)"))
-        self.assertEqual(self.level("Goal ... review: pattern (copy only)"), ("pattern", "review pattern (lead)"))
-        self.assertEqual(self.level("review: none"), ("none", "review none (lead)"))
+        self.assertEqual(self.level("Goal ... review: pattern (copy only)"), ("pattern", "review pattern (card)"))
+        self.assertEqual(self.level("review: none"), ("none", "review none (card)"))
         self.assertEqual(self.level(), ("judgment", "review judgment (no decision on the card)"))
+
+    def test_the_gate_raises_a_review_but_never_lowers_one(self):
+        # opus55 D-1: the card said judgment (facts for a public video), the gate 0.14 said pattern
+        self.assertEqual(self.level("review: judgment — every fact rests on this card", review="pattern", review_p="0.14"),
+                         ("judgment", "review judgment (card; gate 0.14 said pattern)"))
+        self.assertEqual(self.level("review: pattern", review="judgment", review_p="0.91"),
+                         ("judgment", "review judgment (gate 0.91; card said pattern)"))
+        self.assertEqual(self.level("review: none", review="pattern", review_p="0.10"),
+                         ("pattern", "review pattern (gate 0.10; card said none)"))
+        self.assertEqual(self.level("review: pattern", review="pattern", review_p="0.10"),
+                         ("pattern", "review pattern (gate 0.10; card)"))
 
 
 class ReviewCommandTest(RunnerBase):
@@ -64,7 +75,12 @@ class ReviewCommandTest(RunnerBase):
     def test_a_second_review_reuses_the_card(self):
         self.roster("review", str(self.card))
         self.roster("review", str(self.card))
-        self.assertEqual(card.read(self.review_card)[0]["attempts"], "2")
+        meta, body = card.read(self.review_card)
+        self.assertEqual(meta["attempts"], "2")
+        # the first verdict moved aside; this round wrote its own (opus55: it ended up in the DoD)
+        self.assertEqual(card.section(body, "## Previous review"), "Verdict: approve")
+        self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n<!-- worker: at most 15 lines -->")
+        self.assertNotIn("## Result", card.section(body, "## Definition of Done"))
 
     def test_review_follows_the_runs_profile(self):
         data = json.loads((self.w.project / ".roster.json").read_text())
@@ -91,7 +107,7 @@ class ReviewCommandTest(RunnerBase):
                              .replace("# T-1", "# T-1\nreview: none"))
         code, out, _ = self.roster("review", str(self.card))
         self.assertEqual(code, 0)
-        self.assertIn("review none (lead), so no review runs", out)
+        self.assertIn("review none (card), so no review runs", out)
         self.assertFalse(self.review_card.exists())
         _, out, _ = self.roster("review", str(self.card), "--level", "pattern")
         self.assertIn("claude/max/sonnet:medium → done · review pattern (asked)", out)
