@@ -164,7 +164,7 @@ and provider, or `engine/provider/model` to move to another harness or gateway (
 ```json
 "fallback": {
   "opus":   ["sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
-  "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/astra"]
+  "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/sol"]
 }
 ```
 

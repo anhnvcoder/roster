@@ -153,7 +153,7 @@ import json, os, re, sys
 from pathlib import Path
 card = Path(sys.argv[-1].removeprefix("Card: "))
 model = sys.argv[sys.argv.index("--model") + 1]
-print(json.dumps({"type": "system", "subtype": "init", "model": "claude-" + model}))
+print(json.dumps({"type": "system", "subtype": "init", "model": model}))
 if model in os.environ.get("FAKE_GONE", "").split(","):
     print(json.dumps({"type": "result", "is_error": True, "api_error_status": 404, "result": "no such model"}))
     sys.exit(1)
@@ -190,7 +190,7 @@ class EvalRunTest(unittest.TestCase):
     def test_eval_dev_scores_and_records_each_trial(self):
         lines = []
         self.assertEqual(evals.eval_role("dev", trials=2, out=lines.append), 0)
-        self.assertRegex(lines[0], r"^parse-duration #1 · claude/max/sonnet:medium \(claude-sonnet\) · "
+        self.assertRegex(lines[0], r"^parse-duration #1 · claude/max/sonnet:medium \(claude-sonnet-5-5\) · "
                                    r"score 16/16 · done · \d+s · \$0\.05 · 2\.5k tok · ")
         self.assertEqual(lines[-2], "claude/max/sonnet:medium: mean 16.0/16 · 0s over 2 trials")
         files = list((self.results / "dev" / "results").glob("*-sonnet.json"))
@@ -201,15 +201,15 @@ class EvalRunTest(unittest.TestCase):
         self.assertEqual((data["role"], data["model"], len(data["trials"])), ("dev", "sonnet", 2))
         trial = data["trials"][0]
         self.assertEqual((trial["score"], trial["max"], trial["model_seen"], trial["cost_usd"], trial["tokens"]),
-                         (16, 16, "claude-sonnet", 0.05, {"input": 2000, "output": 500}))
+                         (16, 16, "claude-sonnet-5-5", 0.05, {"input": 2000, "output": 500}))
         evals.eval_role("dev", out=lambda line: None)
         self.assertEqual(len(json.loads(files[0].read_text())["trials"]), 3)
 
     def test_eval_measures_the_named_model_without_fallback(self):
         lines = []
-        with mock.patch.dict(os.environ, {"FAKE_GONE": "fable"}):
+        with mock.patch.dict(os.environ, {"FAKE_GONE": "claude-fable-5-1"}):
             evals.eval_role("dev", profile="fable", override={"model": "fable"}, out=lines.append)
-        self.assertIn("claude/max/fable:medium (claude-fable) · score 0/16 · failed", lines[0])
+        self.assertIn("claude/max/fable:medium (claude-fable-5-1) · score 0/16 · failed", lines[0])
         data = json.loads(next((self.results / "dev" / "results").glob("*-fable.json")).read_text())
         self.assertEqual(data["trials"][0]["status"], "failed")
 

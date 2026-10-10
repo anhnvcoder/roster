@@ -9,20 +9,20 @@
   "providers": {
     "max": {
       "api": "anthropic",
-      "models": {"fable": "fable", "opus": "opus", "sonnet": "sonnet", "haiku": "haiku"}
+      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
     "company-claude": {
       "api": "anthropic",
       "base_url": "https://gateway.example.com/claude",
       "key_env": "CODEX_API_KEY",
-      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5"}
+      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
     "company-codex": {
       "api": "openai",
       "base_url": "https://gateway.example.com/codex/v1",
       "key_env": "CODEX_API_KEY",
       "codex_provider": "gw",
-      "models": {"sol": "gpt-5.6-sol", "astra": "gpt-6-astra"}
+      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "luna": "gpt-6-luna", "terra": "gpt-5.6-terra"}
     },
     "openrouter": {
       "api": "openai",
@@ -56,7 +56,7 @@
       "fallback": {
         "fable": ["opus", "sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
         "opus": ["sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
-        "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/astra"]
+        "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/sol"]
       }
     },
     "fable": {
@@ -76,7 +76,7 @@
       "fallback": {
         "opus": ["codex/company-codex/sol", "sonnet"],
         "sol": ["claude/company-claude/opus", "astra"],
-        "sonnet": ["codex/company-codex/astra", "opus"]
+        "sonnet": ["codex/company-codex/sol", "opus"]
       }
     },
     "ext": {
