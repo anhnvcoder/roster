@@ -1,0 +1,105 @@
+"""Task cards: a small frontmatter block (scalars and `- item` lists) and markdown sections.
+
+Only roster's own fields are rewritten (status, updated, attempts) and only line by line, so
+whatever the worker wrote elsewhere in the card is left exactly as it was.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from pathlib import Path
+
+STATUSES = ("todo", "doing", "done", "blocked", "failed")
+BLOCKERS = "## Blockers / Questions"
+
+
+class CardError(Exception):
+    pass
+
+
+def now_utc() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _frontmatter_end(lines: list[str]) -> int:
+    if not lines or lines[0].strip() != "---":
+        raise CardError("card has no frontmatter (first line must be ---)")
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            return i
+    raise CardError("card frontmatter is not closed (no second ---)")
+
+
+def _scalar(value: str):
+    value = value.strip()
+    if value.startswith("[") and value.endswith("]"):
+        return [v.strip().strip("'\"") for v in value[1:-1].split(",") if v.strip()]
+    return value.strip("'\"")
+
+
+def parse(text: str) -> tuple[dict, str]:
+    lines = text.split("\n")
+    end = _frontmatter_end(lines)
+    meta: dict = {}
+    key = None
+    for line in lines[1:end]:
+        item = re.match(r"^\s+-\s+(.*)$", line)
+        if item and key is not None:
+            meta.setdefault(key, [])
+            if isinstance(meta[key], list):
+                meta[key].append(_scalar(item.group(1)))
+            continue
+        pair = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+        if pair:
+            key, value = pair.group(1), pair.group(2)
+            meta[key] = _scalar(value) if value.strip() else []
+    return meta, "\n".join(lines[end + 1:])
+
+
+def read(path: Path) -> tuple[dict, str]:
+    return parse(path.read_text(encoding="utf-8"))
+
+
+def set_fields(path: Path, fields: dict) -> None:
+    """Rewrite scalar frontmatter keys in place; a key that is not there yet is appended."""
+    lines = path.read_text(encoding="utf-8").split("\n")
+    end = _frontmatter_end(lines)
+    for key, value in fields.items():
+        for i in range(1, end):
+            if re.match(rf"^{re.escape(key)}:", lines[i]):
+                lines[i] = f"{key}: {value}"
+                break
+        else:
+            lines.insert(end, f"{key}: {value}")
+            end += 1
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def section(body: str, heading: str) -> str:
+    """The text under `heading` up to the next `## ` heading, stripped."""
+    lines = body.split("\n")
+    try:
+        start = next(i for i, ln in enumerate(lines) if ln.strip() == heading)
+    except StopIteration:
+        return ""
+    out = []
+    for ln in lines[start + 1:]:
+        if ln.startswith("## "):
+            break
+        out.append(ln)
+    return "\n".join(out).strip()
+
+
+def add_blocker(path: Path, text: str) -> None:
+    """Append one line at the end of the Blockers / Questions section (created if missing)."""
+    lines = path.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    try:
+        start = next(i for i, ln in enumerate(lines) if ln.strip() == BLOCKERS)
+    except StopIteration:
+        lines += ["", BLOCKERS]
+        start = len(lines) - 1
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1
+    lines.insert(end, f"- {text}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")

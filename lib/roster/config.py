@@ -72,9 +72,9 @@ def find_project_config(start: Path) -> Path | None:
     return None
 
 
-def load(cwd: Path, profile: str | None = None, global_path: Path = GLOBAL_CONFIG) -> Config:
+def load(cwd: Path, profile: str | None = None, global_path: Path | None = None) -> Config:
     """roster.json, then the nearest .roster.json at or above `cwd`, then `--profile`."""
-    data = read_json(global_path)
+    data = read_json(global_path or GLOBAL_CONFIG)
     project_file = find_project_config(cwd)
     if project_file:
         data = deep_merge(data, read_json(project_file))

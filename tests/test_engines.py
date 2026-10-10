@@ -1,0 +1,184 @@
+import contextlib
+import io
+import os
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from roster import cli, config, engines
+from roster.config import ConfigError
+from tests.test_config import World
+
+CARD = Path(".roster/runs/r1/cards/T-1.md")
+PROMPT_FILE = Path(".roster/runs/r1/prompts/T-1.md")
+LAST = Path(".roster/runs/r1/logs/T-1.last.txt")
+
+
+class EngineTest(unittest.TestCase):
+    def setUp(self):
+        self.w = World()
+        self.addCleanup(self.w.close)
+        self.data = self.w.load().data
+
+    def build(self, engine, provider, model, effort="high"):
+        r = config.resolve(self.data, "dev", {"engine": engine, "provider": provider,
+                                               "model": model, "effort": effort})
+        return engines.build(r, project=Path("/proj"), card=CARD, prompt="ROLE PROMPT",
+                             prompt_file=PROMPT_FILE, last_message=LAST)
+
+    def test_claude_on_subscription_removes_every_api_credential(self):
+        cmd = self.build("claude", "max", "sonnet", "medium")
+        self.assertEqual(cmd.argv, [
+            "claude", "-p", "--model", "sonnet", "--effort", "medium",
+            "--permission-mode", "bypassPermissions", "--output-format", "stream-json", "--verbose",
+            "--append-system-prompt-file", str(PROMPT_FILE), f"Card: {CARD}"])
+        self.assertEqual(cmd.env_unset, ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"])
+        self.assertEqual(cmd.env_set, {})
+
+    def test_claude_on_gateway_points_the_worker_at_it(self):
+        cmd = self.build("claude", "company", "opus")
+        self.assertIn("claude-opus-x", cmd.argv)
+        self.assertEqual(cmd.env_unset, ["ANTHROPIC_API_KEY"])
+        self.assertEqual(cmd.env_set, {"ANTHROPIC_BASE_URL": "https://gw/claude",
+                                       "ANTHROPIC_AUTH_TOKEN": "$GW_KEY"})
+
+    def test_claude_without_effort_passes_no_effort_flag(self):
+        r = config.resolve(config.deep_merge(self.data, {"profile": "company"}), "dev")
+        self.assertIsNone(r.effort)
+        cmd = engines.build(r, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE,
+                            last_message=LAST)
+        self.assertNotIn("--effort", cmd.argv)
+
+    def test_codex_selects_the_provider_and_reads_the_prompt_from_stdin(self):
+        cmd = self.build("codex", "company-codex", "sol")
+        self.assertEqual(cmd.argv, [
+            "codex", "exec", "-C", "/proj", "--skip-git-repo-check", "-m", "gpt-sol",
+            "-c", 'model_reasoning_effort="high"', "-c", 'model_provider="gw"',
+            "--json", "-o", str(LAST), "-"])
+        self.assertEqual(cmd.stdin, f"ROLE PROMPT\n\nCard: {CARD}\n")
+        self.assertEqual((cmd.env_set, cmd.env_unset), ({}, []))
+
+    def test_pi(self):
+        cmd = self.build("pi", "openrouter", "deepseek", "medium")
+        self.assertEqual(cmd.argv, [
+            "pi", "-p", "--no-session", "--no-approve", "--mode", "json",
+            "--provider", "openrouter", "--model", "deepseek/v4", "--thinking", "medium",
+            "--append-system-prompt", str(PROMPT_FILE), f"Card: {CARD}"])
+
+    def test_http_openai(self):
+        req = self.build("http", "openrouter", "deepseek").request
+        self.assertEqual(req["url"], "https://or/api/chat/completions")
+        self.assertEqual(req["headers"]["Authorization"], "Bearer $OR_KEY")
+        self.assertEqual(req["body"]["model"], "deepseek/v4")
+        self.assertEqual(req["body"]["messages"][0], {"role": "system", "content": "ROLE PROMPT"})
+        self.assertEqual(req["body"]["reasoning_effort"], "high")
+
+    def test_http_anthropic(self):
+        req = self.build("http", "company", "opus").request
+        self.assertEqual(req["url"], "https://gw/claude/v1/messages")
+        self.assertEqual(req["headers"]["anthropic-version"], "2023-06-01")
+        self.assertEqual(req["body"]["system"], "ROLE PROMPT")
+        self.assertEqual(req["body"]["messages"], [{"role": "user", "content": f"Card: {CARD}"}])
+
+    def test_child_env_fills_references_and_drops_unset_vars(self):
+        env = {"ANTHROPIC_API_KEY": "api-key", "ANTHROPIC_BASE_URL": "https://other", "GW_KEY": "gw-secret"}
+        with mock.patch.dict(os.environ, env):
+            sub = engines.child_env(self.build("claude", "max", "opus"))
+            self.assertFalse({"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"} & set(sub))
+            gw = engines.child_env(self.build("claude", "company", "opus"))
+            self.assertNotIn("ANTHROPIC_API_KEY", gw)
+            self.assertEqual(gw["ANTHROPIC_AUTH_TOKEN"], "gw-secret")
+            self.assertEqual(gw["ANTHROPIC_BASE_URL"], "https://gw/claude")
+
+    def test_missing_key_is_an_error_before_anything_starts(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GW_KEY", None)
+            cmd = self.build("claude", "company", "opus")
+            self.assertEqual(engines.missing_keys(cmd), ["GW_KEY"])
+            with self.assertRaisesRegex(ConfigError, "GW_KEY is not set"):
+                engines.child_env(cmd)
+
+    def test_render_never_contains_a_secret(self):
+        with mock.patch.dict(os.environ, {"GW_KEY": "topsecret-value", "OR_KEY": "topsecret-value"}):
+            for args in (("claude", "company", "opus"), ("http", "openrouter", "deepseek"),
+                         ("http", "company", "opus")):
+                text = engines.render(self.build(*args))
+                self.assertNotIn("topsecret-value", text)
+        self.assertIn('ANTHROPIC_AUTH_TOKEN="$GW_KEY"', engines.render(self.build("claude", "company", "opus")))
+
+
+class DryRunCliTest(unittest.TestCase):
+    """`roster run --dry-run` end to end, against the test world's config."""
+
+    def setUp(self):
+        self.w = World()
+        self.addCleanup(self.w.close)
+        cards = self.w.project / ".roster" / "runs" / "r1" / "cards"
+        cards.mkdir(parents=True)
+        for role in ("dev", "reviewer"):
+            (cards / f"{role}.md").write_text(
+                f"---\nid: T-{role}\nrole: {role}\nstatus: todo\nattempts: 0\nowns:\n  - src/\n---\n")
+        patch = mock.patch.object(config, "GLOBAL_CONFIG", self.w.global_path)
+        patch.start()
+        self.addCleanup(patch.stop)
+        cwd = os.getcwd()
+        os.chdir(self.w.project)
+        self.addCleanup(os.chdir, cwd)
+
+    def roster(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dry_run_prints_the_command_and_changes_nothing(self):
+        card = Path(".roster/runs/r1/cards/dev.md")
+        before = card.read_text()
+        code, out, _ = self.roster("run", "dev", str(card), "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("# T-dev dev → claude/max/sonnet:medium (profile default) · log .roster/runs/r1/logs/T-dev.log", out)
+        self.assertIn("claude -p --model sonnet", out)
+        self.assertEqual(card.read_text(), before)
+        self.assertFalse(Path(".roster/runs/r1/prompts").exists())
+
+    def test_every_profile_and_role(self):
+        expected = {("default", "dev"): "claude -p --model sonnet",
+                    ("default", "reviewer"): "claude -p --model opus",
+                    ("company", "dev"): "claude -p --model claude-sonnet-x",
+                    ("company", "reviewer"): "codex exec -C",
+                    ("ext", "dev"): "pi -p --no-session",
+                    ("ext", "reviewer"): "claude -p --model opus"}
+        for (profile, role), fragment in expected.items():
+            with self.subTest(profile=profile, role=role):
+                code, out, err = self.roster("run", role, f".roster/runs/r1/cards/{role}.md",
+                                             "--profile", profile, "--dry-run")
+                self.assertEqual(code, 0, err)
+                self.assertIn(fragment, out)
+
+    def test_http_is_shown_as_a_request(self):
+        code, out, _ = self.roster("run", "dev", ".roster/runs/r1/cards/dev.md", "--engine", "http",
+                                   "--provider", "openrouter", "--model", "deepseek", "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("POST https://or/api/chat/completions", out)
+        self.assertIn("use `roster ask`", out)
+
+    def test_invalid_combination_exits_2_with_the_reason(self):
+        code, out, err = self.roster("run", "dev", ".roster/runs/r1/cards/dev.md", "--engine", "claude",
+                                     "--provider", "company-codex", "--model", "sol", "--dry-run")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("engine claude needs a provider with api=anthropic; 'company-codex' has api=openai", err)
+
+    def test_allow_providers_refuses_run(self):
+        Path(".roster.json").write_text('{"allow_providers": ["max"]}')
+        code, _, err = self.roster("run", "dev", ".roster/runs/r1/cards/dev.md", "--profile", "ext", "--dry-run")
+        self.assertEqual(code, 2)
+        self.assertIn("'openrouter' is not in allow_providers", err)
+
+    def test_role_must_match_the_card(self):
+        code, _, err = self.roster("run", "reviewer", ".roster/runs/r1/cards/dev.md", "--dry-run")
+        self.assertEqual(code, 2)
+        self.assertIn("is a 'dev' card, not 'reviewer'", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

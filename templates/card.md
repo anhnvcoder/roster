@@ -1,0 +1,29 @@
+---
+id: T-1
+role: dev
+status: todo
+updated: 2026-01-01T00:00:00Z
+attempts: 0
+owns:
+  - path/to/module.py
+  - tests/test_module.py
+---
+# T-1 — <short title>
+
+## Goal
+<What must be true when this card is done, and why. One paragraph.>
+
+## Read first
+- <files or docs the worker must read before changing anything>
+
+## Edge cases
+- <inputs, states or failures the change must handle>
+
+## Definition of Done
+- [ ] <a check someone can run: a command that passes, a behaviour that can be observed>
+
+## Result
+<!-- worker: at most 15 lines -->
+
+## Blockers / Questions
+<!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
