@@ -286,3 +286,43 @@ Vị trí quy ước: `.roster/runs/<run-id>/cards/<id>.md`. Card nằm ngoài �
 ## later.md (không làm ở v1)
 Chạy song song / ready-queue · http-worker cho `run` · Jev gate tự động trong run · giới hạn ngân sách
 (`--max-budget-usd`) · mỗi card một worktree · lưu lịch sử kết quả eval · dashboard.
+
+## Bổ sung 2026-10-10 (anh gửi giữa chừng): Fable, tags, fallback, kết quả eval
+
+Không đổi cấu trúc; thêm profile, guard, fallback và file kết quả eval.
+
+**Alias đã kiểm bằng lần gọi thật trên Max** (init event của `claude -p --model <x>`):
+`fable` → claude-fable-5-1 · `opus` → claude-opus-5-5 · `sonnet` → claude-sonnet-5-5 ·
+`haiku` → **claude-haiku-4-5** (do `ANTHROPIC_DEFAULT_HAIKU_MODEL` trong `~/.claude/settings.json`).
+Anh bảo sửa → đã đổi settings.json thành `claude-haiku-5-5`, kiểm lại: `haiku` → claude-haiku-5-5 ⇒
+`max.models.haiku = "haiku"`.
+Gateway có `claude-fable-5-1` ⇒ thêm `company.models.fable`.
+
+1. **Profile `fable`** = `extends: default` + override `lead → claude/max/fable/high`. Reviewer vẫn là
+   opus/high (thừa kế judgment của default).
+2. **Guard cho model có safeguard** — `roster.json`:
+   `"model_guards": {"fable": {"roles": ["reviewer"], "tags": ["security"]}}`.
+   Khi resolve ra `fable` cho vai reviewer, hoặc cho card có `tags` chứa `security`, roster bỏ fable
+   và dùng model kế tiếp trong chuỗi fallback. Không có model kế tiếp thì báo lỗi. Chỉ `--model`
+   trên dòng lệnh mới vượt được guard (đó là "override rõ ràng").
+   Card có thêm trường tuỳ chọn `tags: [security]`.
+3. **Fallback**: khai báo trong profile, `"fallback": {"fable": ["opus", "sonnet"]}` (đặt ở default,
+   các profile extends sẽ thừa kế), cùng engine/provider/effort.
+   Kích hoạt khi worker **chưa cập nhật card** và gặp một trong các trường hợp: model không có
+   (claude: `error: model_not_found` / HTTP 404), rate limit hoặc hết quota (429, `rate_limit`,
+   "usage limit"), lỗi API (`is_error` + `api_error`, 5xx/529), hoặc từ chối (`stop_reason:
+   refusal`, hoặc câu trả lời không đúng 3 dòng mà có dạng từ chối).
+   Mỗi lần fallback ghi một dòng vào log: `# fallback: <gốc> → <thay> · reason: <lý do>`. Dòng tóm tắt
+   cũng ghi lại. `attempts` chỉ tăng 1 cho cả chuỗi, tức là fallback không tính là vòng fix.
+4. **Eval**: thêm case `evals/lead/split-feature/`. `roster eval lead|reviewer --model fable|opus`
+   ghi kết quả ra `evals/<role>/results/<yyyy-mm-dd>-<model>.json` (điểm, thời gian, token, chi phí,
+   model thật đã trả lời), cùng ngày cùng model thì nối thêm trial. Eval **tắt fallback**, để số
+   đo đúng là của model được chọn; nếu model lỗi thì trial ghi là lỗi.
+
+Assumed:
+- Profile `company` vẫn giữ reviewer = codex/sol như brief ban đầu. Câu "reviewer mặc định Opus ở mọi
+  profile" tôi hiểu là "không profile nào đưa reviewer sang Fable", và guard bảo đảm điều đó.
+  Muốn company reviewer = opus thì chỉ cần sửa 1 dòng.
+- Chỉ flag `--model` trên dòng lệnh mới tính là override rõ ràng; override trong file config không tính.
+
+Status bổ sung: [x] config+guard · [ ] fallback · [ ] eval lead + results · [ ] chạy eval fable vs opus

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,10 +39,19 @@ class Resolved:
     model: str
     model_id: str
     effort: str | None
+    fallbacks: list[str] = field(default_factory=list)
 
     @property
     def label(self) -> str:
         return f"{self.engine}/{self.provider}/{self.model}" + (f":{self.effort}" if self.effort else "")
+
+    def next_fallback(self) -> "Resolved | None":
+        """The same engine, provider and effort on the next model of the fallback chain."""
+        if not self.fallbacks:
+            return None
+        alias, rest = self.fallbacks[0], self.fallbacks[1:]
+        return replace(self, model=alias, model_id=model_id_for(self.provider, self.provider_cfg, alias),
+                       fallbacks=rest)
 
 
 def deep_merge(base: dict, over: dict) -> dict:
@@ -165,8 +174,18 @@ def check_allowed(data: dict, provider: str) -> None:
                           f"roster will not send this project's code there")
 
 
-def resolve(data: dict, role: str, override: dict | None = None) -> Resolved:
-    """The role's profile entry, then its per-role override, then `override` (CLI flags)."""
+def guarded(data: dict, model: str, role: str, tags: list[str]) -> bool:
+    """A model with extra safeguards (model_guards) is kept off some roles and card tags."""
+    guard = data.get("model_guards", {}).get(model)
+    return bool(guard) and (role in guard.get("roles", []) or bool(set(tags) & set(guard.get("tags", []))))
+
+
+def resolve(data: dict, role: str, override: dict | None = None, tags: list[str] = ()) -> Resolved:
+    """The role's profile entry, then its per-role override, then `override` (CLI flags).
+
+    The model then goes through the profile's fallback chain: a guarded model is skipped unless
+    the command line named it (`--model`), and what is left after the first model is kept in
+    `fallbacks` for `run` to try when the first one cannot work."""
     roles = data.get("roles", {})
     if role not in roles:
         raise ConfigError(f"role '{role}' is not in roles; known: {', '.join(sorted(roles))}")
@@ -181,11 +200,21 @@ def resolve(data: dict, role: str, override: dict | None = None) -> Resolved:
     if missing:
         raise ConfigError(f"role '{role}' in profile '{profile}' is missing {', '.join(missing)}")
     cfg = provider_cfg(data, entry["provider"])
-    model_id = model_id_for(entry["provider"], cfg, entry["model"])
     check_engine(entry["engine"], entry["provider"], cfg)
     check_allowed(data, entry["provider"])
-    return Resolved(role, profile, entry["engine"], entry["provider"], cfg, entry["model"],
-                    model_id, entry.get("effort"))
+    first = entry["model"]
+    chain = [first, *entries.get("fallback", {}).get(first, [])]
+    explicit = bool((override or {}).get("model"))
+    usable = [m for i, m in enumerate(chain)
+              if (i == 0 and explicit) or not guarded(data, m, role, list(tags))]
+    if not usable:
+        raise ConfigError(f"model '{first}' is guarded for role '{role}'"
+                          + (f" / tags {list(tags)}" if tags else "")
+                          + " and has no unguarded fallback; pass --model to choose one")
+    for alias in usable:
+        model_id_for(entry["provider"], cfg, alias)
+    return Resolved(role, profile, entry["engine"], entry["provider"], cfg, usable[0],
+                    model_id_for(entry["provider"], cfg, usable[0]), entry.get("effort"), usable[1:])
 
 
 def resolve_model(data: dict, spec: str, effort: str | None = None) -> Resolved:

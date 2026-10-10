@@ -12,7 +12,7 @@ GLOBAL = {
     "profile": "default",
     "roles": {"lead": "judgment", "dev": "pattern", "reviewer": "judgment"},
     "providers": {
-        "max": {"api": "anthropic", "models": {"opus": "opus", "sonnet": "sonnet"}},
+        "max": {"api": "anthropic", "models": {"fable": "fable", "opus": "opus", "sonnet": "sonnet"}},
         "company": {"api": "anthropic", "base_url": "https://gw/claude", "key_env": "GW_KEY",
                     "models": {"opus": "claude-opus-x", "sonnet": "claude-sonnet-x"}},
         "company-codex": {"api": "openai", "base_url": "https://gw/codex", "key_env": "GW_KEY",
@@ -21,9 +21,15 @@ GLOBAL = {
                        "pi_provider": "openrouter",
                        "models": {"deepseek": "deepseek/v4", "jev": None, "sonnet": "anthropic/sonnet"}},
     },
+    "model_guards": {"fable": {"roles": ["reviewer"], "tags": ["security"]}},
     "profiles": {
         "default": {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
-                    "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"}},
+                    "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+                    "fallback": {"fable": ["opus", "sonnet"]}},
+        "fable": {"extends": "default",
+                  "overrides": {"lead": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}}},
+        "all-fable": {"extends": "default",
+                      "judgment": {"model": "fable"}, "fallback": {"fable": []}},
         "company": {"judgment": {"engine": "claude", "provider": "company", "model": "opus"},
                     "pattern": {"engine": "claude", "provider": "company", "model": "sonnet"},
                     "overrides": {"reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol"}}},
@@ -203,6 +209,53 @@ class ConfigTest(unittest.TestCase):
             config.resolve_model(data, "opus@max")
         with self.assertRaisesRegex(ConfigError, "not in the models of any provider"):
             config.resolve_model(data, "gpt-9")
+
+
+class GuardAndFallbackTest(unittest.TestCase):
+    def setUp(self):
+        self.w = World()
+        self.addCleanup(self.w.close)
+        self.data = self.w.load(profile="fable").data
+
+    def test_fable_profile_puts_only_the_lead_on_fable(self):
+        lead = config.resolve(self.data, "lead")
+        self.assertEqual((lead.label, lead.fallbacks), ("claude/max/fable:high", ["opus", "sonnet"]))
+        self.assertEqual(config.resolve(self.data, "reviewer").label, "claude/max/opus:high")
+        self.assertEqual(config.resolve(self.data, "dev").label, "claude/max/sonnet:medium")
+
+    def test_security_card_is_not_routed_to_fable(self):
+        lead = config.resolve(self.data, "lead", tags=["security"])
+        self.assertEqual((lead.model, lead.fallbacks), ("opus", ["sonnet"]))
+
+    def test_guarded_role_skips_fable_from_the_profile(self):
+        data = config.deep_merge(self.data, {"profile": "default", "profiles": {"default": {
+            "judgment": {"model": "fable"}}}})
+        reviewer = config.resolve(data, "reviewer")
+        self.assertEqual((reviewer.model, reviewer.fallbacks), ("opus", ["sonnet"]))
+        self.assertEqual(config.resolve(data, "lead").model, "fable")
+
+    def test_explicit_model_flag_overrides_the_guard(self):
+        reviewer = config.resolve(self.data, "reviewer", {"model": "fable"})
+        self.assertEqual((reviewer.model, reviewer.fallbacks), ("fable", ["opus", "sonnet"]))
+        lead = config.resolve(self.data, "lead", {"model": "fable"}, tags=["security"])
+        self.assertEqual(lead.model, "fable")
+
+    def test_guarded_without_fallback_says_how_to_override(self):
+        data = self.w.load(profile="all-fable").data
+        with self.assertRaisesRegex(ConfigError, "guarded for role 'reviewer'.*pass --model"):
+            config.resolve(data, "reviewer")
+
+    def test_next_fallback_walks_the_chain(self):
+        lead = config.resolve(self.data, "lead")
+        second = lead.next_fallback()
+        self.assertEqual((second.label, second.model_id, second.fallbacks), ("claude/max/opus:high", "opus", ["sonnet"]))
+        self.assertEqual(second.next_fallback().next_fallback(), None)
+
+    def test_fallback_model_must_exist_on_the_provider(self):
+        w = World({"profiles": {"default": {"fallback": {"fable": ["opus", "gpt-9"]}}}})
+        self.addCleanup(w.close)
+        with self.assertRaisesRegex(ConfigError, "model 'gpt-9' is not in provider 'max'"):
+            config.resolve(w.load(profile="fable").data, "lead")
 
 
 class ShippedConfigTest(unittest.TestCase):

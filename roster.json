@@ -9,13 +9,13 @@
   "providers": {
     "max": {
       "api": "anthropic",
-      "models": {"opus": "opus", "sonnet": "sonnet", "fable": "fable"}
+      "models": {"fable": "fable", "opus": "opus", "sonnet": "sonnet", "haiku": "haiku"}
     },
     "company": {
       "api": "anthropic",
       "base_url": "https://gateway.example.com/claude",
       "key_env": "CODEX_API_KEY",
-      "models": {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5"}
+      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5"}
     },
     "company-codex": {
       "api": "openai",
@@ -32,10 +32,20 @@
       "models": {"deepseek": "deepseek/deepseek-v4-flash", "jev": null}
     }
   },
+  "model_guards": {
+    "fable": {"roles": ["reviewer"], "tags": ["security"]}
+  },
   "profiles": {
     "default": {
       "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
-      "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"}
+      "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+      "fallback": {"fable": ["opus", "sonnet"]}
+    },
+    "fable": {
+      "extends": "default",
+      "overrides": {
+        "lead": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}
+      }
     },
     "company": {
       "judgment": {"engine": "claude", "provider": "company", "model": "opus", "effort": "high"},
