@@ -1,14 +1,20 @@
 """`roster doctor`: what this machine can run, and what the current profile turns into.
 
-Read-only. The only network calls are GET /models (no tokens spent), and key values are never
-printed, only whether the variable is set.
+Read-only. Without --live the only network calls are GET /models (no tokens spent), which a
+provider can answer while refusing every real call (a gateway out of quota still lists its
+models); --live makes one tiny real call per engine/provider/model the profile can use. Key
+values are never printed, only whether the variable is set.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import config, engines, http_call, runner
@@ -25,7 +31,91 @@ def _run(argv: list[str], env: dict | None = None) -> tuple[int, str]:
     return proc.returncode, (proc.stdout + proc.stderr).strip()
 
 
-def doctor(cfg: Config, out=print) -> int:
+LIVE_PROMPT = "Reply with the single word OK. Do not run any command."
+
+
+def _live_run(argv: list[str], env: dict, stdin: str | None, cwd: str) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(argv, cwd=cwd, env=env, input=stdin, text=True, capture_output=True,
+                              timeout=180, stdin=None if stdin is not None else subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return 124, "no answer in 180s"
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def _error_text(text: str) -> str:
+    """The error an engine reported, short: `402 Payment Required · deactivated_workspace`."""
+    found = ""
+    for event in runner._events(text):
+        message = event.get("message") if isinstance(event.get("message"), dict) else {}
+        error = event.get("error")
+        found = ((event.get("result") if event.get("is_error") else None)
+                 or (error.get("message") if isinstance(error, dict) else None)
+                 or message.get("errorMessage") or found)
+    if not found:
+        lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("{")]
+        found = lines[-1] if lines else "no output"
+    status = re.search(r"\b([45]\d\d)\b(?: ([A-Z][A-Za-z ]*[a-z]))?", found)
+    code = re.search(r'code\\*"\s*:\s*\\*"([a-z_]+)', found)
+    if status:
+        return " · ".join(p for p in (" ".join(filter(None, status.groups())), code and code.group(1)) if p)
+    return " ".join(str(found).split())[:140]
+
+
+def live_check(r: config.Resolved) -> str:
+    """One tiny real call through the role's own engine and provider."""
+    name = f"{r.engine}/{r.provider}/{r.model}"
+    cmd = engines.build(r, project=Path("."), card=Path("-"), prompt="", prompt_file=Path("-"),
+                        last_message=Path("-"))
+    try:
+        env = engines.child_env(cmd)
+    except ConfigError as exc:
+        return f"  ✗ {name}: {exc}"
+    stdin = None
+    if r.engine == "claude":
+        argv = ["claude", "-p", "--model", r.model_id, "--tools", "", "--no-session-persistence",
+                "--output-format", "stream-json", "--verbose", LIVE_PROMPT]
+    elif r.engine == "codex":
+        argv = ["codex", "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only",
+                "-m", r.model_id, "-c", f'model_provider="{r.provider_cfg["codex_provider"]}"',
+                "-c", 'model_reasoning_effort="low"', "--json", "-"]
+        stdin = LIVE_PROMPT
+    elif r.engine == "pi":
+        argv = ["pi", "-p", "--no-session", "--no-approve", "--no-tools", "--mode", "json",
+                "--provider", r.provider_cfg["pi_provider"], "--model", r.model_id, LIVE_PROMPT]
+    else:
+        return f"  - {name}: engine {r.engine} is not checked live"
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory() as tmp:
+        code, text = _live_run(argv, env, stdin, tmp)
+    seconds = time.monotonic() - started
+    failed = code != 0 or any(e.get("is_error") or e.get("type") == "turn.failed"
+                              for e in runner._events(text))
+    if not failed:
+        return f"  ✓ {name} answered in {seconds:.0f}s"
+    reason = runner.failure_reason(text, "") or "failed"
+    return f"  ✗ {name}: {reason} — {_error_text(text)}"
+
+
+def live(cfg: Config, out=print) -> int:
+    """Every engine/provider/model the profile's roles can end up on, called once, in parallel."""
+    targets: dict[str, config.Resolved] = {}
+    for role in cfg.data.get("roles", {}):
+        try:
+            r = config.resolve(cfg.data, role)
+        except ConfigError:
+            continue
+        for step in (r, *r.fallbacks):
+            targets.setdefault(f"{step.engine}/{step.provider}/{step.model}", step)
+    out(f"Live check (one tiny call each, {len(targets)} in parallel)")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        lines = list(pool.map(live_check, targets.values()))
+    for line in lines:
+        out(line)
+    return sum(line.startswith("  ✗") for line in lines)
+
+
+def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
     data = cfg.data
     problems = 0
 
@@ -114,4 +204,6 @@ def doctor(cfg: Config, out=print) -> int:
             out(f"    fallback: {' → '.join(f.label for f in r.fallbacks)}")
         for note in r.skipped:
             out(f"    fallback skipped: {note}")
+    if live_calls:
+        problems += live(cfg, out)
     return 1 if problems else 0

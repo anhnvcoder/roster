@@ -22,7 +22,7 @@ python3 -m unittest      # from the repo root
 | `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
 | `roster eval <role> [--model M] [--trials N]` | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
 | `roster gate <card>` | asks the review gate whether a card's change needs a judgment review |
-| `roster doctor [--profile P]` | what this machine can run and what each role resolves to |
+| `roster doctor [--profile P] [--live]` | what this machine can run and what each role resolves to; `--live` makes one tiny real call per engine/provider/model, since a gateway out of quota still lists its models |
 
 `run`, `eval` and `doctor` take `--profile`, `--engine`, `--provider`, `--model`, `--effort`.
 

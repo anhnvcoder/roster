@@ -16,6 +16,23 @@ def fake_run(argv, env=None):
     return 0, f"{argv[0]} 1.0"
 
 
+# what claude -p and codex exec printed against the company gateway on 2026-10-10
+CLAUDE_402 = json.dumps({"type": "result", "is_error": True, "api_error_status": 402, "result":
+                         'API Error: 402 {"detail":"{\\n  \\"error\\": {\\n    \\"message\\": \\"Payment Required\\",'
+                         '\\n    \\"code\\": \\"deactivated_workspace\\"\\n  }\\n}"}'})
+CODEX_402 = "\n".join(json.dumps(e) for e in [
+    {"type": "error", "message": 'Reconnecting... 1/5 (unexpected status 402 Payment Required: {"detail":"x"})'},
+    {"type": "turn.failed", "error": {"message": 'unexpected status 402 Payment Required: {"detail":"{\\n  '
+                                                '\\"error\\": {\\"code\\": \\"deactivated_workspace\\"}}"}'}}])
+
+
+class ErrorTextTest(unittest.TestCase):
+    def test_short_error_from_real_gateway_output(self):
+        self.assertEqual(doctor._error_text(CLAUDE_402), "402 · deactivated_workspace")
+        self.assertEqual(doctor._error_text(CODEX_402), "402 Payment Required · deactivated_workspace")
+        self.assertEqual(doctor._error_text("Error: something odd"), "Error: something odd")
+
+
 class DoctorTest(unittest.TestCase):
     def setUp(self):
         self.w = World()
@@ -52,6 +69,28 @@ class DoctorTest(unittest.TestCase):
         _, text = self.doctor("ext")
         self.assertIn("✓ dev: pi/openrouter/deepseek", text)
         self.assertIn("! pi has no sandbox or permission system", text)
+
+    def test_live_check_calls_every_step_and_says_why_one_fails(self):
+        gateway_402 = CLAUDE_402
+        seen = []
+
+        def fake_live_run(argv, env, stdin, cwd):
+            seen.append((argv[0], argv[argv.index("--model") + 1] if "--model" in argv else argv[argv.index("-m") + 1]))
+            if env.get("ANTHROPIC_BASE_URL"):
+                return 1, gateway_402
+            return 0, json.dumps({"type": "result", "is_error": False, "result": "OK"})
+
+        data = config.deep_merge(self.w.load().data, {"profiles": {"default": {"fallback": {
+            "sonnet": ["claude/company/sonnet", "codex/company-codex/sol"]}}}})
+        lines = []
+        with mock.patch.object(doctor, "_live_run", fake_live_run):
+            failures = doctor.live(config.Config(data, self.w.project, None), lines.append)
+        text = "\n".join(lines)
+        self.assertEqual(failures, 1)
+        self.assertIn("✓ claude/max/opus answered", text)
+        self.assertIn("✗ claude/company/sonnet: rate limit or quota — 402 · deactivated_workspace", text)
+        self.assertIn("✓ codex/company-codex/sol answered", text)
+        self.assertEqual(len(seen), 4)  # max opus, max sonnet, company sonnet, codex sol
 
     def test_a_role_that_cannot_run_fails_the_check(self):
         with mock.patch.dict(os.environ):
