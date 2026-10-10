@@ -14,7 +14,7 @@ import re
 import shutil
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -91,21 +91,41 @@ class Job:
 
 
 @dataclass
+class Output:
+    """What a worker's own output says: its last message, cost, tokens and the model that ran."""
+    reply: str = ""
+    cost_usd: float | None = None
+    tokens: dict = field(default_factory=dict)
+    model_seen: str | None = None
+
+
+@dataclass
 class Outcome:
     job: Job
+    used: Resolved
     status: str
     exit_code: int
     reply: str
     owns: str
     seconds: float
-    cost: str
+    output: Output
+    fallbacks: list = field(default_factory=list)  # (from Resolved, to Resolved, reason)
+
+    @property
+    def cost(self) -> str:
+        return f"${self.output.cost_usd:.2f}" if self.output.cost_usd is not None else "?"
 
     def line(self) -> str:
         j = self.job
-        parts = [f"{j.card_id} {j.role} {j.resolved.label} → {self.status}"]
+        parts = [f"{j.card_id} {j.role} {self.used.label} → {self.status}"]
+        parts += [f"fallback {a.model}→{b.model} ({why})" for a, b, why in self.fallbacks]
         if self.exit_code:
             parts.append(f"exit {self.exit_code}")
-        parts += [self.reply, self.owns, duration(self.seconds), self.cost, str(rel(j.paths.log, j.root))]
+        parts += [self.reply, self.owns, duration(self.seconds), self.cost]
+        total = sum(self.output.tokens.values())
+        if total:
+            parts.append(f"{total / 1000:.1f}k tok")
+        parts.append(str(rel(j.paths.log, j.root)))
         return " · ".join(parts)
 
 
@@ -115,7 +135,8 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     if meta.get("role") != role:
         raise ConfigError(f"{card_path.name} is a '{meta.get('role')}' card, not '{role}'")
     card_id = str(meta.get("id") or card_path.stem)
-    r = config.resolve(cfg.data, role, override)
+    tags = meta.get("tags") or []
+    r = config.resolve(cfg.data, role, override, [tags] if isinstance(tags, str) else tags)
     root = cfg.project_root
     paths = run_paths(root, card_path, card_id)
     prompt = compose_prompt(role)
@@ -129,6 +150,8 @@ def show(job: Job, out=print) -> None:
     r = job.resolved
     out(f"# {job.card_id} {job.role} → {r.label} (profile {r.profile}) · log {rel(job.paths.log, job.root)}")
     out(engines.render(job.cmd))
+    if r.fallbacks:
+        out(f"# fallback if it cannot work: {' → '.join(r.fallbacks)}")
     for name in engines.missing_keys(job.cmd):
         out(f"# warning: ${name} is not set")
     if job.exhausted:
@@ -152,9 +175,16 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     return 0 if outcome.status == "done" else 1
 
 
-def execute(job: Job) -> Outcome:
+FINISHED = ("done", "blocked", "failed")
+
+
+def execute(job: Job, fallback: bool = True) -> Outcome:
     """Run the worker, then check the card and `owns`. Every pre-check happens before the card
-    is touched, so a refused run leaves it exactly as it was."""
+    is touched, so a refused run leaves it exactly as it was.
+
+    When the worker leaves the card unfinished because its model could not work (not available,
+    API error, rate limit or quota, refusal), the next model of the fallback chain runs the same
+    card. That is still one attempt: a fallback is not a fix round."""
     owns = job.meta.get("owns")
     if job.resolved.engine == "http":
         raise ConfigError("engine http has no tools, so it cannot work a card; use `roster ask`")
@@ -166,32 +196,53 @@ def execute(job: Job) -> Outcome:
         raise ConfigError(f"'{job.cmd.argv[0]}' is not on PATH")
 
     paths, root = job.paths, job.root
+    card_rel = rel(job.card_path, root)
     paths.prompt_file.parent.mkdir(parents=True, exist_ok=True)
     paths.prompt_file.write_text(job.prompt, encoding="utf-8")
     paths.log.parent.mkdir(parents=True, exist_ok=True)
-    paths.last_message.unlink(missing_ok=True)
     card.set_fields(job.card_path, {"status": "doing", "attempts": attempts_of(job.meta) + 1,
                                     "updated": card.now_utc()})
     before = snapshot(root)
     started = time.monotonic()
-    with open(paths.log, "w", encoding="utf-8") as log:
-        log.write(f"# roster run {job.role} {rel(job.card_path, root)} · {job.resolved.label} "
-                  f"(profile {job.resolved.profile}) · {card.now_utc()}\n"
-                  f"# {engines.render(job.cmd)}\n\n")
-        log.flush()
-        proc = subprocess.run(job.cmd.argv, cwd=root, env=env, input=job.cmd.stdin, text=True,
-                              stdout=log, stderr=subprocess.STDOUT,
-                              stdin=None if job.cmd.stdin is not None else subprocess.DEVNULL)
+    r, cmd, hops, reason = job.resolved, job.cmd, [], None
+    paths.log.write_text(f"# roster run {job.role} {card_rel} · {r.label} (profile {r.profile}) · "
+                         f"{card.now_utc()}\n", encoding="utf-8")
+    while True:
+        paths.last_message.unlink(missing_ok=True)
+        offset = paths.log.stat().st_size
+        with open(paths.log, "a", encoding="utf-8") as log:
+            log.write(f"# {engines.render(cmd)}\n\n")
+            log.flush()
+            proc = subprocess.run(cmd.argv, cwd=root, env=env, input=cmd.stdin, text=True,
+                                  stdout=log, stderr=subprocess.STDOUT,
+                                  stdin=None if cmd.stdin is not None else subprocess.DEVNULL)
+        if card.read(job.card_path)[0].get("status") in FINISHED:
+            break
+        segment = paths.log.read_bytes()[offset:].decode("utf-8", errors="replace")
+        reason = failure_reason(segment, read_output(r.engine, segment, paths.last_message).reply)
+        nxt = r.next_fallback() if fallback else None
+        if reason is None or nxt is None:
+            break
+        hops.append((r, nxt, reason))
+        with open(paths.log, "a", encoding="utf-8") as log:
+            log.write(f"\n# fallback: {r.label} → {nxt.label} · reason: {reason}\n")
+        r = nxt
+        cmd = engines.build(r, project=root, card=card_rel, prompt=job.prompt,
+                            prompt_file=rel(paths.prompt_file, root),
+                            last_message=rel(paths.last_message, root))
+        env = engines.child_env(cmd)
     seconds = time.monotonic() - started
     after = snapshot(root)
 
     meta, _ = card.read(job.card_path)
     status = meta.get("status")
-    if status not in ("done", "blocked", "failed"):
+    if status not in FINISHED:
+        why = f": {reason}" if reason else ""
+        tried = f" after {' → '.join(a.model for a, _, _ in hops)} → {r.model}" if hops else ""
         card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
-                                        f"without updating this card")
+                                        f"without updating this card{why}{tried}")
         status = "failed"
-    outside = changed_outside(before, after, owns, str(rel(job.card_path, root)))
+    outside = changed_outside(before, after, owns, str(card_rel))
     if outside is None:
         owns_note = "owns unchecked (not a git repo)"
     elif outside:
@@ -203,8 +254,10 @@ def execute(job: Job) -> Outcome:
     # a model does not know the time; the card gets the real one
     card.set_fields(job.card_path, {"status": status, "updated": card.now_utc()})
 
-    reply, cost = read_output(job.resolved.engine, paths.log, paths.last_message)
-    return Outcome(job, status, proc.returncode, check_reply(reply, status), owns_note, seconds, cost)
+    output = read_output(r.engine, paths.log.read_text(encoding="utf-8", errors="replace"),
+                         paths.last_message)
+    return Outcome(job, r, status, proc.returncode, check_reply(output.reply, status), owns_note,
+                   seconds, output, hops)
 
 
 def snapshot(root: Path) -> dict[str, str] | None:
@@ -251,43 +304,103 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
                   if p != card_rel and not p.startswith(".roster/") and not any(owned(p, o) for o in owns))
 
 
-def _json_lines(path: Path):
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+def _events(text: str):
+    for line in text.splitlines():
         if line.startswith("{"):
             try:
-                yield json.loads(line)
+                event = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if isinstance(event, dict):
+                yield event
 
 
-def read_output(engine: str, log: Path, last_message: Path) -> tuple[str, str]:
-    """The worker's last message and what the run cost, from each engine's own output format."""
-    reply, cost = "", "?"
-    if engine == "claude":
-        for event in _json_lines(log):
-            if event.get("type") == "result":
-                reply = event.get("result") or ""
+def read_output(engine: str, text: str, last_message: Path) -> Output:
+    """The worker's last message, cost, tokens and model, from each engine's own output format.
+    Costs and tokens add up over every attempt in `text`; the reply is the last one."""
+    out = Output()
+
+    def add(**tokens):
+        for key, value in tokens.items():
+            if value:
+                out.tokens[key] = out.tokens.get(key, 0) + value
+
+    for event in _events(text):
+        kind = event.get("type")
+        if engine == "claude":
+            if kind == "system" and event.get("subtype") == "init":
+                out.model_seen = event.get("model")
+            elif kind == "result":
+                out.reply = event.get("result") or ""
                 if event.get("total_cost_usd") is not None:
-                    cost = f"${event['total_cost_usd']:.2f}"
-    elif engine == "codex":
-        if last_message.is_file():
-            reply = last_message.read_text(encoding="utf-8")
-        tokens = sum(e["usage"].get("input_tokens", 0) + e["usage"].get("output_tokens", 0)
-                     for e in _json_lines(log)
-                     if e.get("type") == "turn.completed" and isinstance(e.get("usage"), dict))
-        cost = f"{tokens} tokens" if tokens else "?"
-    elif engine == "pi":
-        total = None
-        for event in _json_lines(log):
+                    out.cost_usd = (out.cost_usd or 0) + event["total_cost_usd"]
+                u = event.get("usage") or {}
+                add(input=u.get("input_tokens"), output=u.get("output_tokens"),
+                    cache_read=u.get("cache_read_input_tokens"),
+                    cache_write=u.get("cache_creation_input_tokens"))
+        elif engine == "codex" and kind == "turn.completed" and isinstance(event.get("usage"), dict):
+            u = event["usage"]
+            add(input=u.get("input_tokens"), output=u.get("output_tokens"),
+                cache_read=u.get("cached_input_tokens"))
+        elif engine == "pi" and kind == "message_end":
             message = event.get("message") or {}
-            if event.get("type") == "message_end" and message.get("role") == "assistant":
-                text = [b.get("text", "") for b in message.get("content", []) if b.get("type") == "text"]
-                reply = "".join(text) or reply
-                spent = (message.get("usage") or {}).get("cost", {}).get("total")
-                if spent is not None:
-                    total = (total or 0) + spent
-        cost = f"${total:.2f}" if total is not None else "?"
-    return reply, cost
+            if message.get("role") != "assistant":
+                continue
+            text_blocks = [b.get("text", "") for b in message.get("content", []) if b.get("type") == "text"]
+            out.reply = "".join(text_blocks) or out.reply
+            out.model_seen = message.get("model") or out.model_seen
+            u = message.get("usage") or {}
+            add(input=u.get("input"), output=u.get("output"), cache_read=u.get("cacheRead"),
+                cache_write=u.get("cacheWrite"))
+            if (u.get("cost") or {}).get("total") is not None:
+                out.cost_usd = (out.cost_usd or 0) + u["cost"]["total"]
+    if engine == "codex" and last_message.is_file():
+        out.reply = last_message.read_text(encoding="utf-8")
+    return out
+
+
+MODEL_GONE = re.compile(r"unrecognized_model|model_not_found|unknown model|issue with the selected model|"
+                        r"model\W[^\n]{0,60}(not found|does not exist|not available|unavailable|"
+                        r"not supported|no access)", re.I)
+RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\b", re.I)
+API_ERROR = re.compile(r"api error|internal server error|overloaded|service unavailable|bad gateway|"
+                       r"\b5\d\d\b|connection (error|refused|reset)", re.I)
+REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help|assist|do|comply|"
+                     r"provide|continue)|i won'?t (help|assist|do|provide)|sorry, (but )?i can)", re.I)
+
+
+def failure_reason(segment: str, reply: str) -> str | None:
+    """Why a worker that left its card unfinished could not work, when it is a reason another
+    model might not have: model unavailable, rate limit or quota, API error, refusal. None when
+    nothing says so (then the card simply failed and no fallback runs)."""
+    errors = []
+    for event in _events(segment):
+        message = event.get("message") if isinstance(event.get("message"), dict) else {}
+        status, error = event.get("api_error_status"), event.get("error")
+        if "refusal" in (event.get("stop_reason"), message.get("stop_reason"), message.get("stopReason")):
+            return "refusal"
+        if error == "model_not_found" or status == 404:
+            return "model unavailable"
+        if error in ("rate_limit", "billing_error") or status == 429:
+            return "rate limit or quota"
+        if event.get("is_error") or (isinstance(status, int) and status >= 500):
+            errors.append(str(event.get("result") or error or status))
+        for text in (error.get("message") if isinstance(error, dict) else None,
+                     event.get("message") if isinstance(event.get("message"), str) else None,
+                     message.get("errorMessage"), event.get("errorMessage")):
+            if text:
+                errors.append(str(text))
+    errors += [ln for ln in segment.splitlines() if ln.strip() and not ln.startswith(("{", "# "))]
+    text = "\n".join(errors)
+    if MODEL_GONE.search(text):
+        return "model unavailable"
+    if RATE_LIMIT.search(text):
+        return "rate limit or quota"
+    if errors and API_ERROR.search(text):
+        return "api error"
+    if REFUSAL.search(reply) and check_reply(reply, "") == "reply malformed":
+        return "refusal"
+    return None
 
 
 REPLY_LINES = ("STATUS:", "FILES:", "OPEN:")

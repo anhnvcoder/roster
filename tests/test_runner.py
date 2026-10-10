@@ -18,21 +18,45 @@ FAKE_CLAUDE = r'''#!/usr/bin/env python3
 import json, os, re, sys
 from pathlib import Path
 card = Path(sys.argv[-1].removeprefix("Card: "))
+model = sys.argv[sys.argv.index("--model") + 1]
 scenario = os.environ["FAKE_SCENARIO"]
-print(json.dumps({"type": "system", "api_key_seen": "ANTHROPIC_API_KEY" in os.environ}))
+if "=" in scenario:  # per model, e.g. "fable=gone,opus=done"
+    scenario = dict(part.split("=") for part in scenario.split(","))[model]
+print(json.dumps({"type": "system", "subtype": "init", "model": "claude-" + model,
+                  "api_key_seen": "ANTHROPIC_API_KEY" in os.environ}))
 if scenario == "silent":
     sys.exit(0)
+if scenario == "gone":  # what claude -p printed for an unknown model (captured 2026-10-10)
+    print('[claude-code:unrecognized_model] {"model":"%s","query_source":"sdk"}' % model)
+    print(json.dumps({"type": "assistant", "error": "model_not_found", "message": {"model": "<synthetic>",
+          "content": [{"type": "text", "text": "There's an issue with the selected model (%s)." % model}]}}))
+    print(json.dumps({"type": "result", "is_error": True, "api_error_status": 404, "total_cost_usd": 0,
+                      "result": "There's an issue with the selected model (%s)." % model}))
+    sys.exit(1)
+if scenario == "ratelimit":
+    print(json.dumps({"type": "assistant", "error": "rate_limit", "message": {"content": []}}))
+    print(json.dumps({"type": "result", "is_error": True, "api_error_status": 429, "result": "API Error: 429"}))
+    sys.exit(1)
+if scenario == "refuse":
+    print(json.dumps({"type": "result", "result": "I can't help with that request.", "total_cost_usd": 0.01}))
+    sys.exit(0)
 text = card.read_text()
-text = re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
+final = "blocked" if scenario == "blocked" else "done"
+text = re.sub(r"^status: .*$", "status: " + final, text, count=1, flags=re.M)
 text = re.sub(r"^updated: .*$", "updated: 2099-01-01T00:00:00Z", text, count=1, flags=re.M)
 card.write_text(text.replace("## Result\n", "## Result\nDid it.\n"))
+if scenario == "blocked":
+    print("tool output: the API answered 429 while I was testing the retry code")
+    print(json.dumps({"type": "result", "result": "STATUS: blocked — x\nFILES: none\nOPEN: y"}))
+    sys.exit(0)
 Path("src/a.py").write_text("changed\n")
 if scenario == "outside":
     Path("README.md").write_text("touched\n")
 reply = "STATUS: done — did it\nFILES: src/a.py\nOPEN: none"
 if scenario == "badreply":
     reply = "All done!"
-print(json.dumps({"type": "result", "result": reply, "total_cost_usd": 0.1234}))
+print(json.dumps({"type": "result", "result": reply, "total_cost_usd": 0.1234,
+                  "usage": {"input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 300}}))
 '''
 
 CARD = """---
@@ -57,7 +81,7 @@ def git(cwd, *args):
                    check=True, capture_output=True)
 
 
-class RunnerTest(unittest.TestCase):
+class RunnerBase(unittest.TestCase):
     def setUp(self):
         self.w = World()
         self.addCleanup(self.w.close)
@@ -97,12 +121,14 @@ class RunnerTest(unittest.TestCase):
     def meta(self):
         return card.read(self.card)[0]
 
+
+class RunnerTest(RunnerBase):
     def test_done(self):
         code, out, err = self.run_card("done")
         self.assertEqual(code, 0, err)
         self.assertEqual(out.count("\n"), 1)
         self.assertRegex(out, r"^T-1 dev claude/max/sonnet:medium → done · reply ok · owns ok · \d+s · "
-                              r"\$0\.12 · \.roster/runs/r1/logs/T-1\.log\n$")
+                              r"\$0\.12 · 1\.5k tok · \.roster/runs/r1/logs/T-1\.log\n$")
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
         self.assertRegex(self.meta()["updated"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertNotEqual(self.meta()["updated"], "2099-01-01T00:00:00Z")
@@ -197,19 +223,123 @@ class ReplyTest(unittest.TestCase):
         self.assertEqual(runner.check_reply("", "done"), "reply malformed")
 
     def test_read_output_pi_and_codex(self):
+        pi_log = "# header\n" + "\n".join(json.dumps(e) for e in [
+            {"type": "message_end", "message": {"role": "assistant", "model": "deepseek/v4",
+                                                "content": [{"type": "text", "text": "hi"}],
+                                                "usage": {"input": 10, "output": 2, "cost": {"total": 0.5}}}},
+            {"type": "message_end", "message": {"role": "assistant", "content": [{"type": "text", "text": "STATUS: done"}],
+                                                "usage": {"input": 5, "output": 1, "cost": {"total": 0.25}}}}])
+        out = runner.read_output("pi", pi_log, Path("/nonexistent"))
+        self.assertEqual((out.reply, out.cost_usd, out.tokens, out.model_seen),
+                         ("STATUS: done", 0.75, {"input": 15, "output": 3}, "deepseek/v4"))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        log = Path(tmp.name) / "T-1.log"
-        log.write_text("# header\n" + "\n".join(json.dumps(e) for e in [
-            {"type": "message_end", "message": {"role": "assistant", "content": [{"type": "text", "text": "hi"}],
-                                                "usage": {"cost": {"total": 0.5}}}},
-            {"type": "message_end", "message": {"role": "assistant", "content": [{"type": "text", "text": "STATUS: done"}],
-                                                "usage": {"cost": {"total": 0.25}}}}]) + "\n")
-        self.assertEqual(runner.read_output("pi", log, log), ("STATUS: done", "$0.75"))
-        log.write_text(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 10, "output_tokens": 5}}) + "\n")
-        last = log.with_suffix(".last")
+        last = Path(tmp.name) / "T-1.last.txt"
         last.write_text("STATUS: done\n")
-        self.assertEqual(runner.read_output("codex", log, last), ("STATUS: done\n", "15 tokens"))
+        codex_log = json.dumps({"type": "turn.completed", "usage": {"input_tokens": 10, "output_tokens": 5}})
+        out = runner.read_output("codex", codex_log, last)
+        self.assertEqual((out.reply, out.cost_usd, out.tokens), ("STATUS: done\n", None, {"input": 10, "output": 5}))
+
+
+CLAUDE_MODEL_GONE = """# env claude -p --model claude-nonexistent-9 --verbose
+[claude-code:unrecognized_model] {"model":"claude-nonexistent-9","query_source":"sdk"}
+{"type":"assistant","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model."}]},"error":"model_not_found"}
+{"type":"result","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":404,"result":"There's an issue with the selected model (claude-nonexistent-9)."}
+"""
+
+
+class FailureReasonTest(unittest.TestCase):
+    def reason(self, *events, reply=""):
+        lines = [e if isinstance(e, str) else json.dumps(e) for e in events]
+        return runner.failure_reason("\n".join(lines), reply)
+
+    def test_claude_unknown_model_as_captured(self):
+        self.assertEqual(runner.failure_reason(CLAUDE_MODEL_GONE, ""), "model unavailable")
+
+    def test_rate_limit_and_quota(self):
+        self.assertEqual(self.reason({"type": "result", "is_error": True, "api_error_status": 429}), "rate limit or quota")
+        self.assertEqual(self.reason({"type": "assistant", "error": "billing_error"}), "rate limit or quota")
+        self.assertEqual(self.reason("Claude usage limit reached. Your limit will reset at 5pm"), "rate limit or quota")
+        self.assertEqual(self.reason({"type": "message_end", "message": {"role": "assistant",
+                         "stopReason": "error", "errorMessage": "429 Rate limit exceeded"}}), "rate limit or quota")
+
+    def test_api_error(self):
+        self.assertEqual(self.reason({"type": "result", "is_error": True, "api_error_status": 529,
+                                      "result": "API Error: 529 overloaded"}), "api error")
+        self.assertEqual(self.reason({"type": "error", "message": "stream error: 503 Service Unavailable"}), "api error")
+
+    def test_refusal(self):
+        self.assertEqual(self.reason({"type": "assistant", "message": {"stop_reason": "refusal"}}), "refusal")
+        self.assertEqual(self.reason(reply="I can't help with analysing that exploit."), "refusal")
+        self.assertIsNone(self.reason(reply="STATUS: blocked — I can't proceed\nFILES: none\nOPEN: why"))
+
+    def test_nothing_to_blame_on_the_model(self):
+        self.assertIsNone(self.reason({"type": "result", "result": "Done, but I forgot the card."}))
+        self.assertIsNone(self.reason({"type": "assistant", "message": {"content": [
+            {"type": "text", "text": "the endpoint returned 429 and 500 in my test"}]}}))
+        self.assertIsNone(self.reason("# env claude -p --model opus --effort high"))
+
+
+class FallbackTest(RunnerBase):
+    """The fable profile puts the lead on fable, falling back to opus, then sonnet."""
+
+    def setUp(self):
+        super().setUp()
+        self.card.write_text(CARD.format(attempts=0).replace("role: dev", "role: lead"))
+
+    def run_lead(self, scenario, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": scenario}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["run", "lead", str(self.card), "--profile", "fable", *extra])
+        return code, out.getvalue(), err.getvalue()
+
+    def log(self):
+        return (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
+
+    def test_unavailable_model_falls_back_and_is_logged(self):
+        code, out, err = self.run_lead("fable=gone,opus=done")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1 lead claude/max/opus:high → done · fallback fable→opus (model unavailable) · reply ok", out)
+        self.assertIn("# fallback: claude/max/fable:high → claude/max/opus:high · reason: model unavailable", self.log())
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
+
+    def test_refusal_falls_back(self):
+        code, out, _ = self.run_lead("fable=refuse,opus=done")
+        self.assertEqual(code, 0)
+        self.assertIn("fallback fable→opus (refusal)", out)
+
+    def test_whole_chain_fails_in_one_attempt(self):
+        code, out, _ = self.run_lead("fable=ratelimit,opus=ratelimit,sonnet=gone")
+        self.assertEqual(code, 1)
+        self.assertIn("claude/max/sonnet:high → failed · fallback fable→opus (rate limit or quota) · "
+                      "fallback opus→sonnet (rate limit or quota)", out)
+        _, body = card.read(self.card)
+        self.assertIn("without updating this card: model unavailable after fable → opus → sonnet",
+                      card.section(body, "## Blockers / Questions"))
+        self.assertEqual(self.meta()["attempts"], "1")
+
+    def test_a_worker_that_finished_the_card_is_never_replaced(self):
+        code, out, _ = self.run_lead("fable=blocked,opus=done")
+        self.assertEqual(code, 1)
+        self.assertIn("claude/max/fable:high → blocked", out)
+        self.assertNotIn("fallback", out)
+
+    def test_plain_failure_does_not_fall_back(self):
+        code, out, _ = self.run_lead("fable=silent,opus=done")
+        self.assertEqual(code, 1)
+        self.assertNotIn("fallback", out)
+
+    def test_security_card_never_reaches_fable(self):
+        self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
+        code, out, _ = self.run_lead("fable=done,opus=done")
+        self.assertEqual(code, 0)
+        self.assertIn("T-1 lead claude/max/opus:high → done", out)
+        self.assertNotIn("--model fable", self.log())
+
+    def test_dry_run_shows_the_chain(self):
+        _, out, _ = self.run_lead("done", "--dry-run")
+        self.assertIn("# fallback if it cannot work: opus → sonnet", out)
 
 
 if __name__ == "__main__":
