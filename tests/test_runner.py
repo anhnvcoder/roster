@@ -468,6 +468,14 @@ class FallbackTest(RunnerBase):
         self.assertIn("claude/max/opus:high → done · fallback fable→opus (model unavailable)", out)
         self.assertIn("# fallback skipped: claude/company/opus:high · $GW_KEY not set", self.log())
 
+    def test_a_hop_to_another_provider_names_it(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"profiles": {"default": {"fallback": {
+            "fable": ["claude/company/opus", "opus"]}}}}))
+        with mock.patch.dict(os.environ, {"GW_KEY": "k"}):
+            _, out, _ = self.run_lead("fable=gone,claude-opus-x=done")  # the fake sees the model id
+        self.assertIn("fallback max/fable→company/opus (model unavailable)", out)
+        self.assertIn("claude/company/opus:high → done", out)
+
     def test_dry_run_shows_the_chain(self):
         _, out, _ = self.run_lead("done", "--dry-run")
         self.assertIn("# fallback if it cannot work: claude/max/opus:high → claude/max/sonnet:high", out)

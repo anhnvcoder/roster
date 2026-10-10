@@ -118,7 +118,7 @@ class Outcome:
     def line(self) -> str:
         j = self.job
         parts = [f"{j.card_id} {j.role} {self.used.label} → {self.status}"]
-        parts += [f"fallback {a.model}→{b.model} ({why})" for a, b, why in self.fallbacks]
+        parts += [f"fallback {hop(a, b)} ({why})" for a, b, why in self.fallbacks]
         if self.exit_code:
             parts.append(f"exit {self.exit_code}")
         parts += [self.reply, self.owns, duration(self.seconds), self.cost]
@@ -127,6 +127,13 @@ class Outcome:
             parts.append(f"{total / 1000:.1f}k tok")
         parts.append(str(rel(j.paths.log, j.root)))
         return " · ".join(parts)
+
+
+def hop(a: Resolved, b: Resolved) -> str:
+    """`fable→opus` on one provider, `company-claude/sonnet→max/sonnet` across providers."""
+    if a.provider == b.provider:
+        return f"{a.model}→{b.model}"
+    return f"{a.provider}/{a.model}→{b.provider}/{b.model}"
 
 
 def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = None) -> Job:
