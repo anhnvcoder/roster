@@ -141,10 +141,10 @@ def hop(a: Resolved, b: Resolved) -> str:
 
 
 def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = None,
-            staff: bool = True) -> Job:
-    """Resolve who works the card. With `staff`, the card's tier (named or picked by the
-    staffing model) seats the worker; a tier this project cannot use falls back to the role's
-    default."""
+            staff: bool = True, seat: tuple[str, dict] | None = None) -> Job:
+    """Resolve who works the card. `seat` (a name and an engine/provider/model/effort entry)
+    seats the worker directly; otherwise, with `staff`, the card's tier (named or picked by the
+    staffing model) does. A seat this project cannot use falls back to the role's default."""
     card_path = card_path.resolve()
     meta, _ = card.read(card_path)
     if meta.get("role") != role:
@@ -153,14 +153,19 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
     r, note, seated = None, "", None
-    if staff:
+    if seat:
+        tier, entry = seat
+    elif staff:
         tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override)
-        if tier:
-            try:
-                r = config.resolve(cfg.data, role, override, tags, cfg.data["tiers"][tier])
-                seated = tier
-            except ConfigError as exc:
-                note += f" · tier {tier} unavailable here ({exc}); using the role's default"
+        entry = cfg.data["tiers"].get(tier) if tier else None
+    else:
+        tier = entry = None
+    if tier:
+        try:
+            r = config.resolve(cfg.data, role, override, tags, entry)
+            seated = tier if not seat else None
+        except ConfigError as exc:
+            note += f" · {'seat' if seat else 'tier'} {tier} unavailable here ({exc}); using the role's default"
     r = r or config.resolve(cfg.data, role, override, tags)
     root = cfg.project_root
     paths = run_paths(root, card_path, card_id)
@@ -202,8 +207,10 @@ def limit_notes(r: Resolved) -> list[str]:
 
 
 def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
-        dry_run: bool = False, out=print) -> int:
-    job = prepare(cfg, role, card_path, override)
+        dry_run: bool = False, out=print, seat: tuple[str, dict] | None = None, note: str = "") -> int:
+    job = prepare(cfg, role, card_path, override, seat=seat)
+    if note:
+        job.staffing = f"{note} · {job.staffing}" if job.staffing else note
     if dry_run:
         show(job, out)
         return 0

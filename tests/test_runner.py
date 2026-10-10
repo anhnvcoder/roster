@@ -46,6 +46,11 @@ if scenario == "refuse":
     print(json.dumps({"type": "result", "result": "I can't help with that request.", "total_cost_usd": 0.01}))
     sys.exit(0)
 text = card.read_text()
+if scenario == "review-ok":  # a reviewer: writes its verdict in the card, touches nothing else
+    card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
+                    .replace("## Result\n", "## Result\nVerdict: approve\n"))
+    print(json.dumps({"type": "result", "result": "STATUS: done — approve\nFILES: none\nOPEN: none"}))
+    sys.exit(0)
 final = "blocked" if scenario == "blocked" else "done"
 text = re.sub(r"^status: .*$", "status: " + final, text, count=1, flags=re.M)
 text = re.sub(r"^updated: .*$", "updated: 2099-01-01T00:00:00Z", text, count=1, flags=re.M)

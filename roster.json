@@ -65,6 +65,11 @@
     },
     "floor": {"security": "senior"}
   },
+  "review": {
+    "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
+    "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "high"},
+    "borderline": [0.35, 0.65]
+  },
   "model_guards": {
     "fable": {"roles": ["reviewer"], "tags": ["security"]}
   },

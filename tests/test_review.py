@@ -1,0 +1,93 @@
+import contextlib
+import io
+import json
+import os
+import unittest
+from unittest import mock
+
+from roster import card, cli, config, review
+from tests.test_runner import CARD, RunnerBase
+
+SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
+         "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+         "borderline": [0.35, 0.65]}
+
+
+class LevelTest(unittest.TestCase):
+    data = {"review": SEATS}
+
+    def level(self, body="", **meta):
+        return review.level_of(self.data, meta, body)
+
+    def test_order_of_evidence(self):
+        self.assertEqual(self.level(tags=["security"], review="pattern", review_p="0.02"),
+                         ("judgment", "review judgment (tag security)"))
+        self.assertEqual(self.level(review="pattern", review_p="0.02"), ("pattern", "review pattern (gate 0.02)"))
+        self.assertEqual(self.level(review="pattern", review_p="0.49"),
+                         ("judgment", "review judgment (gate 0.49 is borderline)"))
+        self.assertEqual(self.level(review="judgment", review_p="0.97"), ("judgment", "review judgment (gate 0.97)"))
+        self.assertEqual(self.level("Goal ... review: pattern (copy only)"), ("pattern", "review pattern (lead)"))
+        self.assertEqual(self.level("review: none"), ("none", "review none (lead)"))
+        self.assertEqual(self.level(), ("judgment", "review judgment (no decision on the card)"))
+
+
+class ReviewCommandTest(RunnerBase):
+    def setUp(self):
+        super().setUp()
+        (self.w.project / ".roster.json").write_text(json.dumps({"review": SEATS}))
+        self.card.write_text(CARD.format(attempts=1).replace("status: todo", "status: done")
+                             .replace("owns:", "review: pattern\nreview_p: 0.02\nowns:"))
+        self.review_card = self.card.with_name("T-1-review.md")
+
+    def roster(self, *argv, scenario="review-ok"):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": scenario}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_writes_a_reviewer_card_and_runs_it_on_the_gate_seat(self):
+        code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1-review reviewer claude/max/sonnet:medium → done · review pattern (gate 0.02) · reply ok", out)
+        meta, body = card.read(self.review_card)
+        self.assertEqual((meta["role"], meta["owns"], meta["status"]), ("reviewer", [], "done"))
+        self.assertIn("- `src/`", body)
+        self.assertIn("T-1.md` (the dev card", body)
+
+    def test_borderline_gate_gets_the_judgment_seat(self):
+        self.card.write_text(self.card.read_text().replace("review_p: 0.02", "review_p: 0.49"))
+        _, out, _ = self.roster("review", str(self.card))
+        self.assertIn("claude/max/opus:high → done · review judgment (gate 0.49 is borderline)", out)
+
+    def test_a_second_review_reuses_the_card(self):
+        self.roster("review", str(self.card))
+        self.roster("review", str(self.card))
+        self.assertEqual(card.read(self.review_card)[0]["attempts"], "2")
+
+    def test_dry_run_leaves_nothing_behind(self):
+        code, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("# would write T-1-review.md", out)
+        self.assertIn("claude -p --model sonnet", out)
+        self.assertFalse(self.review_card.exists())
+
+    def test_none_skips_unless_a_level_is_asked(self):
+        self.card.write_text(self.card.read_text().replace("review: pattern\nreview_p: 0.02\n", "")
+                             .replace("# T-1", "# T-1\nreview: none"))
+        code, out, _ = self.roster("review", str(self.card))
+        self.assertEqual(code, 0)
+        self.assertIn("review none (lead), so no review runs", out)
+        self.assertFalse(self.review_card.exists())
+        _, out, _ = self.roster("review", str(self.card), "--level", "pattern")
+        self.assertIn("claude/max/sonnet:medium → done · review pattern (asked)", out)
+
+    def test_only_dev_cards_are_reviewed(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        code, _, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 2)
+        self.assertIn("review takes a dev card", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import config, doctor, evals, gate, http_call, project, runner
+from . import config, doctor, evals, gate, http_call, project, review, runner
 from .card import CardError
 from .config import ConfigError
 
@@ -31,6 +31,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("role")
     p.add_argument("card", type=Path)
     add_override_flags(p)
+    p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
+
+    p = sub.add_parser("review", help="review a dev card's change on the seat its risk calls for")
+    p.add_argument("card", type=Path, help="the dev card")
+    p.add_argument("--level", choices=["judgment", "pattern"], help="review at this level regardless of the card")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
 
     p = sub.add_parser("init", help="set up roster in this project (.roster.json, in-session agents)")
@@ -70,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile)
             return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run)
+        if args.cmd == "review":
+            return review.review(config.load(Path.cwd()), args.card, args.level, args.dry_run)
         if args.cmd == "init":
             return project.init(Path.cwd(), args.profile)
         if args.cmd == "build":

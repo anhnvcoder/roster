@@ -65,4 +65,6 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
         return f"gate failed: {exc}"
     review = "judgment" if p >= settings.get("threshold", 0.5) else "pattern"
     card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}"})
-    return f"review {review} ({settings['model']} {p:.2f})"
+    low, high = cfg.data.get("review", {}).get("borderline", [0.5, 0.5])
+    flag = ", borderline: reviewed as judgment" if low <= p <= high else ""
+    return f"review {review} ({settings['model']} {p:.2f}{flag})"
