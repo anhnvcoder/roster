@@ -325,4 +325,4 @@ Assumed:
   Muốn company reviewer = opus thì chỉ cần sửa 1 dòng.
 - Chỉ flag `--model` trên dòng lệnh mới tính là override rõ ràng; override trong file config không tính.
 
-Status bổ sung: [x] config+guard · [x] fallback · [ ] eval lead + results · [ ] chạy eval fable vs opus
+Status bổ sung: [x] config+guard · [x] fallback · [x] eval lead + results · [ ] chạy eval fable vs opus
