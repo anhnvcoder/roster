@@ -132,7 +132,7 @@
       "review": {
         "judgment": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
         "pattern": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
-        "plan": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"}
+        "plan": {"engine": "codex", "provider": "codex-sub", "model": "astra", "effort": "high"}
       },
       "fallback": {"astra": ["sol"], "sol": ["luna"]}
     },
