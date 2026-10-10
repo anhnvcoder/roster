@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -128,6 +129,7 @@ class Outcome:
     seconds: float
     output: Output
     fallbacks: list = field(default_factory=list)  # (from Resolved, to Resolved, reason)
+    stopped: bool = False  # roster stopped a worker that kept running after finishing its card
 
     @property
     def cost(self) -> str:
@@ -139,7 +141,9 @@ class Outcome:
         if j.staffing:
             parts.append(j.staffing)
         parts += [f"fallback {hop(a, b)} ({why})" for a, b, why in self.fallbacks]
-        if self.exit_code:
+        if self.stopped:
+            parts.append(f"stopped: still running {LINGER_SECONDS}s after finishing the card")
+        elif self.exit_code:
             parts.append(f"exit {self.exit_code}")
         parts += [self.reply, self.owns, duration(self.seconds), self.cost]
         total = sum(self.output.tokens.values())
@@ -245,6 +249,10 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
 
 
 FINISHED = ("done", "blocked", "failed")
+# A worker still running this long after its card is finished (and unchanged) is held open by
+# something it started, such as a command waiting on input or a background job: it is stopped.
+LINGER_SECONDS = 120
+POLL_SECONDS = 1.0
 
 
 @functools.cache
@@ -267,6 +275,49 @@ def login_problem(r: Resolved) -> str | None:
     if login == "chatgpt":
         return None
     return f"codex is logged in with {'an API key' if login == 'api key' else 'nothing'}, not ChatGPT (`codex login`)"
+
+
+def wait_worker(proc: subprocess.Popen, card_path: Path) -> bool:
+    """Wait for the worker to exit. If its card has been finished and unchanged for
+    LINGER_SECONDS while it still runs, stop it and return True. Interrupted (Ctrl-C), it stops
+    the worker too: in its own process group, the worker does not get the terminal's signal."""
+    seen = None  # (card mtime, when first seen) while the card is finished
+    try:
+        while True:
+            try:
+                proc.wait(timeout=POLL_SECONDS)
+                return False
+            except subprocess.TimeoutExpired:
+                pass
+            try:
+                mtime = card_path.stat().st_mtime
+                finished = card.read(card_path)[0].get("status") in FINISHED
+            except (OSError, card.CardError):  # the worker may be writing it right now
+                finished = False
+            if not finished:
+                seen = None
+            elif seen is None or seen[0] != mtime:
+                seen = (mtime, time.monotonic())
+            elif time.monotonic() - seen[1] >= LINGER_SECONDS:
+                stop(proc)
+                return True
+    except BaseException:
+        stop(proc)
+        raise
+
+
+def stop(proc: subprocess.Popen) -> None:
+    """Stop the worker and everything it started (its process group)."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            return
+        try:
+            proc.wait(timeout=10)
+            return
+        except subprocess.TimeoutExpired:
+            pass
 
 
 def launch_plan(job: Job, r: Resolved) -> tuple[engines.Command, dict] | str:
@@ -319,7 +370,7 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
     started = time.monotonic()
-    r, cmd, hops, reason = job.resolved, job.cmd, [], None
+    r, cmd, hops, reason, stopped = job.resolved, job.cmd, [], None, False
     paths.log.write_text(f"# roster run {job.role} {card_rel} · {r.label} (profile {r.profile}) · "
                          f"{card.now_utc()}\n", encoding="utf-8")
     while True:
@@ -328,9 +379,17 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
         with open(paths.log, "a", encoding="utf-8") as log:
             log.write(f"# {engines.render(cmd)}\n\n")
             log.flush()
-            proc = subprocess.run(cmd.argv, cwd=root, env=env, input=cmd.stdin, text=True,
-                                  stdout=log, stderr=subprocess.STDOUT,
-                                  stdin=None if cmd.stdin is not None else subprocess.DEVNULL)
+            # its own process group, so stopping it also stops what it started
+            proc = subprocess.Popen(cmd.argv, cwd=root, env=env, text=True, stdout=log,
+                                    stderr=subprocess.STDOUT, start_new_session=True,
+                                    stdin=subprocess.PIPE if cmd.stdin is not None else subprocess.DEVNULL)
+            if cmd.stdin is not None:
+                proc.stdin.write(cmd.stdin)
+                proc.stdin.close()
+            stopped = wait_worker(proc, job.card_path)
+            if stopped:
+                log.write(f"\n# roster: stopped the worker, still running {LINGER_SECONDS}s after it "
+                          f"finished the card\n")
         if card.read(job.card_path)[0].get("status") in FINISHED:
             break
         segment = paths.log.read_bytes()[offset:].decode("utf-8", errors="replace")
@@ -388,7 +447,7 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     output = read_output(r.engine, paths.log.read_text(encoding="utf-8", errors="replace"),
                          paths.last_message)
     return Outcome(job, r, status, proc.returncode, check_reply(output.reply, status), owns_note,
-                   seconds, output, hops)
+                   seconds, output, hops, stopped)
 
 
 def _toplevel(path: Path) -> Path | None:

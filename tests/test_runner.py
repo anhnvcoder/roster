@@ -6,6 +6,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -82,6 +83,12 @@ if scenario == "badreply":
     reply = "All done!"
 print(json.dumps({"type": "result", "result": reply, "total_cost_usd": 0.1234,
                   "usage": {"input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 300}}))
+if scenario == "linger":  # a command it started never ends (eza waiting on stdin), so neither does it
+    import subprocess
+    sys.stdout.flush()
+    child = subprocess.Popen(["sleep", "600"])
+    Path(".roster/child.pid").write_text(str(child.pid))
+    child.wait()
 '''
 
 CARD = """---
@@ -165,6 +172,22 @@ class RunnerTest(RunnerBase):
         prompt = (self.w.project / ".roster/runs/r1/prompts/T-1.md").read_text()
         self.assertTrue(prompt.startswith("# Role: dev"))
         self.assertIn("# Rules for every roster worker", prompt)
+
+    def test_a_worker_still_running_after_finishing_its_card_is_stopped(self):
+        with mock.patch.object(runner, "LINGER_SECONDS", 1), mock.patch.object(runner, "POLL_SECONDS", 0.05):
+            started = time.monotonic()
+            code, out, err = self.run_card("linger")
+        self.assertLess(time.monotonic() - started, 30)
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1 dev claude/max/sonnet:medium → done · stopped: still running 1s after "
+                      "finishing the card · reply ok · owns ok", out)
+        self.assertNotIn("exit -", out)
+        child = int((self.w.project / ".roster" / "child.pid").read_text())
+        time.sleep(0.2)
+        with self.assertRaises(ProcessLookupError):  # what it started is stopped too
+            os.kill(child, 0)
+        log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
+        self.assertIn("# roster: stopped the worker, still running 1s after it finished the card", log)
 
     def test_worker_that_never_updates_the_card_fails_it(self):
         code, out, _ = self.run_card("silent")

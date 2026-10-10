@@ -238,6 +238,9 @@ left unfinished or that changed files outside `owns` (git), and refuses a fourth
   the project's repository or, when the project folder holds several repositories (repos and
   their worktrees side by side), in each one directly under it; files outside any repository
   are not watched.
+- **A worker that does not exit:** one still running 2 minutes after its card was finished is
+  held open by something it started (a command waiting on input, a background job); roster stops
+  it and everything it started, and the summary says `stopped`.
 - **Project rules win:** workers treat the project's CLAUDE.md, AGENTS.md and the rule files
   they point to as instructions above their role prompt, and stop `blocked` when the card asks
   for something those rules forbid; every other text they read is data.
