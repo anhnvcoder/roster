@@ -1,0 +1,68 @@
+"""The review gate: after a dev card is done, a decisions model (Jev) reads the diff of the
+card's owned paths and says whether the change needs a judgment review.
+
+It answers one yes/no question with a probability, so the depth of a review is set by what the
+change actually touches, not by what the lead guessed before it was written. The answer goes
+into the card's frontmatter (`review`, `review_p`); when the gate cannot run (provider not in
+allow_providers, no key, no diff) the card keeps the lead's decision and the reason is reported.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+from . import card, config, http_call, runner
+from .config import ConfigError
+
+MAX_STATE_CHARS = 60_000  # Jev reads at most 32k tokens of state and questions
+
+
+def owned_diff(root: Path, owns: list[str]) -> str:
+    """The uncommitted change under the owned paths: `git diff HEAD` plus new untracked files."""
+    parts = []
+    for repo in runner.git_repos(root, owns):
+        paths = [os.path.relpath(root / o, repo) for o in owns]
+        paths = [p for p in paths if not p.startswith("..")]
+        if not paths:
+            continue
+        diff = subprocess.run(["git", "diff", "HEAD", "--", *paths], cwd=repo, capture_output=True,
+                              text=True).stdout
+        if diff:
+            parts.append(diff)
+        new = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", *paths],
+                             cwd=repo, capture_output=True, text=True).stdout.split()
+        for name in new:
+            text = (repo / name).read_text(encoding="utf-8", errors="replace")
+            parts.append(f"new file: {os.path.relpath(repo / name, root)}\n{text}")
+    state = "\n".join(parts)
+    if len(state) > MAX_STATE_CHARS:
+        state = state[:MAX_STATE_CHARS] + "\n[diff cut at 60000 characters]"
+    return state
+
+
+def gate(cfg: config.Config, card_path: Path) -> str | None:
+    """Ask the gate about a card's change, record the answer in the card, return a short note
+    (None when no gate is configured)."""
+    settings = cfg.data.get("gate")
+    if not settings:
+        return None
+    meta, _ = card.read(card_path)
+    state = owned_diff(cfg.project_root, meta.get("owns") or [])
+    if not state.strip():
+        return "gate: no change under owns"
+    try:
+        r = config.resolve_model(cfg.data, settings["model"])
+    except ConfigError as exc:
+        return f"gate skipped: {exc}"
+    if not os.environ.get(r.provider_cfg["key_env"]):
+        return f"gate skipped: ${r.provider_cfg['key_env']} is not set"
+    req = http_call.build_request(r, settings["question"], state)
+    try:
+        resp = http_call.send(req, os.environ, timeout=60)
+        p = resp["answers"]["answer"]["noul"]
+    except (http_call.HttpError, KeyError, TypeError) as exc:
+        return f"gate failed: {exc}"
+    review = "judgment" if p >= settings.get("threshold", 0.5) else "pattern"
+    card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}"})
+    return f"review {review} ({settings['model']} {p:.2f})"

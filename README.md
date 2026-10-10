@@ -21,6 +21,7 @@ python3 -m unittest      # from the repo root
 | `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (a second opinion on text; a decision from Jev) |
 | `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
 | `roster eval <role> [--model M] [--trials N]` | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
+| `roster gate <card>` | asks the review gate whether a card's change needs a judgment review |
 | `roster doctor [--profile P]` | what this machine can run and what each role resolves to |
 
 `run`, `eval` and `doctor` take `--profile`, `--engine`, `--provider`, `--model`, `--effort`.
@@ -114,6 +115,14 @@ git diff | roster ask jev "Does this diff touch authentication, infrastructure o
 For pick-one (`choice`) or ordered levels (`score`), pass the questions as JSON in OpenRouter's
 format with `--questions q.json`; `--json` prints the whole response. A yes-probability near 0.5
 means "unsure", not "a bit".
+
+## Review gate
+
+`"gate"` in `roster.json` names a decisions model and a yes/no question. When a dev card ends
+`done`, roster sends the diff of its owned paths (plus new files) to that model and writes
+`review: judgment` or `review: pattern` with the probability into the card, and onto the summary
+line. The gate obeys `allow_providers` like everything else: in a client project that only
+allows `max` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
 
 ## Cards
 

@@ -15,6 +15,19 @@ uses roster. You orchestrate; roster workers do the roles (lead, dev, reviewer, 
   the card's Result and Blockers, never trust the worker's reply over the card.
 - `.claude/agents/roster-<role>.md` exist only for roles on the subscription. Prefer
   `roster run` anyway: it logs the run, enforces `owns` and counts attempts.
+- When a dev card ends `done`, roster asks the review gate (Jev) about its diff and writes
+  `review: judgment|pattern` into the card. Review accordingly: `judgment` → `roster run reviewer
+  <card>`; `pattern` → `roster run reviewer <card> --model sonnet`. When the summary says the gate
+  was skipped (a client project that does not allow the gate's provider, no key), use the review
+  decision the lead wrote in the card's Goal.
+
+## Task records
+
+Workers do not keep plans, reports, implement logs, delegation files or memory notes; their
+card's Result is their record. Keeping the project's task records (for example Acme's
+`plans/reports/<KEY>/implement.md` or `customer-memory/`) is your job, from the cards' Results,
+following the project's own rules. Put such a path in a card's `owns` only when that card is
+meant to write it.
 
 ## When to stop and ask the user
 

@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import config, doctor, evals, http_call, project, runner
+from . import config, doctor, evals, gate, http_call, project, runner
 from .card import CardError
 from .config import ConfigError
 
@@ -52,6 +52,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--trials", type=int, default=1, help="trials per case (default 1)")
     add_override_flags(p)
 
+    p = sub.add_parser("gate", help="ask the review gate (Jev) whether a card's change needs a judgment review")
+    p.add_argument("card", type=Path)
+
     p = sub.add_parser("doctor", help="check CLIs, keys, providers and what the profile resolves to")
     p.add_argument("--profile", help="check this profile instead of the configured one")
     return ap
@@ -71,6 +74,9 @@ def main(argv: list[str] | None = None) -> int:
             return project.remove(Path.cwd())
         if args.cmd == "eval":
             return evals.eval_role(args.role, args.case, args.trials, args.profile, override_of(args))
+        if args.cmd == "gate":
+            print(gate.gate(config.load(Path.cwd()), args.card.resolve()) or "gate off: no `gate` in config")
+            return 0
         if args.cmd == "doctor":
             return doctor.doctor(config.load(Path.cwd(), args.profile))
         if args.cmd == "ask":

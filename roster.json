@@ -39,6 +39,11 @@
       "models": {"jev": "typesafe/jev-1.13"}
     }
   },
+  "gate": {
+    "model": "jev",
+    "question": "Does this change touch authentication or authorization, infrastructure or deployment, database schema or data migrations, money or payments, or deletion of data?",
+    "threshold": 0.5
+  },
   "model_guards": {
     "fable": {"roles": ["reviewer"], "tags": ["security"]}
   },

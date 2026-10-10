@@ -185,7 +185,12 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
             f"{MAX_ATTEMPTS - 1} fix rounds are used up; decide what happens to this card")
         return 3
     outcome = execute(job)
-    out(outcome.line())
+    line = outcome.line()
+    if role == "dev" and outcome.status == "done":
+        from . import gate  # imported here: the gate uses this module's git helpers
+        note = gate.gate(cfg, job.card_path)
+        line += f" · {note}" if note else ""
+    out(line)
     return 0 if outcome.status == "done" else 1
 
 
