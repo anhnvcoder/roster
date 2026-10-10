@@ -223,7 +223,8 @@ one; with neither, judgment. `review: none` skips unless the gate or `--level` a
 A second review of the same card moves the last verdict under "## Previous review" and the
 reviewer says which of those findings are resolved.
 `roster review <lead card>` runs the advisor on the `plan` seat (Opus high): it critiques the
-lead card and the cards it wrote before any dev card runs.
+lead card and the cards it wrote before any dev card runs. Like `run`, `review` takes `--profile`,
+`--engine`, `--provider`, `--model` and `--effort` to name who reviews for that one command.
 
 ## Cards
 

@@ -63,8 +63,15 @@ Turn what the user says into config, and say back what you set:
 | "use the API", "dùng API", "dùng API key" | write `{"profile": "claude-api"}` to `.roster/runs/<run>/run.json`: every card of the run, reviews included, then runs on the paid key. Mention that it spends API credit. |
 | "back to Max", "dùng Max", "bỏ API" | delete that `run.json` |
 | "use the company gateway", "dùng gateway công ty" | `{"profile": ["company-claude", "company-codex"]}` in `run.json` (Claude first, codex when it runs out), if the project's `allow_providers` allows them; otherwise say it does not |
+| "let the company gateway do the routine work", "để company làm việc tay chân" | the profile in the project's `.roster.json` that does this (Acme: `company-hands`, junior and mid cards on the gateway) in `run.json`; if the project has none, say so |
+| the user names a profile of the project's `.roster.json` | that profile in `run.json` |
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |
+| "do this card / this review / the plan with company codex", "card này dùng company codex", "lead dùng company claude" | `--engine codex --provider company-codex --model sol` (company claude: `--provider company-claude`) on that one `roster run` or `roster review`; a named provider skips staffing |
 | "review this with Fable", "dùng Fable review" | `roster review <card> --model fable` for that one review; naming it outright lifts the guard, so do it only when the user named Fable |
+
+This can change at any point of a session: `run.json` applies to every command after you write
+it (cards already done keep who did them), and a flag applies to its one command. When the user
+changes their mind, rewrite or delete `run.json` and say what now works where.
 
 Never use the paid key, the gateway or another provider unless the user said so. `roster status`
 shows the run's profile; a `--profile` flag on one command overrides `run.json` for that command.
