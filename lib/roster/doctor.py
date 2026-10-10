@@ -106,7 +106,7 @@ def live(cfg: Config, out=print) -> int:
     if staffed:  # every seat a card can be staffed on
         seated += [(staffed[0], ("tiers", name)) for name in config.section(data, "tiers")]
     review = config.section(data, "review")  # every seat a review can run on
-    seated += [("reviewer", ("review", k)) for k in ("judgment", "pattern") if k in review]
+    seated += [("reviewer", ("review", k)) for k in ("judgment", "pattern", "security") if k in review]
     seated += [("advisor", ("review", "plan"))] if "plan" in review and "advisor" in data.get("roles", {}) else []
     targets: dict[str, config.Resolved] = {}
     for role, seat in seated:
@@ -150,7 +150,7 @@ def seat_lines(data: dict) -> list[str]:
     if "advisor" in roles:
         rows.append(("advisor (plan)", who("advisor", ("review", "plan") if "plan" in review else None)))
     if "reviewer" in roles:
-        levels = [k for k in ("judgment", "pattern") if k in review]
+        levels = [k for k in ("judgment", "pattern", "security") if k in review]
         rows += [(f"reviewer {k}", who("reviewer", ("review", k))) for k in levels] or [("reviewer", who("reviewer"))]
     if staffed and tiers:
         rows += [(f"{', '.join(staffed)} {name}", who(staffed[0], ("tiers", name))) for name in tiers]

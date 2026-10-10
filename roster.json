@@ -96,7 +96,8 @@
       "review": {
         "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"},
         "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "high"},
-        "plan": {"engine": "claude", "provider": "claude-sub", "model": "fable", "effort": "high"}
+        "plan": {"engine": "claude", "provider": "claude-sub", "model": "fable", "effort": "high"},
+        "security": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "xhigh"}
       },
       "fallback": {"fable": ["opus", "sonnet"], "opus": ["sonnet"], "haiku": ["sonnet"]}
     },
@@ -114,7 +115,8 @@
       "review": {
         "judgment": {"provider": "claude-api"},
         "pattern": {"provider": "claude-api"},
-        "plan": {"provider": "claude-api"}
+        "plan": {"provider": "claude-api"},
+        "security": {"provider": "claude-api"}
       }
     },
     "codex-sub": {
@@ -165,7 +167,8 @@
       "review": {
         "judgment": {"provider": "company-claude"},
         "pattern": {"provider": "company-claude"},
-        "plan": {"provider": "company-claude"}
+        "plan": {"provider": "company-claude"},
+        "security": {"provider": "company-claude"}
       }
     },
     "company-codex": {

@@ -217,7 +217,8 @@ configured threshold and at a sweep of others, and saves the run to `evals/gate/
 
 `roster review <dev card>` writes `<id>-review.md` beside the card (role reviewer, scoped to the
 dev card's owned paths, carrying its tags) and runs it on a seat from the profile's `review`:
-`judgment` (Opus high on claude-sub) or `pattern` (Sonnet high). The level comes from the card: a
+`judgment` (Opus high on claude-sub) or `pattern` (Sonnet high); a card tagged `security` is
+reviewed on the `security` seat (Opus xhigh) when the profile has one. The level comes from the card: a
 `security` tag means judgment; otherwise the higher of the gate's answer and the card's own
 `review:` line (the lead's, or the main session's), so the gate can raise a review but never lower
 one; with neither, judgment. `review: none` skips unless the gate or `--level` asks for a review.

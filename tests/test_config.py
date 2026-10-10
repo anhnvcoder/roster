@@ -372,7 +372,7 @@ class ShippedConfigTest(unittest.TestCase):
                         with self.subTest(profile=profile, role=role):
                             config.resolve(one, role)
                     seats = [(r, ("tiers", t)) for r in data["staffing"]["roles"] for t in config.section(one, "tiers")]
-                    seats += [("reviewer", ("review", k)) for k in ("judgment", "pattern")]
+                    seats += [("reviewer", ("review", k)) for k in ("judgment", "pattern", "security")]
                     seats += [("advisor", ("review", "plan"))]
                     for role, seat in seats:
                         with self.subTest(profile=profile, role=role, seat=seat):

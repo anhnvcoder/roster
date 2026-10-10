@@ -178,7 +178,10 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     if level == "none":
         out(f"{meta.get('id', dev_path.stem)}: {why}, so no review runs; pass --level to review anyway")
         return 0
-    seat = ("review", level)
+    tags = meta.get("tags") or []
+    secure = level == "judgment" and "security" in ([tags] if isinstance(tags, str) else tags)
+    # a security card's judgment review sits on its own seat when the profile has one (Opus xhigh)
+    seat = ("review", "security") if secure and "security" in config.section(cfg.data, "review") else ("review", level)
     target = dev_path.with_name(f"{dev_path.stem}-review.md")
     if dry_run:
         existed = target.is_file()

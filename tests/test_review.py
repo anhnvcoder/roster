@@ -11,6 +11,7 @@ from tests.test_runner import CARD, RunnerBase
 SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
          "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
          "plan": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"},
+         "security": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
          "borderline": [0.35, 0.65]}
 
 
@@ -93,7 +94,7 @@ class ReviewCommandTest(RunnerBase):
     def test_the_user_can_name_the_reviewer_model(self):
         self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
         _, out, _ = self.roster("review", str(self.card), "--model", "fable", "--dry-run")
-        self.assertIn("reviewer → claude/max/fable:high", out)  # named outright: the guard steps aside
+        self.assertIn("reviewer → claude/max/fable:xhigh", out)  # named outright: the guard steps aside, on the security seat
 
     def test_the_user_can_name_who_reviews_and_who_critiques(self):
         os.environ["GW_KEY"] = "k"
@@ -132,8 +133,10 @@ class ReviewCommandTest(RunnerBase):
     def test_a_dev_cards_tags_follow_it_into_review(self):
         self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
         _, out, _ = self.roster("review", str(self.card))
-        self.assertIn("review judgment (tag security)", out)
+        self.assertIn("claude/max/opus:xhigh → done · review judgment (tag security)", out)  # the security seat
         self.assertEqual(card.read(self.review_card)[0]["tags"], ["security"])
+        _, out, _ = self.roster("review", str(self.card), "--level", "pattern", "--dry-run")
+        self.assertIn("reviewer → claude/max/sonnet:medium", out)  # a level asked outright is kept
 
     def test_the_advisor_critiques_a_lead_plan_on_the_plan_seat(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
