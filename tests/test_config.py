@@ -1,0 +1,223 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from roster import config
+from roster.config import ConfigError
+
+GLOBAL = {
+    "profile": "default",
+    "roles": {"lead": "judgment", "dev": "pattern", "reviewer": "judgment"},
+    "providers": {
+        "max": {"api": "anthropic", "models": {"opus": "opus", "sonnet": "sonnet"}},
+        "company": {"api": "anthropic", "base_url": "https://gw/claude", "key_env": "GW_KEY",
+                    "models": {"opus": "claude-opus-x", "sonnet": "claude-sonnet-x"}},
+        "company-codex": {"api": "openai", "base_url": "https://gw/codex", "key_env": "GW_KEY",
+                          "codex_provider": "gw", "models": {"sol": "gpt-sol"}},
+        "openrouter": {"api": "openai", "base_url": "https://or/api", "key_env": "OR_KEY",
+                       "pi_provider": "openrouter",
+                       "models": {"deepseek": "deepseek/v4", "jev": None, "sonnet": "anthropic/sonnet"}},
+    },
+    "profiles": {
+        "default": {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
+                    "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"}},
+        "company": {"judgment": {"engine": "claude", "provider": "company", "model": "opus"},
+                    "pattern": {"engine": "claude", "provider": "company", "model": "sonnet"},
+                    "overrides": {"reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol"}}},
+        "ext": {"extends": "default",
+                "overrides": {"dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek"}}},
+    },
+}
+
+
+class World:
+    """A temp global roster.json, a project dir and a CODEX_HOME that declares provider `gw`."""
+
+    def __init__(self, project: dict | None = None):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.global_path = base / "roster.json"
+        self.global_path.write_text(json.dumps(GLOBAL))
+        self.project = base / "proj"
+        (self.project / "src" / "deep").mkdir(parents=True)
+        if project is not None:
+            (self.project / ".roster.json").write_text(json.dumps(project))
+        codex_home = base / "codex"
+        codex_home.mkdir()
+        (codex_home / "config.toml").write_text('[model_providers.gw]\nname = "gw"\n')
+        self.env = mock.patch.dict(os.environ, {"CODEX_HOME": str(codex_home)})
+        self.env.start()
+
+    def load(self, cwd: Path | None = None, profile: str | None = None):
+        return config.load(cwd or self.project, profile, self.global_path)
+
+    def close(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+
+class ConfigTest(unittest.TestCase):
+    def world(self, project=None) -> World:
+        w = World(project)
+        self.addCleanup(w.close)
+        return w
+
+    # merge order: roster.json < .roster.json < flags
+
+    def test_profile_comes_from_global_then_project_then_flag(self):
+        w = self.world()
+        self.assertEqual(w.load().data["profile"], "default")
+        w = self.world({"profile": "company"})
+        self.assertEqual(w.load().data["profile"], "company")
+        self.assertEqual(w.load(profile="ext").data["profile"], "ext")
+
+    def test_project_overrides_one_key_and_keeps_the_rest(self):
+        w = self.world({"profiles": {"default": {"pattern": {"model": "opus"}}}})
+        r = config.resolve(w.load().data, "dev")
+        self.assertEqual((r.engine, r.provider, r.model, r.effort), ("claude", "max", "opus", "medium"))
+
+    def test_flag_override_beats_project(self):
+        w = self.world({"profiles": {"default": {"pattern": {"model": "opus"}}}})
+        r = config.resolve(w.load().data, "dev", {"model": "sonnet", "effort": None})
+        self.assertEqual((r.model, r.effort), ("sonnet", "medium"))
+
+    def test_project_config_is_found_from_a_subdirectory(self):
+        w = self.world({"profile": "company"})
+        cfg = w.load(cwd=w.project / "src" / "deep")
+        self.assertEqual(cfg.data["profile"], "company")
+        self.assertEqual(cfg.project_root, w.project)
+
+    def test_without_project_config_the_root_is_cwd(self):
+        w = self.world()
+        cfg = w.load()
+        self.assertIsNone(cfg.project_file)
+        self.assertEqual(cfg.project_root, w.project)
+
+    # resolution
+
+    def test_class_override_and_alias_mapping(self):
+        data = self.world().load(profile="company").data
+        dev = config.resolve(data, "dev")
+        self.assertEqual((dev.engine, dev.provider, dev.model_id), ("claude", "company", "claude-sonnet-x"))
+        rev = config.resolve(data, "reviewer")
+        self.assertEqual((rev.engine, rev.provider, rev.model_id), ("codex", "company-codex", "gpt-sol"))
+        self.assertEqual(rev.label, "codex/company-codex/sol")
+
+    def test_extends_inherits_and_overrides(self):
+        data = self.world().load(profile="ext").data
+        self.assertEqual(config.resolve(data, "lead").label, "claude/max/opus:high")
+        self.assertEqual(config.resolve(data, "dev").label, "pi/openrouter/deepseek:medium")
+
+    def test_extends_cycle(self):
+        w = self.world({"profiles": {"a": {"extends": "b"}, "b": {"extends": "a"}}, "profile": "a"})
+        with self.assertRaisesRegex(ConfigError, "extends itself"):
+            config.resolve(w.load().data, "dev")
+
+    def test_unknown_names(self):
+        data = self.world().load().data
+        with self.assertRaisesRegex(ConfigError, "role 'qa' is not in roles"):
+            config.resolve(data, "qa")
+        with self.assertRaisesRegex(ConfigError, "profile 'nope' not found"):
+            config.resolve(self.world().load(profile="nope").data, "dev")
+        with self.assertRaisesRegex(ConfigError, "provider 'nope' not found"):
+            config.resolve(data, "dev", {"provider": "nope"})
+        with self.assertRaisesRegex(ConfigError, "model 'haiku' is not in provider 'max'"):
+            config.resolve(data, "dev", {"model": "haiku"})
+
+    def test_model_without_id(self):
+        data = self.world().load().data
+        with self.assertRaisesRegex(ConfigError, "'jev' on provider 'openrouter' has no id yet"):
+            config.resolve(data, "dev", {"engine": "pi", "provider": "openrouter", "model": "jev"})
+
+    # engine x provider
+
+    def test_invalid_combinations_say_why(self):
+        data = self.world().load().data
+        cases = [
+            ({"engine": "claude", "provider": "company-codex", "model": "sol"}, "engine claude needs a provider with api=anthropic"),
+            ({"engine": "codex", "provider": "max", "model": "opus"}, "engine codex needs a provider with api=openai"),
+            ({"engine": "pi", "provider": "max", "model": "opus"}, "engine pi needs a provider with pi_provider"),
+            ({"engine": "http", "provider": "max", "model": "opus"}, "is a CLI login, not an API"),
+            ({"engine": "cursor", "provider": "max", "model": "opus"}, "unknown engine 'cursor'"),
+        ]
+        for override, message in cases:
+            with self.subTest(override=override), self.assertRaisesRegex(ConfigError, message):
+                config.resolve(data, "dev", override)
+
+    def test_codex_provider_must_be_declared_in_codex_config(self):
+        w = self.world({"providers": {"company-codex": {"codex_provider": "elsewhere"}}})
+        with self.assertRaisesRegex(ConfigError, r"'elsewhere' is not declared in .*config.toml"):
+            config.resolve(w.load(profile="company").data, "reviewer")
+
+    def test_valid_combinations(self):
+        data = self.world().load().data
+        for override in ({"engine": "claude", "provider": "max", "model": "opus"},
+                         {"engine": "claude", "provider": "company", "model": "opus"},
+                         {"engine": "codex", "provider": "company-codex", "model": "sol"},
+                         {"engine": "pi", "provider": "openrouter", "model": "deepseek"},
+                         {"engine": "http", "provider": "openrouter", "model": "deepseek"},
+                         {"engine": "http", "provider": "company", "model": "opus"}):
+            with self.subTest(override=override):
+                config.resolve(data, "dev", override)
+
+    # allow_providers
+
+    def test_allow_providers_blocks_run_resolution(self):
+        w = self.world({"profile": "company", "allow_providers": ["company"]})
+        data = w.load().data
+        self.assertEqual(config.resolve(data, "dev").provider, "company")
+        with self.assertRaisesRegex(ConfigError, "'company-codex' is not in allow_providers"):
+            config.resolve(data, "reviewer")
+
+    def test_flags_cannot_bypass_allow_providers(self):
+        w = self.world({"allow_providers": ["max"]})
+        with self.assertRaisesRegex(ConfigError, "'openrouter' is not in allow_providers"):
+            config.resolve(w.load(profile="ext").data, "dev")
+        with self.assertRaisesRegex(ConfigError, "'company' is not in allow_providers"):
+            config.resolve(w.load().data, "dev", {"provider": "company", "model": "sonnet"})
+
+    def test_allow_providers_blocks_ask(self):
+        w = self.world({"allow_providers": ["max"]})
+        with self.assertRaisesRegex(ConfigError, "'openrouter' is not in allow_providers"):
+            config.resolve_model(w.load().data, "deepseek")
+
+    def test_empty_allow_list_blocks_everything(self):
+        w = self.world({"allow_providers": []})
+        with self.assertRaisesRegex(ConfigError, "'max' is not in allow_providers"):
+            config.resolve(w.load().data, "dev")
+
+    # ask: alias[@provider]
+
+    def test_ask_alias_resolution(self):
+        data = self.world().load().data
+        self.assertEqual(config.resolve_model(data, "deepseek").model_id, "deepseek/v4")
+        # opus is on max and company, but only company is callable over http
+        self.assertEqual(config.resolve_model(data, "opus").provider, "company")
+        with self.assertRaisesRegex(ConfigError, r"several providers \(company, openrouter\)"):
+            config.resolve_model(data, "sonnet")
+        self.assertEqual(config.resolve_model(data, "sonnet@openrouter").model_id, "anthropic/sonnet")
+        with self.assertRaisesRegex(ConfigError, "is a CLI login"):
+            config.resolve_model(data, "opus@max")
+        with self.assertRaisesRegex(ConfigError, "not in the models of any provider"):
+            config.resolve_model(data, "gpt-9")
+
+
+class ShippedConfigTest(unittest.TestCase):
+    """roster.json in the repo resolves for every role in every profile."""
+
+    def test_every_role_resolves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "config.toml").write_text("[model_providers.gw]\n")
+            with mock.patch.dict(os.environ, {"CODEX_HOME": tmp}):
+                data = config.read_json(config.GLOBAL_CONFIG)
+                for profile in data["profiles"]:
+                    for role in data["roles"]:
+                        with self.subTest(profile=profile, role=role):
+                            config.resolve(config.deep_merge(data, {"profile": profile}), role)
+
+
+if __name__ == "__main__":
+    unittest.main()

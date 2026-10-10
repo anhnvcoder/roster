@@ -4,7 +4,7 @@
 
 ## Status
 - [x] 0 bootstrap
-- [ ] 1 config · [ ] 2 engines/dry-run · [ ] 3 runner · [ ] 4 roles/init/remove · [ ] 5 ask
+- [x] 1 config · [ ] 2 engines/dry-run · [ ] 3 runner · [ ] 4 roles/init/remove · [ ] 5 ask
 - [ ] 6 doctor · [ ] 7 chạy thật · [ ] 8 evals · [ ] 9 README/session/symlink
 
 ## Context

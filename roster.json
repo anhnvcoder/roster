@@ -1,0 +1,54 @@
+{
+  "profile": "default",
+  "roles": {
+    "lead": "judgment",
+    "reviewer": "judgment",
+    "dev": "pattern",
+    "tester": "pattern"
+  },
+  "providers": {
+    "max": {
+      "api": "anthropic",
+      "models": {"opus": "opus", "sonnet": "sonnet", "fable": "fable"}
+    },
+    "company": {
+      "api": "anthropic",
+      "base_url": "https://gateway.example.com/claude",
+      "key_env": "CODEX_API_KEY",
+      "models": {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}
+    },
+    "company-codex": {
+      "api": "openai",
+      "base_url": "https://gateway.example.com/codex/v1",
+      "key_env": "CODEX_API_KEY",
+      "codex_provider": "gw",
+      "models": {"sol": "gpt-6.1-sol"}
+    },
+    "openrouter": {
+      "api": "openai",
+      "base_url": "https://openrouter.ai/api/v1",
+      "key_env": "OPENROUTER_API_KEY",
+      "pi_provider": "openrouter",
+      "models": {"deepseek": "deepseek/deepseek-v4-flash", "jev": null}
+    }
+  },
+  "profiles": {
+    "default": {
+      "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
+      "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"}
+    },
+    "company": {
+      "judgment": {"engine": "claude", "provider": "company", "model": "opus", "effort": "high"},
+      "pattern": {"engine": "claude", "provider": "company", "model": "sonnet", "effort": "medium"},
+      "overrides": {
+        "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
+      }
+    },
+    "ext": {
+      "extends": "default",
+      "overrides": {
+        "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
+      }
+    }
+  }
+}

@@ -1,0 +1,210 @@
+"""Load roster config (global < project < flags) and resolve a role to who does it.
+
+A role resolves to four things: engine (the harness), provider (where the call goes), model
+(an alias, mapped to the provider's real id) and effort. Every check that can fail before a
+process starts lives here, so `run`, `ask`, `build` and `doctor` all refuse the same things.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+GLOBAL_CONFIG = ROOT / "roster.json"
+PROJECT_FILE = ".roster.json"
+ENGINES = ("claude", "codex", "pi", "http")
+
+
+class ConfigError(Exception):
+    """A config problem the user has to fix; the message says what and where."""
+
+
+@dataclass
+class Config:
+    data: dict
+    project_root: Path
+    project_file: Path | None
+
+
+@dataclass
+class Resolved:
+    role: str
+    profile: str
+    engine: str
+    provider: str
+    provider_cfg: dict
+    model: str
+    model_id: str
+    effort: str | None
+
+    @property
+    def label(self) -> str:
+        return f"{self.engine}/{self.provider}/{self.model}" + (f":{self.effort}" if self.effort else "")
+
+
+def deep_merge(base: dict, over: dict) -> dict:
+    """Dicts merge key by key; anything else (scalars, lists) from `over` replaces `base`."""
+    out = dict(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = deep_merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def read_json(path: Path) -> dict:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except json.JSONDecodeError as exc:
+        raise ConfigError(f"{path}: invalid JSON ({exc})") from None
+
+
+def find_project_config(start: Path) -> Path | None:
+    for directory in (start, *start.parents):
+        candidate = directory / PROJECT_FILE
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def load(cwd: Path, profile: str | None = None, global_path: Path = GLOBAL_CONFIG) -> Config:
+    """roster.json, then the nearest .roster.json at or above `cwd`, then `--profile`."""
+    data = read_json(global_path)
+    project_file = find_project_config(cwd)
+    if project_file:
+        data = deep_merge(data, read_json(project_file))
+    if profile:
+        data = deep_merge(data, {"profile": profile})
+    return Config(data, project_file.parent if project_file else cwd, project_file)
+
+
+def profile_entries(data: dict, name: str, seen: tuple = ()) -> dict:
+    profiles = data.get("profiles", {})
+    if name not in profiles:
+        raise ConfigError(f"profile '{name}' not found; known: {', '.join(sorted(profiles))}")
+    if name in seen:
+        raise ConfigError(f"profile '{name}' extends itself: {' -> '.join((*seen, name))}")
+    own = profiles[name]
+    parent = own.get("extends")
+    base = profile_entries(data, parent, (*seen, name)) if parent else {}
+    return deep_merge(base, {k: v for k, v in own.items() if k != "extends"})
+
+
+def provider_cfg(data: dict, name: str) -> dict:
+    providers = data.get("providers", {})
+    if name not in providers:
+        raise ConfigError(f"provider '{name}' not found; known: {', '.join(sorted(providers))}")
+    return providers[name]
+
+
+def model_id_for(provider: str, cfg: dict, alias: str) -> str:
+    models = cfg.get("models", {})
+    if alias not in models:
+        raise ConfigError(f"model '{alias}' is not in provider '{provider}' models; "
+                          f"known: {', '.join(sorted(models)) or 'none'}")
+    if not models[alias]:
+        raise ConfigError(f"model '{alias}' on provider '{provider}' has no id yet; "
+                          f"fill providers.{provider}.models.{alias}")
+    return models[alias]
+
+
+def codex_config_path() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
+
+
+def codex_providers() -> set[str]:
+    """Provider names `codex -c model_provider=<name>` accepts: built-in openai + config.toml."""
+    try:
+        with open(codex_config_path(), "rb") as fh:
+            declared = tomllib.load(fh).get("model_providers", {})
+    except FileNotFoundError:
+        declared = {}
+    return {"openai", *declared}
+
+
+def check_engine(engine: str, provider: str, cfg: dict) -> None:
+    api = cfg.get("api")
+    if engine not in ENGINES:
+        raise ConfigError(f"unknown engine '{engine}'; known: {', '.join(ENGINES)}")
+    if engine == "claude":
+        if api != "anthropic":
+            raise ConfigError(f"engine claude needs a provider with api=anthropic; "
+                              f"'{provider}' has api={api}")
+        if cfg.get("base_url") and not cfg.get("key_env"):
+            raise ConfigError(f"provider '{provider}' has base_url but no key_env")
+    elif engine == "codex":
+        name = cfg.get("codex_provider")
+        if api != "openai" or not name:
+            raise ConfigError(f"engine codex needs a provider with api=openai and codex_provider; "
+                              f"'{provider}' has api={api}, codex_provider={name}")
+        if name not in codex_providers():
+            raise ConfigError(f"codex provider '{name}' is not declared in {codex_config_path()} "
+                              f"([model_providers.{name}]); add it there yourself, roster does not "
+                              f"edit that file")
+    elif engine == "pi":
+        if not cfg.get("pi_provider"):
+            raise ConfigError(f"engine pi needs a provider with pi_provider; '{provider}' has none")
+    elif engine == "http":
+        if not (cfg.get("base_url") and cfg.get("key_env")):
+            raise ConfigError(f"engine http needs a provider with base_url and key_env; "
+                              f"'{provider}' is a CLI login, not an API")
+        if api not in ("anthropic", "openai"):
+            raise ConfigError(f"engine http supports api anthropic or openai; '{provider}' has api={api}")
+
+
+def check_allowed(data: dict, provider: str) -> None:
+    allowed = data.get("allow_providers")
+    if allowed is not None and provider not in allowed:
+        raise ConfigError(f"provider '{provider}' is not in allow_providers {allowed}; "
+                          f"roster will not send this project's code there")
+
+
+def resolve(data: dict, role: str, override: dict | None = None) -> Resolved:
+    """The role's profile entry, then its per-role override, then `override` (CLI flags)."""
+    roles = data.get("roles", {})
+    if role not in roles:
+        raise ConfigError(f"role '{role}' is not in roles; known: {', '.join(sorted(roles))}")
+    role_class = roles[role]
+    profile = data.get("profile") or ""
+    entries = profile_entries(data, profile)
+    if role_class not in entries:
+        raise ConfigError(f"profile '{profile}' has no '{role_class}' entry (role '{role}')")
+    entry = deep_merge(entries[role_class], entries.get("overrides", {}).get(role, {}))
+    entry = deep_merge(entry, {k: v for k, v in (override or {}).items() if v is not None})
+    missing = [k for k in ("engine", "provider", "model") if not entry.get(k)]
+    if missing:
+        raise ConfigError(f"role '{role}' in profile '{profile}' is missing {', '.join(missing)}")
+    cfg = provider_cfg(data, entry["provider"])
+    model_id = model_id_for(entry["provider"], cfg, entry["model"])
+    check_engine(entry["engine"], entry["provider"], cfg)
+    check_allowed(data, entry["provider"])
+    return Resolved(role, profile, entry["engine"], entry["provider"], cfg, entry["model"],
+                    model_id, entry.get("effort"))
+
+
+def resolve_model(data: dict, spec: str, effort: str | None = None) -> Resolved:
+    """`alias` or `alias@provider` for a one-shot http call (`roster ask`)."""
+    alias, _, provider = spec.partition("@")
+    providers = data.get("providers", {})
+    if provider:
+        candidates = [provider]
+    else:
+        callable_ = {n: p for n, p in providers.items() if p.get("base_url") and p.get("key_env")}
+        candidates = [n for n, p in callable_.items() if alias in p.get("models", {})]
+        if not candidates:
+            raise ConfigError(f"model '{alias}' is not in the models of any provider callable "
+                              f"over http")
+        if len(candidates) > 1:
+            raise ConfigError(f"model '{alias}' is on several providers ({', '.join(candidates)}); "
+                              f"write {alias}@<provider>")
+    name = candidates[0]
+    cfg = provider_cfg(data, name)
+    model_id = model_id_for(name, cfg, alias)
+    check_engine("http", name, cfg)
+    check_allowed(data, name)
+    return Resolved("ask", data.get("profile") or "", "http", name, cfg, alias, model_id, effort)
