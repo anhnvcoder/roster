@@ -1,5 +1,5 @@
 {
-  "profile": "claude-max",
+  "profile": "claude-sub",
   "roles": {
     "lead": "judgment",
     "reviewer": "judgment",
@@ -12,7 +12,7 @@
       "api": "anthropic",
       "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
-    "anthropic-api": {
+    "claude-api": {
       "api": "anthropic",
       "base_url": "https://api.anthropic.com",
       "key_env": "ANTHROPIC_PAID_KEY",
@@ -74,7 +74,7 @@
     "fable": {"roles": ["reviewer"], "tags": ["security"]}
   },
   "profiles": {
-    "claude-max": {
+    "claude-sub": {
       "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "high"},
       "tiers": {
@@ -91,18 +91,24 @@
       },
       "fallback": {"fable": ["opus", "sonnet"], "opus": ["sonnet"], "haiku": ["sonnet"]}
     },
-    "claude-pro": {
-      "extends": "claude-max",
-      "pattern": {"effort": "medium"},
+    "claude-api": {
+      "extends": "claude-sub",
+      "judgment": {"provider": "claude-api"},
+      "pattern": {"provider": "claude-api"},
       "tiers": {
-        "mid": {"effort": "medium"},
-        "senior": {"model": "sonnet"},
-        "staff": {"effort": "high"},
-        "expert": {"model": "opus", "effort": "xhigh"}
+        "junior": {"provider": "claude-api"},
+        "mid": {"provider": "claude-api"},
+        "senior": {"provider": "claude-api"},
+        "staff": {"provider": "claude-api"},
+        "expert": {"provider": "claude-api"}
       },
-      "review": {"pattern": {"effort": "medium"}}
+      "review": {
+        "judgment": {"provider": "claude-api"},
+        "pattern": {"provider": "claude-api"},
+        "plan": {"provider": "claude-api"}
+      }
     },
-    "codex-pro": {
+    "codex-sub": {
       "judgment": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
       "pattern": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
       "tiers": {
@@ -118,10 +124,6 @@
         "plan": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"}
       },
       "fallback": {"astra": ["sol"], "sol": ["luna"]}
-    },
-    "codex-plus": {
-      "extends": "codex-pro",
-      "tiers": {"expert": {"model": "sol", "effort": "xhigh"}}
     },
     "openrouter": {
       "judgment": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
@@ -140,23 +142,6 @@
       },
       "fallback": {"glm": ["kimi", "deepseek"], "kimi": ["deepseek"], "deepseek-pro": ["glm"]}
     },
-    "api": {
-      "extends": "claude-max",
-      "judgment": {"provider": "anthropic-api"},
-      "pattern": {"provider": "anthropic-api"},
-      "tiers": {
-        "junior": {"provider": "anthropic-api"},
-        "mid": {"provider": "anthropic-api"},
-        "senior": {"provider": "anthropic-api"},
-        "staff": {"provider": "anthropic-api"},
-        "expert": {"provider": "anthropic-api"}
-      },
-      "review": {
-        "judgment": {"provider": "anthropic-api"},
-        "pattern": {"provider": "anthropic-api"},
-        "plan": {"provider": "anthropic-api"}
-      }
-    },
     "company": {
       "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "high"},
@@ -170,13 +155,13 @@
       }
     },
     "fable": {
-      "extends": "claude-max",
+      "extends": "claude-sub",
       "overrides": {
         "lead": {"engine": "claude", "provider": "claude-sub", "model": "fable", "effort": "high"}
       }
     },
     "ext": {
-      "extends": "claude-max",
+      "extends": "claude-sub",
       "overrides": {
         "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
       }

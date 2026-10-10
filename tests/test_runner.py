@@ -536,7 +536,7 @@ class CodexLoginTest(unittest.TestCase):
 
     def worker(self, base_url=None):
         cfg = {"api": "openai", "codex_provider": "openai", **({"base_url": base_url} if base_url else {})}
-        return config.Resolved("dev", "codex-pro", "codex", "sub", cfg, "sol", "gpt-sol", "high")
+        return config.Resolved("dev", "codex-sub", "codex", "sub", cfg, "sol", "gpt-sol", "high")
 
     def test_codex_logged_in_with_chatgpt_runs(self):
         with self.fake_codex("Logged in using ChatGPT"):

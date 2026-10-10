@@ -34,7 +34,7 @@ python3 -m unittest      # from the repo root
 `roles` maps each role to a class (`judgment` or `pattern`). The profile gives each class an
 engine/provider/model/effort, `overrides` changes single roles, and `--model` & co. on the
 command line come last. Config merges `roster.json` < the project's `.roster.json` < the run's
-`run.json` (`{"profile": "api"}` keeps a whole run on one profile; the main session writes it when
+`run.json` (`{"profile": "claude-api"}` keeps a whole run on one profile; the main session writes it when
 you ask, e.g. "dùng API") < flags.
 
 | Engine | Runs | Valid with |
@@ -83,7 +83,7 @@ For one run: `roster run reviewer card.md --engine codex --provider company-code
 For good, in a profile:
 
 ```json
-"profiles": { "claude-max": { "overrides": {
+"profiles": { "claude-sub": { "overrides": {
   "reviewer": { "engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high" }
 } } }
 ```
@@ -93,39 +93,31 @@ with the current holder.
 
 ## What you have: providers and profiles
 
-A provider is a way in (a login or a key); a profile is how the roles are staffed with one plan.
-Changing plans is the `"profile"` line in `roster.json`; projects follow it unless their
-`.roster.json` pins one.
+A provider is a way in; the profile of the same name staffs every role through it. Changing what
+you use is the `"profile"` line in `roster.json`; projects follow it unless their `.roster.json`
+pins one.
 
-| Provider | What |
-|---|---|
-| `claude-sub` | the Claude subscription login of `claude` (Pro, Max 5x or Max 20x) |
-| `codex-sub` | the ChatGPT subscription login of `codex` (Plus or Pro); refused while codex is logged in with an API key, which it would bill instead |
-| `anthropic-api` | the paid Anthropic API key, in `ANTHROPIC_PAID_KEY` (not `ANTHROPIC_API_KEY`, which would take over plain `claude`) |
-| `company-claude`, `company-codex` | the company gateway |
-| `openrouter` | cheap models through pi (DeepSeek, Kimi, GLM) |
-| `openrouter-decisions` | Jev (staffing, review gate, eval judge) |
-
-| Profile | For | Seats |
+| Provider / profile | What | Seats |
 |---|---|---|
-| `claude-max` | Claude Max 5x or 20x (the default here) | Opus judges, Sonnet builds; Haiku to Fable by tier |
-| `claude-pro` | Claude Pro | one notch cheaper where cards are many: Sonnet up to senior, Opus for staff and expert, no Fable |
-| `codex-pro` | ChatGPT Pro | Sol judges and builds; Luna for junior, Astra for expert |
-| `codex-plus` | ChatGPT Plus | codex-pro without Astra |
-| `openrouter` | OpenRouter only | GLM judges, Kimi builds, DeepSeek for junior work and pattern reviews; pi has no sandbox |
-| `api` | the paid key, only when asked | claude-max's seats on `anthropic-api` |
-| `company` | the company gateway | Claude through the gateway, Sol (codex) reviews |
+| `claude-sub` | the Claude subscription login of `claude` (the default) | Opus judges, Sonnet builds; Haiku to Fable by tier |
+| `claude-api` | the paid Anthropic API key, in `ANTHROPIC_PAID_KEY` (not `ANTHROPIC_API_KEY`, which would take over plain `claude`); only when asked | claude-sub's seats, on the key |
+| `codex-sub` | the ChatGPT subscription login of `codex`; refused while codex is logged in with an API key, which it would bill instead | Sol judges and builds; Luna for junior, Astra for expert |
+| `company` | the company gateway (providers `company-claude`, `company-codex`) | Claude through the gateway, Sol (codex) reviews |
+| `openrouter` | the OpenRouter API key: cheap models through pi | GLM judges, Kimi builds, DeepSeek for junior work and pattern reviews; pi has no sandbox |
 
-Holding more than one, list them in order: `"profile": ["claude-max", "codex-plus"]` works on
-Max and, when a worker there cannot work (quota, rate limit, model or API down), gives the same
-card to the same role on the same seat in the next profile, staffed that profile's way. The
-plan size (5x or 20x) changes how soon that happens, not who sits where. A backup the project's
-`allow_providers` forbids is skipped. `--profile` and `run.json` replace the whole list.
+`openrouter-decisions` is the same OpenRouter key on the decisions API, for Jev (staffing, review
+gate, eval judge). `fable` (lead on Fable) and `ext` (dev on DeepSeek) are variants of claude-sub.
 
-The seats of claude-pro, codex-pro, codex-plus and openrouter are starting points: check them
-with `roster doctor --live` and `roster eval` before trusting them. Jev needs
-`OPENROUTER_API_KEY`; without it cards are not staffed (they run on the role's default seat) and
-the review gate is skipped.
+To use more than one, list them in order: `"profile": ["claude-sub", "openrouter"]` works on the
+subscription and, when a worker there cannot work (quota, rate limit, model or API down), gives
+the same card to the same role on the same seat in the next profile, staffed that profile's way.
+A backup the project's `allow_providers` forbids is skipped. `--profile` and `run.json` replace
+the whole list. The plan (Claude Pro or Max, ChatGPT Plus or Pro) only changes how soon that
+happens; on a small plan, move the expensive seats of its profile down.
+
+The codex-sub and openrouter seats are starting points: check them with `roster doctor --live`
+and `roster eval` before trusting them. Jev needs `OPENROUTER_API_KEY`; without it cards are not
+staffed (they run on the role's default seat) and the review gate is skipped.
 
 ## Turn it on for a project
 
@@ -141,7 +133,7 @@ roster init      # writes .roster.json and the in-session agents, then prints wh
 3. Decide what may leave the machine. `.roster.json` starts with `allow_providers` set to what the
    profile's roles use (`claude-sub`) and pins no profile, so the project follows `roster.json`
    (`roster init --profile P` pins one); add `openrouter-decisions` for Jev (staffing and the review
-   gate send card texts and diffs), `anthropic-api` to be able to ask for the paid key, the
+   gate send card texts and diffs), `claude-api` to be able to ask for the paid key, the
    company gateway if the client allows it. `run` and `ask` refuse anything else.
 4. `roster doctor` (`--live` calls every model once), then open a new Claude Code session and give
    the intent: "Dùng roster cho …".
@@ -170,7 +162,7 @@ means "unsure", not "a bit".
 ## Tiers and staffing
 
 `tiers` are seats, in order; each names who sits in it (engine, provider, model, effort). The
-claude-max seats follow Anthropic's guidance (raise effort before changing model; Fable only when Opus at
+claude-sub seats follow Anthropic's guidance (raise effort before changing model; Fable only when Opus at
 high effort is not enough):
 
 | Seat | Who | Picked by Jev? |
@@ -185,7 +177,7 @@ Changing who sits in a seat is one line, e.g. junior work on DeepSeek:
 `"junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}`.
 A seat with no description in `staffing.choices` is never picked, only reached by escalation.
 Each profile holds its own `tiers` and `review` seats; one that `extends` another states only
-what differs, as `api` (every seat on the paid key) and `claude-pro` do. A profile without
+what differs, as `claude-api` does (every seat on the paid key). A profile without
 `tiers` does not staff cards.
 
 For the roles in `staffing.roles` (dev, tester), each card gets a seat before it runs: the
@@ -214,7 +206,7 @@ configured threshold and at a sweep of others, and saves the run to `evals/gate/
 
 `roster review <dev card>` writes `<id>-review.md` beside the card (role reviewer, scoped to the
 dev card's owned paths, carrying its tags) and runs it on a seat from the profile's `review`:
-`judgment` (Opus high on claude-max) or `pattern` (Sonnet high). The level comes from the card: a `security` tag, then the gate,
+`judgment` (Opus high on claude-sub) or `pattern` (Sonnet high). The level comes from the card: a `security` tag, then the gate,
 then the lead's `review:` line, else judgment; `review: none` skips unless `--level` is given.
 `roster review <lead card>` runs the advisor on the `plan` seat (Opus high): it critiques the
 lead card and the cards it wrote before any dev card runs.
