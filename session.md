@@ -23,7 +23,10 @@ until you report it.
 2. **Critique the plan** when it is worth it: two or more dev cards, or any card that needs a
    judgment review or is tagged `security`. Run `roster review <lead card>`; the advisor writes
    its verdict (`approve` or `revise`) and findings into `<lead id>-review.md`. Fix what it finds
-   before showing the plan.
+   before showing the plan. When the user asks for more advisors, `--also <profile>` adds each on
+   that profile's plan seat, side by side in the same command, each writing
+   `<lead id>-review-<profile>.md` without seeing the others. Fix the P0/P1 findings of every
+   advisor, and show the user each verdict.
 3. **Stop and show the user** the plan, the advisor's verdict and the review decisions. Run no
    dev card before they approve.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked
@@ -79,6 +82,7 @@ Turn what the user says into config, and say back what you set:
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |
 | "do this card / this review / the plan with company codex", "card này dùng company codex", "lead dùng company claude" | `--engine codex --provider company-codex --model sol` (company claude: `--provider company-claude`) on that one `roster run` or `roster review`; a named provider skips staffing |
 | "review this with Fable", "dùng Fable review" | `roster review <card> --model fable` for that one review; naming it outright lifts the guard, so do it only when the user named Fable |
+| "also have Astra critique the plan", "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (Astra on the ChatGPT login; on the company gateway: `--also company-codex`; Fable when the run is on codex: `--also claude-sub`), if `allow_providers` allows that provider; otherwise say it does not |
 
 This can change at any point of a session: `run.json` applies to every command after you write
 it (cards already done keep who did them), and a flag applies to its one command. When the user

@@ -60,6 +60,10 @@ if scenario == "slow-own":  # works a moment, writes only under its own first `o
     card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M))
     print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: " + str(target) + "\nOPEN: none"}))
     sys.exit(0)
+if scenario == "review-slow":  # a reviewer that takes a while
+    import time
+    time.sleep(2)
+    scenario = "review-ok"
 if scenario == "review-ok":  # a reviewer: writes its verdict in the card, touches nothing else
     card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
                     .replace("## Result\n", "## Result\nVerdict: approve\n"))
@@ -233,6 +237,30 @@ class RunnerTest(RunnerBase):
         self.assertEqual(card.section(body, heading),
                          "Verdict: changes-requested\nP1 src/a.py:1 — off by one — 2 → 3")
         self.assertLess(body.index(heading), body.index("## Result"))
+
+    def test_every_advisors_findings_go_into_the_round(self):
+        self.review_says("Verdict: revise\nP1 D-1 — add tags: [security]")
+        self.card.with_name("T-1-review-codex-sub.md").write_text(
+            "---\nid: T-1-review-codex-sub\nrole: advisor\nstatus: done\nupdated: 2026-02-01T00:00:00Z\n"
+            "attempts: 1\nowns: []\n---\n## Result\nVerdict: revise\nP1 V-1 — wrong port\n")
+        self.card.with_name("T-1-review-other.md").write_text(
+            "---\nid: T-1-review-other\nrole: advisor\nstatus: done\nupdated: 2026-02-01T00:00:00Z\n"
+            "attempts: 1\nowns: []\n---\n## Result\nVerdict: approve\n")
+        _, out, _ = self.run_card("done")
+        self.assertIn("review findings added (fix round 1)", out)
+        _, body = card.read(self.card)
+        self.assertEqual(card.section(body, "## Fix round 1 — review findings (from `T-1-review.md`, "
+                                            "`T-1-review-codex-sub.md`)"),
+                         "From `T-1-review.md`:\nVerdict: revise\nP1 D-1 — add tags: [security]\n\n"
+                         "From `T-1-review-codex-sub.md`:\nVerdict: revise\nP1 V-1 — wrong port")
+
+    def test_an_interrupted_command_stops_the_workers_other_threads_wait_on(self):
+        proc = subprocess.Popen(["sleep", "600"], start_new_session=True)
+        self.addCleanup(runner.STOPPING.clear)
+        runner.STOPPING.set()
+        with mock.patch.object(runner, "POLL_SECONDS", 0.05), self.assertRaises(KeyboardInterrupt):
+            runner.wait_worker(proc, self.card)
+        self.assertIsNotNone(proc.poll())
 
     def test_review_findings_are_copied_only_when_they_ask_for_a_new_round(self):
         for result, updated in (("Verdict: approve", "2026-02-01T00:00:00Z"),  # nothing to fix

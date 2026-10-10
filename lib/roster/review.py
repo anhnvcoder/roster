@@ -9,10 +9,15 @@ wrote in the card, so the gate can raise a review but never lower one. With neit
 The reviewer gets its own card, `<id>-review.md` beside the dev card, scoped to the dev card's
 owned paths; a later review of the same card (after a fix round) reuses it, with the previous
 verdict moved under "## Previous review".
+
+A plan can also be critiqued by more advisors when the user asks (`--also <profile>`): each sits
+on that profile's `plan` seat, writes its own card `<id>-review-<profile>.md`, and all of them
+run side by side without seeing each other's verdict.
 """
 from __future__ import annotations
 
 import re
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 from . import card, config, runner
@@ -73,25 +78,29 @@ def _new_round(path: Path) -> Path:
     return path
 
 
-def plan_card(lead_path: Path, meta: dict) -> Path:
-    """Write (or refresh) the advisor card for a lead card: the plan is the lead card and the
-    cards it wrote beside it."""
-    path = lead_path.with_name(f"{lead_path.stem}-review.md")
+REVIEW_CARD = re.compile(r"-review(-[\w.-]+)?$")
+
+
+def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
+    """Write (or refresh) the card of one advisor for a lead card (`advisor` names an extra one):
+    the plan is the lead card and the cards it wrote beside it."""
+    suffix = f"-review-{advisor}" if advisor else "-review"
+    path = lead_path.with_name(f"{lead_path.stem}{suffix}.md")
     if path.is_file():
         return _new_round(path)
     others = sorted(p for p in lead_path.parent.glob("*.md")
-                    if p != lead_path and not p.stem.endswith("-review"))
+                    if p != lead_path and not REVIEW_CARD.search(p.stem))
     listed = "\n".join(f"- `{p}`" for p in others) or "- (the lead wrote no cards)"
     cid = meta.get("id", lead_path.stem)
     path.write_text(f"""---
-id: {cid}-review
+id: {cid}{suffix}
 role: advisor
 status: todo
 updated: {card.now_utc()}
 attempts: 0
 {_tags_line(meta)}owns: []
 ---
-# {cid}-review — critique the plan of card {cid}
+# {cid}{suffix} — critique the plan of card {cid}
 
 ## Goal
 Critique the plan before anything is built: the lead card and the cards it wrote, against the
@@ -103,6 +112,8 @@ lead card's Goal and the code they refer to.
 
 ## Edge cases
 - A card that asks for something the project's rules forbid is a P1 finding.
+- Other advisors may critique the same plan on their own: do not read the other
+  `{lead_path.stem}-review*.md` cards; your verdict is yours.
 
 ## Definition of Done
 - [ ] Result starts with the verdict and lists findings with severity, card and what to change
@@ -161,14 +172,16 @@ Paths under review:
 
 
 def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool = False,
-           out=print, override: dict | None = None) -> int:
+           out=print, override: dict | None = None, also: list[str] = ()) -> int:
     """`override` (--engine, --provider, --model, --effort) names who reviews outright, in place of
     the seat's entry, when the user asked for it; like any explicit --model it is not held back by
-    model_guards."""
+    model_guards. `also` names profiles whose advisors critique a plan too."""
     dev_path = dev_path.resolve()
     meta, body = card.read(dev_path)
     if meta.get("role") == "lead":
-        return _review_plan(cfg, dev_path, meta, dry_run, out, override)
+        return _review_plan(cfg, dev_path, meta, dry_run, out, override, also)
+    if also:
+        raise ConfigError("--also adds advisors to a plan review; it takes a lead card")
     if meta.get("role") != "dev":
         raise ConfigError(f"{dev_path.name} is a '{meta.get('role')}' card; review takes a dev or lead card")
     if level:
@@ -196,16 +209,47 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     return runner.run(cfg, "reviewer", review_card(dev_path, meta), override, out=out, seat=seat, note=why)
 
 
-def _review_plan(cfg: Config, lead_path: Path, meta: dict, dry_run: bool, out, override: dict | None = None) -> int:
-    """The advisor critiques the lead's plan on the `plan` seat."""
+def _review_plan(cfg: Config, lead_path: Path, meta: dict, dry_run: bool, out,
+                 override: dict | None = None, also: list[str] = ()) -> int:
+    """The advisor critiques the lead's plan on the `plan` seat; each profile in `also` adds an
+    advisor on its own `plan` seat. Several run side by side; the exit code is the worst one."""
     seat = ("review", "plan")
-    target = lead_path.with_name(f"{lead_path.stem}-review.md")
+    tags = meta.get("tags") or []
+    tags = [tags] if isinstance(tags, str) else tags
+    main = config.chain(cfg.data)[0]
+    advisors = [("", cfg, override)]
+    for name in dict.fromkeys(also):
+        if name == main:
+            raise ConfigError(f"--also {name}: the plan's main advisor already sits on profile {name}")
+        extra = Config(config.deep_merge(cfg.data, {"profile": name}), cfg.project_root, cfg.project_file)
+        config.resolve(extra.data, "advisor", tags=tags, seat=seat)  # refuse before any advisor starts
+        advisors.append((name, extra, None))
+    if dry_run:
+        return max(_plan_dry_run(c, lead_path, meta, name, o, out, seat) for name, c, o in advisors)
+    paths = [plan_card(lead_path, meta, name) for name, _, _ in advisors]
+    if len(advisors) == 1:
+        return runner.run(cfg, "advisor", paths[0], override, False, out, seat, "plan review")
+    with ThreadPoolExecutor(len(advisors)) as pool:
+        futures = [pool.submit(runner.run, c, "advisor", path, o, False, out, seat,
+                               f"plan review ({name or 'main'})")
+                   for (name, c, o), path in zip(advisors, paths)]
+        try:
+            wait(futures)
+        except BaseException:
+            runner.STOPPING.set()  # interrupted: stop every advisor's worker, not just one
+            raise
+    return max(f.result() for f in futures)
+
+
+def _plan_dry_run(cfg: Config, lead_path: Path, meta: dict, name: str, override: dict | None,
+                  out, seat: tuple[str, str]) -> int:
+    target = lead_path.with_name(f"{lead_path.stem}-review{'-' + name if name else ''}.md")
     existed = target.is_file()
-    if dry_run and not existed:
+    if not existed:  # a dry run changes nothing: write the card only to show its command
         out(f"# would write {target.name} (role advisor, the lead card and the cards beside it)")
-    path = plan_card(lead_path, meta) if not (dry_run and existed) else target
+        plan_card(lead_path, meta, name)
     try:
-        return runner.run(cfg, "advisor", path, override, dry_run, out, seat, "plan review")
+        return runner.run(cfg, "advisor", target, override, True, out, seat, "plan review")
     finally:
-        if dry_run and not existed:
-            path.unlink()
+        if not existed:
+            target.unlink()

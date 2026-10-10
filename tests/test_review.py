@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import time
 import unittest
 from unittest import mock
 
@@ -147,6 +148,50 @@ class ReviewCommandTest(RunnerBase):
         meta, body = card.read(self.review_card)
         self.assertEqual(meta["role"], "advisor")
         self.assertIn("D-1.md`", body)
+
+    def lead_with_a_second_profile(self, **extra):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["profiles"] = {"second": {"extends": "default", "review": {"plan": {"model": "opus", "effort": "xhigh"}}},
+                            "gw": {"extends": "default", "review": {"plan": {"provider": "company", "model": "opus"}}}}
+        (self.w.project / ".roster.json").write_text(json.dumps({**data, **extra}))
+
+    def test_more_advisors_critique_a_plan_side_by_side_each_in_its_own_card(self):
+        self.lead_with_a_second_profile()
+        started = time.monotonic()
+        code, out, err = self.roster("review", str(self.card), "--also", "second", scenario="review-slow")
+        self.assertEqual(code, 0, err)
+        self.assertLess(time.monotonic() - started, 3.5)  # each takes 2s: they ran together
+        self.assertIn("T-1-review advisor claude/max/fable:high → done · plan review (main)", out)
+        self.assertIn("T-1-review-second advisor claude/max/opus:xhigh → done · plan review (second)", out)
+        meta, body = card.read(self.card.with_name("T-1-review-second.md"))
+        self.assertEqual((meta["id"], meta["role"], meta["status"]), ("T-1-review-second", "advisor", "done"))
+        self.assertIn("D-1.md`", body)
+        self.assertNotIn("T-1-review.md`", body)  # neither reads the other's verdict
+        self.assertIn("do not read the other\n  `T-1-review*.md` cards", body)
+        self.assertEqual(card.read(self.review_card)[0]["status"], "done")
+
+    def test_a_dry_run_shows_every_advisor_and_writes_nothing(self):
+        self.lead_with_a_second_profile()
+        code, out, _ = self.roster("review", str(self.card), "--also", "second", "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("advisor → claude/max/fable:high (profile default)", out)
+        self.assertIn("advisor → claude/max/opus:xhigh (profile second)", out)
+        self.assertEqual(sorted(p.name for p in self.card.parent.glob("*-review*")), [])
+
+    def test_an_extra_advisor_that_cannot_sit_here_is_refused_before_any_starts(self):
+        code, _, err = self.roster("review", str(self.card), "--also", "second")
+        self.assertIn("--also adds advisors to a plan review; it takes a lead card", err)
+        self.lead_with_a_second_profile(allow_providers=["max"])
+        for profile, why in (("gw", "provider 'company' is not in allow_providers"),
+                             ("default", "the plan's main advisor already sits on profile default"),
+                             ("nope", "profile 'nope' not found")):
+            with self.subTest(profile=profile):
+                code, _, err = self.roster("review", str(self.card), "--also", profile)
+                self.assertEqual(code, 2)
+                self.assertIn(why, err)
+                self.assertEqual(list(self.card.parent.glob("*-review*")), [])
 
     def test_a_security_plan_is_not_critiqued_by_fable(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead")

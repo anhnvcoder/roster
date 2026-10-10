@@ -15,6 +15,7 @@ import re
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
@@ -255,25 +256,37 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     return 0 if outcome.status == "done" else 1
 
 
+def review_cards(card_path: Path) -> list[Path]:
+    """The review cards of a card: `<id>-review.md`, then one per extra advisor of a plan
+    (`<id>-review-<profile>.md`)."""
+    main = card_path.with_name(f"{card_path.stem}-review.md")
+    return [p for p in (main, *sorted(card_path.parent.glob(f"{card_path.stem}-review-*.md"))) if p.is_file()]
+
+
 def carry_review(job: Job) -> str:
-    """Before a fix round: copy the findings of the card's last review into the card under
-    "## Fix round N — review findings", when that review asked for changes after the card's last
-    run and the round has no such section yet. Returns a note for the summary, or ''."""
-    review = job.card_path.with_name(f"{job.card_path.stem}-review.md")
+    """Before a fix round: copy the findings of the card's last reviews into the card under
+    "## Fix round N — review findings", from each review that asked for changes after the card's
+    last run, when the round has no such section yet. Returns a note for the summary, or ''."""
     rounds = attempts_of(job.meta)
-    if not rounds or not review.is_file():
+    if not rounds:
         return ""
-    meta, body = card.read(review)
-    findings = "\n".join(ln for ln in card.section(body, "## Result").split("\n")
-                         if not ln.strip().startswith("<!--")).strip()
-    if (meta.get("status") != "done" or not VERDICT_CHANGES.match(findings)
-            or str(meta.get("updated", "")) <= str(job.meta.get("updated", ""))):
+    found = []
+    for review in review_cards(job.card_path):
+        meta, body = card.read(review)
+        findings = "\n".join(ln for ln in card.section(body, "## Result").split("\n")
+                             if not ln.strip().startswith("<!--")).strip()
+        if (meta.get("status") == "done" and VERDICT_CHANGES.match(findings)
+                and str(meta.get("updated", "")) > str(job.meta.get("updated", ""))):
+            found.append((review.name, findings))
+    if not found:
         return ""
     text = job.card_path.read_text(encoding="utf-8")
     if re.search(rf"^## Fix round {rounds}\b", text, re.M):
         return ""
     before = "## Read first" if re.search(r"^## Read first\s*$", text, re.M) else "## Result"
-    card.set_section(job.card_path, f"## Fix round {rounds} — review findings (from `{review.name}`)",
+    names = ", ".join(f"`{name}`" for name, _ in found)
+    findings = found[0][1] if len(found) == 1 else "\n\n".join(f"From `{n}`:\n{f}" for n, f in found)
+    card.set_section(job.card_path, f"## Fix round {rounds} — review findings (from {names})",
                      findings, before=before)
     return f"review findings added (fix round {rounds})"
 
@@ -284,6 +297,9 @@ FINISHED = ("done", "blocked", "failed")
 # something it started, such as a command waiting on input or a background job: it is stopped.
 LINGER_SECONDS = 120
 POLL_SECONDS = 1.0
+# Set when one command runs several workers side by side (advisors) and is interrupted: a
+# signal only reaches the main thread, so each worker's wait loop stops its worker on this.
+STOPPING = threading.Event()
 
 
 @functools.cache
@@ -320,6 +336,8 @@ def wait_worker(proc: subprocess.Popen, card_path: Path) -> bool:
                 return False
             except subprocess.TimeoutExpired:
                 pass
+            if STOPPING.is_set():
+                raise KeyboardInterrupt
             try:
                 mtime = card_path.stat().st_mtime
                 finished = card.read(card_path)[0].get("status") in FINISHED

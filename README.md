@@ -44,18 +44,49 @@ Trong phiên Claude Code của project, **chỉ khi anh nói "dùng roster …"*
 roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thường. Khi đã dùng, phiên chính làm theo
 `session.md`:
 
-1. **Lập kế hoạch:** viết một card `lead`, chạy `roster run lead <card>`. Lead đọc code, chia việc
-   thành các card dev có `owns` không chồng nhau, ghi thứ tự (`after:`) và mức review cho từng card.
-2. **Phản biện:** với kế hoạch có từ 2 card, hoặc có card cần review judgment hay gắn `security`,
-   chạy `roster review <lead card>`; advisor trả `approve` hoặc `revise` kèm phát hiện, phiên chính
-   sửa card theo đó.
-3. **Dừng chờ anh duyệt** kế hoạch. Đây là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ.
-4. **Làm:** `roster run dev <card>`. Card không phải chờ card nào thì chạy song song, tối đa 3 cái.
-   Mỗi card được Jev xếp hạng (junior → staff). Xong thì gate chấm diff để chọn mức review.
-5. **Review:** `roster review <dev card>`, trên ghế ứng với rủi ro của card.
-6. **Vòng sửa:** card bị review trả về được chạy lại; roster tự chép phát hiện vào card và nâng một
-   hạng. Tối đa 2 vòng.
-7. **Báo cáo:** `roster status` liệt kê từng card: ai làm, hạng, mức review, thời gian, chi phí.
+```
+Anh: "dùng roster cho …"
+ │
+ ▼  phiên chính viết card lead
+① lead            Opus 5.5 high        đọc code, chia việc thành card dev: owns, after:, review:
+ │
+ ▼  kế hoạch có ≥ 2 card, hoặc có card cần judgment / gắn security
+② advisor         Fable 5.1 high       phản biện kế hoạch → approve | revise
+                  + Astra high         chỉ khi anh bảo (--also codex-sub), chạy song song, card riêng
+ │
+ ▼  phiên chính sửa card theo phát hiện
+③ DỪNG            anh duyệt kế hoạch
+ │
+ ▼  từng card dev; card không phải chờ nhau thì chạy song song, tối đa 3
+④ Jev xếp hạng    Jev 1.13             junior | mid | senior | staff (card security: ít nhất senior)
+  dev             junior  Haiku 5.5 medium
+                  mid     Sonnet 5.5 high
+                  senior  Opus 5.5 high
+                  staff   Opus 5.5 xhigh
+  gate            Jev 1.13             đọc diff → review judgment | pattern
+ │
+ ▼
+⑤ reviewer        security  Opus 5.5 xhigh
+                  judgment  Opus 5.5 high
+                  pattern   Sonnet 5.5 high
+ │
+ ├─ approve ───────────────────────────▶ ⑦
+ ▼  changes-requested
+⑥ vòng sửa        chạy lại card dev ở hạng cao hơn một bậc (sau staff là expert: Fable 5.1 high,
+                  card security thì Opus 5.5 xhigh), rồi review lại; tối đa 2 vòng
+ │
+ ▼
+⑦ báo cáo         roster status: ai làm, hạng, review, thời gian, chi phí → anh quyết commit
+```
+
+- Phiên chính gọi ①, ②, ④, ⑤, ⑥ bằng `roster run` / `roster review`. Jev xếp hạng và gate thì
+  roster tự làm bên trong `roster run dev`; phát hiện của review được roster tự chép vào card ở
+  vòng sửa.
+- Model trong sơ đồ là của profile mặc định `claude-sub`. Profile khác đổi model ở từng ghế (bảng
+  [Mặc định](#mặc-định-ai-làm-ghế-nào)). Không có Jev (thiếu key hoặc project không cho
+  `openrouter-decisions`) thì dev chạy Sonnet 5.5 high, mức review theo dòng `review:` của card.
+- ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Hai card chỉ được sửa chung một file (ví dụ
+  `go.mod`) khi chạy nối nhau.
 
 Phiên chính dừng hỏi anh khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa ngoài
 `owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; trước mọi commit hoặc push.
@@ -76,6 +107,7 @@ lệnh sau đó) hoặc thêm cờ vào đúng một lệnh.
 | "card này dùng API" | `--provider claude-api` cho đúng lệnh đó |
 | "card này / review này / lead dùng company codex" | `--engine codex --provider company-codex --model sol` cho đúng lệnh đó |
 | "review bằng Fable" | `roster review <card> --model fable` |
+| "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (qua gateway: `--also company-codex`) |
 
 Không có câu nào trong số đó thì roster chỉ dùng `claude-sub`.
 
@@ -193,8 +225,16 @@ roster tự lo những gì code làm được:
 
 Review lần sau của cùng card chuyển kết quả cũ xuống mục `## Previous review`, và reviewer nói từng
 phát hiện cũ đã sửa chưa. Reviewer soi 5 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
-performance, phạm vi. `roster review <lead card>` chạy advisor trên ghế `plan`. Như `run`, `review`
-nhận `--profile`, `--engine`, `--provider`, `--model`, `--effort` cho riêng lệnh đó.
+performance, phạm vi. Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,
+`--effort` cho riêng lệnh đó.
+
+`roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết
+`<id>-review.md`. Muốn thêm ý kiến từ model khác: `--also <profile>` (lặp được) thêm advisor ngồi
+ghế `plan` của profile đó, ví dụ `--also codex-sub` là Astra high. Các advisor chạy song song trong
+cùng một lệnh, mỗi người một card `<id>-review-<profile>.md` và không đọc kết luận của nhau. Phiên
+chính sửa phát hiện P0/P1 của mọi advisor và đưa anh xem từng kết luận; nếu chạy lại lead, roster
+chép phát hiện của mọi advisor đòi sửa vào card lead. Provider của profile thêm phải nằm trong `allow_providers` của project, nếu
+không roster từ chối trước khi chạy advisor nào.
 
 ## Chạy song song
 
@@ -283,7 +323,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 | Lệnh | Việc |
 |---|---|
 | `roster run <role> <card> [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
-| `roster review <card> [--level L] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch |
+| `roster review <card> [--level L] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch (`--also` thêm advisor của profile P) |
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, trạng thái, thời gian, chi phí; cộng tổng |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
 | `roster doctor [--profile P] [--live] [-v]` | tóm tắt: công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm, id model, chuỗi dự phòng và lệnh của worker |
