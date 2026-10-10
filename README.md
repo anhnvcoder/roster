@@ -1,0 +1,132 @@
+# roster
+
+Fixed roles, swappable models. Each kind of work is a **role** (lead, dev, reviewer, tester)
+with a fixed prompt in `roles/`. Who plays the role is config: an **engine** (the harness), a
+**provider** (where the call goes), a **model** and an **effort**. Changing who does a job means
+editing `roster.json`, not a prompt, and `roster eval` tells you who should.
+
+Python 3.11+, standard library only.
+
+```bash
+ln -s ~/Dev/anhnv/tools/roster/bin/roster ~/.local/bin/roster
+roster doctor            # CLIs, logins, keys, which models each provider really lists
+python3 -m unittest      # from the repo root
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `roster run <role> <card> [--dry-run]` | runs one card; one summary line on screen, full log in `.roster/runs/<run>/logs/<card>.log` |
+| `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (classification, a second opinion on text) |
+| `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
+| `roster eval <role> [--model M] [--trials N]` | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
+| `roster doctor [--profile P]` | what this machine can run and what each role resolves to |
+
+`run`, `eval` and `doctor` take `--profile`, `--engine`, `--provider`, `--model`, `--effort`.
+
+## How a role resolves
+
+`roles` maps each role to a class (`judgment` or `pattern`). The profile gives each class an
+engine/provider/model/effort, `overrides` changes single roles, and `--model` & co. on the
+command line come last. Config merges `roster.json` < the project's `.roster.json` < flags.
+
+| Engine | Runs | Valid with |
+|---|---|---|
+| `claude` | `claude -p` | `max` (your subscription login), or any provider with `api: anthropic` |
+| `codex` | `codex exec` | a provider with `api: openai` and a `codex_provider` declared in `~/.codex/config.toml` |
+| `pi` | `pi -p` | a provider with `pi_provider` |
+| `http` | one API call | any provider with `base_url` and `key_env` (`ask`; `run` only dry-runs it) |
+
+Keys are never stored: a provider names the environment variable that holds its key
+(`key_env`), and only the worker process gets it. For `max`, roster removes
+`ANTHROPIC_API_KEY`/`AUTH_TOKEN`/`BASE_URL` from the worker, because in `claude -p` an API key in
+the environment wins over the subscription.
+
+## Add a model
+
+Add an alias to the provider's `models`, mapped to the id that provider uses, then check it:
+
+```json
+"openrouter": { "models": { "deepseek": "deepseek/deepseek-v4-flash", "kimi": "<id from the provider>" } }
+```
+
+`roster doctor` lists what the provider really serves and marks an id it does not know. Use the
+alias in a profile (`"model": "kimi"`) or for one run (`--model kimi`).
+
+## Add a provider
+
+```json
+"providers": {
+  "my-gateway": {
+    "api": "anthropic",
+    "base_url": "https://gateway.example/anthropic",
+    "key_env": "MY_GATEWAY_KEY",
+    "models": { "opus": "claude-opus-5-5" }
+  }
+}
+```
+
+`api` is `anthropic` or `openai`. For codex, also declare the provider in `~/.codex/config.toml`
+(`[model_providers.<name>]`) and set `"codex_provider": "<name>"`; for pi, set
+`"pi_provider"` to a provider pi knows (`pi --list-models`). roster never edits those files.
+
+## Move a role to another engine
+
+For one run: `roster run reviewer card.md --engine codex --provider company-codex --model sol`.
+For good, in a profile:
+
+```json
+"profiles": { "default": { "overrides": {
+  "reviewer": { "engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high" }
+} } }
+```
+
+Run `roster eval reviewer --engine codex --provider company-codex --model sol` first and compare
+with the current holder.
+
+## Turn it on for a project
+
+```bash
+cd my-project
+roster init                 # writes .roster.json and .claude/agents/roster-*.md
+echo ".roster/" >> .gitignore
+```
+
+`.roster.json` starts with `allow_providers` set to what the profile uses; `run` and `ask`
+refuse any other provider, so a client project's code cannot be sent elsewhere by accident.
+In-session agents are generated only for roles on the subscription (`max`). `roster remove`
+deletes exactly what `init` and `build` created and keeps `.roster/runs`. To guide the main
+session, add `@~/Dev/anhnv/tools/roster/session.md` to the project's CLAUDE.md.
+
+## Cards
+
+`templates/card.md` is the format: frontmatter `id`, `role`, `status`, `updated`, `attempts`,
+`owns`, optional `tags`; sections Goal, Read first, Edge cases, Definition of Done, Result,
+Blockers / Questions. Every worker gets `templates/worker-rules.md` after its role prompt.
+roster decides what code can: it sets `status`, `attempts` and `updated`, fails a card the worker
+left unfinished or that changed files outside `owns` (git), and refuses a fourth run of a card.
+
+## Fallback and guarded models
+
+A profile can map a model to the ones to try when it cannot work:
+`"fallback": {"fable": ["opus", "sonnet"]}`. When a worker leaves its card unfinished because
+the model is unavailable, rate-limited or out of quota, erroring, or refusing, the next model runs
+the same card in the same attempt; each hop is logged and shown in the summary line.
+
+`model_guards` keeps a model off roles and card tags: `"fable": {"roles": ["reviewer"], "tags":
+["security"]}` means Fable never reviews and never takes a `security` card unless `--model fable`
+names it on the command line.
+
+## Evals
+
+`evals/<role>/<case>/` holds a `seed/` repository, the `card.md` and a `grade.py` the worker
+never sees. A trial runs in a fresh git copy of the seed through the same runner as `run`, with
+fallback off, so the score belongs to the model named. Compare like this:
+
+```bash
+roster eval reviewer --model fable --trials 3
+roster eval reviewer --model opus --trials 3
+```
+
+Graders that match text (reviewer) under-count: read the card of any trial below full marks.
