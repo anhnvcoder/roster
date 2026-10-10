@@ -42,6 +42,10 @@ until you report it.
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
    have answered in it, and that run is not a fix round.
+   An approved card's P2 findings are optional: fix them in at most one follow-up card per run
+   (all of them together), or leave them. The P2 findings of that follow-up's review go into your
+   report for the user to decide; do not open another card for them. A review finds something
+   small nearly every time, so chasing P2s never ends.
 7. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
    reviewed, the time and the cost.
 
@@ -100,4 +104,6 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
 - The summary says `OUTSIDE owns` or `HEAD MOVED`, or a reviewer returns `changes-requested` for
   the second time on the same work. Before a second fix round, check whether the failure repeats
   the first one; if it does, stop and ask instead of spending the round.
+- A follow-up card for P2 findings has been reviewed: report what is left instead of opening
+  another one.
 - Before any commit or push.
