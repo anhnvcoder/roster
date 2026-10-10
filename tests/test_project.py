@@ -50,15 +50,27 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(agents, ["roster-dev.md", "roster-lead.md", "roster-reviewer.md"])
         self.assertEqual((self.root / "CLAUDE.md").read_text(), "mine\n")
         self.assertEqual((self.root / ".gitignore").read_text(), "node_modules/\n")
-        self.assertNotIn("hint: add .roster/ to .gitignore", out)  # not a git repository
+        self.assertNotIn("keep roster's files out of git", out)  # not a git repository
+        self.assertIn("echo '@", out)
+        self.assertIn("roster/session.md' >> CLAUDE.local.md", out)
         code, out, err = self.roster("remove")
         self.assertEqual(code, 0, err)
         self.assertEqual(tree(self.root), before)
 
-    def test_gitignore_hint_only_inside_a_repository(self):
+    def test_next_steps_only_list_what_is_left(self):
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        (self.root / "CLAUDE.local.md").write_text("@~/Dev/anhnv/tools/roster/session.md\n")
         _, out, _ = self.roster("init")
-        self.assertIn("hint: add .roster/ to .gitignore", out)
+        self.assertIn("1. keep roster's files out of git", out)
+        self.assertNotIn("CLAUDE.local.md (allow", out)
+        self.assertIn("2. check: roster doctor", out)
+
+    def test_init_says_when_jev_is_not_allowed(self):
+        data = json.loads(self.w.global_path.read_text())
+        data.update(gate={"model": "deepseek", "question": "q"})
+        self.w.global_path.write_text(json.dumps(data))
+        _, out, _ = self.roster("init")
+        self.assertIn("note: staffing and the review gate (Jev) use openrouter", out)
 
     def test_remove_keeps_directories_that_existed_and_run_logs(self):
         (self.root / ".claude").mkdir()

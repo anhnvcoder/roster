@@ -105,15 +105,24 @@ with the current holder.
 
 ```bash
 cd my-project
-roster init                 # writes .roster.json and .claude/agents/roster-*.md
-echo ".roster/" >> .gitignore
+roster init      # writes .roster.json and the in-session agents, then prints what is left:
 ```
 
-`.roster.json` starts with `allow_providers` set to what the profile uses; `run` and `ask`
-refuse any other provider, so a client project's code cannot be sent elsewhere by accident.
-In-session agents are generated only for roles on the subscription (`claude-max`). `roster remove`
-deletes exactly what `init` and `build` created and keeps `.roster/runs`. To guide the main
-session, add `@~/Dev/anhnv/tools/roster/session.md` to the project's CLAUDE.md.
+1. Keep roster's files out of git: `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`,
+   `CLAUDE.local.md` in `.git/info/exclude` (a client's repo) or `.gitignore` (your own).
+2. Let the main session know roster: `echo '@~/Dev/anhnv/tools/roster/session.md' >> CLAUDE.local.md`
+   and allow the external import when Claude Code asks.
+3. Decide what may leave the machine. `.roster.json` starts with `allow_providers` set to what the
+   profile's roles use (`claude-max`); add `openrouter-decisions` for Jev (staffing and the review
+   gate send card texts and diffs), `anthropic-api` to be able to ask for the paid key, the
+   company gateway if the client allows it. `run` and `ask` refuse anything else.
+4. `roster doctor` (`--live` calls every model once), then open a new Claude Code session and give
+   the intent: "Dùng roster cho …".
+
+Project tweaks go in `.roster.json`, e.g. `"profiles": {"default": {"sandbox": false}}` when the
+project's tooling must read files the sandbox blocks. In-session agents are generated only for
+roles on the subscription (`claude-max`). `roster remove` deletes exactly what `init` and `build`
+created and keeps `.roster/runs`.
 
 ## Decisions (Jev)
 

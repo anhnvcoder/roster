@@ -73,13 +73,41 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
         if spill - used:
             out(f"note: fallback could also use {', '.join(sorted(spill - used))}; add them to "
                 f"allow_providers if this project's code may go there")
+        jev = set()
+        for key in ("staffing", "gate"):
+            try:
+                jev.add(config.resolve_model(data, data[key]["model"]).provider) if data.get(key) else None
+            except ConfigError:
+                pass
+        if jev - used:
+            out(f"note: staffing and the review gate (Jev) use {', '.join(sorted(jev - used))}; add it to "
+                f"allow_providers if card texts and diffs may go there, otherwise they are skipped")
     _mkdirs(cwd, MANIFEST.parent, manifest)
     _write_manifest(cwd, manifest)
     code = build(cwd, out)
-    ignored = (cwd / ".gitignore").is_file() and ".roster/" in (cwd / ".gitignore").read_text()
-    if runner._toplevel(cwd) and not ignored:
-        out("hint: add .roster/ to .gitignore (run logs and prompts live there)")
+    next_steps(cwd, out)
     return code
+
+
+def next_steps(cwd: Path, out=print) -> None:
+    """What is left to do by hand after init, skipping what is already done."""
+    steps = []
+    if runner._toplevel(cwd):
+        ignore = cwd / ".gitignore"
+        if not (ignore.is_file() and ".roster/" in ignore.read_text(encoding="utf-8")):
+            steps.append("keep roster's files out of git: add `.roster/`, `.roster.json`, "
+                         "`.claude/agents/roster-*.md` and `CLAUDE.local.md` to .git/info/exclude "
+                         "(a client's repo) or .gitignore (your own)")
+    session = "@" + str(config.ROOT / "session.md").replace(str(Path.home()), "~", 1)
+    local = cwd / "CLAUDE.local.md"
+    if not (local.is_file() and "roster/session.md" in local.read_text(encoding="utf-8")):
+        steps.append(f"let the main session know roster: echo '{session}' >> CLAUDE.local.md "
+                     f"(allow the external import when Claude Code asks)")
+    steps.append("check: roster doctor (roster doctor --live calls every model once)")
+    steps.append("open a new Claude Code session here and give the intent, e.g. \"Dùng roster cho …\"")
+    out("next:")
+    for i, step in enumerate(steps, 1):
+        out(f"  {i}. {step}")
 
 
 def build(cwd: Path, out=print) -> int:
