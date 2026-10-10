@@ -11,7 +11,7 @@
       "api": "anthropic",
       "models": {"fable": "fable", "opus": "opus", "sonnet": "sonnet", "haiku": "haiku"}
     },
-    "company": {
+    "company-claude": {
       "api": "anthropic",
       "base_url": "https://gateway.example.com/claude",
       "key_env": "CODEX_API_KEY",
@@ -54,9 +54,9 @@
       "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
       "fallback": {
-        "fable": ["opus", "sonnet", "claude/company/opus", "codex/company-codex/sol"],
-        "opus": ["sonnet", "claude/company/opus", "codex/company-codex/sol"],
-        "sonnet": ["claude/company/sonnet", "codex/company-codex/astra"]
+        "fable": ["opus", "sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
+        "opus": ["sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
+        "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/astra"]
       }
     },
     "fable": {
@@ -68,14 +68,14 @@
     "company": {
       "sandbox": true,
       "max_budget_usd": 5,
-      "judgment": {"engine": "claude", "provider": "company", "model": "opus", "effort": "high"},
-      "pattern": {"engine": "claude", "provider": "company", "model": "sonnet", "effort": "medium"},
+      "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "high"},
+      "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "medium"},
       "overrides": {
         "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
       },
       "fallback": {
         "opus": ["codex/company-codex/sol", "sonnet"],
-        "sol": ["claude/company/opus", "astra"],
+        "sol": ["claude/company-claude/opus", "astra"],
         "sonnet": ["codex/company-codex/astra", "opus"]
       }
     },
