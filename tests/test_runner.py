@@ -312,6 +312,15 @@ class RunProfileTest(RunnerBase):
             cli.main(["status", "r1"])
         self.assertIn("run r1 · 1 cards · profile ext (run.json)", out.getvalue())
 
+    def test_a_run_can_take_a_list_of_profiles(self):
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"profile": ["default", "company"]}))
+        _, out, _ = self.run_card("done", "--dry-run")
+        self.assertIn("fallback if it cannot work: claude/company/sonnet", out)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["status", "r1"])
+        self.assertIn("profile default → company (run.json)", out.getvalue())
+
     def test_a_card_outside_a_run_has_no_run_profile(self):
         self.assertIsNone(runner.run_profile(self.w.project / "src" / "a.py"))
 

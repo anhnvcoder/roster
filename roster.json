@@ -142,16 +142,38 @@
       },
       "fallback": {"glm": ["kimi", "deepseek"], "kimi": ["deepseek"], "deepseek-pro": ["glm"]}
     },
-    "company": {
-      "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "high"},
-      "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "high"},
-      "overrides": {
-        "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
+    "company-claude": {
+      "extends": "claude-sub",
+      "judgment": {"provider": "company-claude"},
+      "pattern": {"provider": "company-claude"},
+      "tiers": {
+        "junior": {"provider": "company-claude"},
+        "mid": {"provider": "company-claude"},
+        "senior": {"provider": "company-claude"},
+        "staff": {"provider": "company-claude"},
+        "expert": {"provider": "company-claude"}
       },
-      "fallback": {
-        "opus": ["codex/company-codex/sol", "sonnet"],
-        "sol": ["claude/company-claude/opus", "astra"],
-        "sonnet": ["codex/company-codex/sol", "opus"]
+      "review": {
+        "judgment": {"provider": "company-claude"},
+        "pattern": {"provider": "company-claude"},
+        "plan": {"provider": "company-claude"}
+      }
+    },
+    "company-codex": {
+      "extends": "codex-sub",
+      "judgment": {"provider": "company-codex"},
+      "pattern": {"provider": "company-codex"},
+      "tiers": {
+        "junior": {"provider": "company-codex"},
+        "mid": {"provider": "company-codex"},
+        "senior": {"provider": "company-codex"},
+        "staff": {"provider": "company-codex"},
+        "expert": {"provider": "company-codex"}
+      },
+      "review": {
+        "judgment": {"provider": "company-codex"},
+        "pattern": {"provider": "company-codex"},
+        "plan": {"provider": "company-codex"}
       }
     },
     "fable": {

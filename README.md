@@ -102,7 +102,8 @@ pins one.
 | `claude-sub` | the Claude subscription login of `claude` (the default) | Opus judges, Sonnet builds; Haiku to Fable by tier |
 | `claude-api` | the paid Anthropic API key, in `ANTHROPIC_PAID_KEY` (not `ANTHROPIC_API_KEY`, which would take over plain `claude`); only when asked | claude-sub's seats, on the key |
 | `codex-sub` | the ChatGPT subscription login of `codex`; refused while codex is logged in with an API key, which it would bill instead | Sol judges and builds; Luna for junior, Astra for expert |
-| `company` | the company gateway (providers `company-claude`, `company-codex`) | Claude through the gateway, Sol (codex) reviews |
+| `company-claude` | the company gateway's Claude key | claude-sub's seats, through the gateway |
+| `company-codex` | the company gateway's codex key | codex-sub's seats, through the gateway |
 | `openrouter` | the OpenRouter API key: cheap models through pi | GLM judges, Kimi builds, DeepSeek for junior work and pattern reviews; pi has no sandbox |
 
 `openrouter-decisions` is the same OpenRouter key on the decisions API, for Jev (staffing, review
@@ -111,7 +112,8 @@ gate, eval judge). `fable` (lead on Fable) and `ext` (dev on DeepSeek) are varia
 To use more than one, list them in order: `"profile": ["claude-sub", "openrouter"]` works on the
 subscription and, when a worker there cannot work (quota, rate limit, model or API down), gives
 the same card to the same role on the same seat in the next profile, staffed that profile's way.
-A backup the project's `allow_providers` forbids is skipped. `--profile` and `run.json` replace
+`["company-claude", "company-codex"]` rotates between the gateway's two keys. A backup the
+project's `allow_providers` forbids is skipped. `--profile` and `run.json` replace
 the whole list. The plan (Claude Pro or Max, ChatGPT Plus or Pro) only changes how soon that
 happens; on a small plan, move the expensive seats of its profile down.
 

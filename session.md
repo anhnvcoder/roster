@@ -44,7 +44,7 @@ Turn what the user says into config, and say back what you set:
 |---|---|
 | "use the API", "dùng API", "dùng API key" | write `{"profile": "claude-api"}` to `.roster/runs/<run>/run.json`: every card of the run, reviews included, then runs on the paid key. Mention that it spends API credit. |
 | "back to Max", "dùng Max", "bỏ API" | delete that `run.json` |
-| "use the company gateway", "dùng gateway công ty" | `{"profile": "company"}` in `run.json`, if the project's `allow_providers` allows it; otherwise say it does not |
+| "use the company gateway", "dùng gateway công ty" | `{"profile": ["company-claude", "company-codex"]}` in `run.json` (Claude first, codex when it runs out), if the project's `allow_providers` allows them; otherwise say it does not |
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |
 | "review this with Fable", "dùng Fable review" | `roster review <card> --model fable` for that one review; naming it outright lifts the guard, so do it only when the user named Fable |
 
