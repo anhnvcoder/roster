@@ -81,6 +81,23 @@ class EngineTest(unittest.TestCase):
             "opus": ["claude/company/opus"]}}}}), "lead").fallbacks[0]
         self.assertEqual((hop.provider, hop.max_budget_usd), ("company", 5))
 
+    def test_the_anthropic_api_takes_an_x_api_key(self):
+        data = config.deep_merge(self.data, {"providers": {"direct": {
+            "api": "anthropic", "base_url": "https://api.anthropic.com", "key_env": "DK", "auth": "x-api-key",
+            "models": {"opus": "claude-opus-x"}}}})
+        r = config.resolve(data, "lead", {"provider": "direct"})
+        cmd = engines.build(r, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE, last_message=LAST)
+        self.assertEqual(cmd.env_set, {"ANTHROPIC_BASE_URL": "https://api.anthropic.com", "ANTHROPIC_API_KEY": "$DK"})
+        self.assertEqual(cmd.env_unset, ["ANTHROPIC_AUTH_TOKEN"])
+        self.assertIn('ANTHROPIC_API_KEY="$DK"', engines.render(cmd))
+        req = engines.build(config.resolve(data, "lead", {"engine": "http", "provider": "direct"}), project=Path("/proj"),
+                            card=CARD, prompt="", prompt_file=PROMPT_FILE, last_message=LAST).request
+        self.assertEqual(req["headers"]["x-api-key"], "$DK")
+        self.assertNotIn("Authorization", req["headers"])
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DK", None)
+            self.assertEqual(engines.missing_keys(cmd), ["DK"])
+
     def test_claude_without_effort_passes_no_effort_flag(self):
         r = config.resolve(config.deep_merge(self.data, {"profile": "company"}), "dev")
         self.assertIsNone(r.effort)

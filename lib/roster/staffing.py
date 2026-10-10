@@ -19,12 +19,12 @@ MAX_CARD_CHARS = 60_000
 
 
 def tier_order(data: dict) -> list[str]:
-    return list(data.get("tiers", {}))
+    return list(config.section(data, "tiers"))
 
 
 def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | None) -> tuple[str | None, str]:
     """The tier for this card and a note saying how it was chosen ("" when staffing is off)."""
-    settings, tiers = data.get("staffing"), data.get("tiers", {})
+    settings, tiers = data.get("staffing"), config.section(data, "tiers")
     if not settings or role not in settings.get("roles", []):
         return None, ""
     if any((override or {}).get(k) for k in ("engine", "provider", "model")):
@@ -67,7 +67,7 @@ def _attempts(meta: dict) -> int:
 
 def ask(data: dict, card_text: str) -> tuple[str, float | None]:
     """One call to the staffing model: the tier it picks for this card, and its probability."""
-    settings, tiers = data["staffing"], data.get("tiers", {})
+    settings, tiers = data["staffing"], config.section(data, "tiers")
     r = config.resolve_model(data, settings["model"])
     if not os.environ.get(r.provider_cfg["key_env"]):
         raise ConfigError(f"${r.provider_cfg['key_env']} is not set")

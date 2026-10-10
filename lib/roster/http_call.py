@@ -19,10 +19,15 @@ ANTHROPIC_VERSION = "2023-06-01"
 ANTHROPIC_MAX_TOKENS = 4096
 
 
+def auth_headers(cfg: dict, key: str) -> dict:
+    """`x-api-key` for the Anthropic API itself, a bearer token for gateways and the rest."""
+    return {"x-api-key": key} if cfg.get("auth") == "x-api-key" else {"Authorization": f"Bearer {key}"}
+
+
 def build_request(r: Resolved, system: str, user: str, questions: dict | None = None) -> dict:
     cfg = r.provider_cfg
     base = cfg["base_url"].rstrip("/")
-    headers = {"Authorization": f"Bearer ${cfg['key_env']}", "Content-Type": "application/json"}
+    headers = {**auth_headers(cfg, "$" + cfg["key_env"]), "Content-Type": "application/json"}
     if cfg["api"] == "decisions":
         # a decisions model (Jev) answers typed questions about `state`; it writes no text
         body = {"model": r.model_id, "state": user,
@@ -161,7 +166,7 @@ def _models_url(cfg: dict) -> str:
 
 
 def _get_json(url: str, cfg: dict, env: dict, timeout: float) -> dict:
-    headers = {"Authorization": f"Bearer {env[cfg['key_env']]}"}
+    headers = auth_headers(cfg, env[cfg["key_env"]])
     if cfg["api"] == "anthropic":
         headers["anthropic-version"] = ANTHROPIC_VERSION
     try:

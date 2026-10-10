@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import card, runner
+from . import card, config, runner
 from .config import Config, ConfigError
 
 LEVELS = ("judgment", "pattern")
@@ -24,7 +24,7 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
     tags = meta.get("tags") or []
     if "security" in ([tags] if isinstance(tags, str) else tags):
         return "judgment", "review judgment (tag security)"
-    low, high = data.get("review", {}).get("borderline", [0.5, 0.5])
+    low, high = config.section(data, "review").get("borderline", [0.5, 0.5])
     if meta.get("review") in LEVELS:
         try:
             p = float(meta.get("review_p", ""))
@@ -97,7 +97,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     if level == "none":
         out(f"{meta.get('id', dev_path.stem)}: {why}, so no review runs; pass --level to review anyway")
         return 0
-    seats = cfg.data.get("review", {})
+    seats = config.section(cfg.data, "review")
     seat = (level, seats[level]) if level in seats else None
     target = dev_path.with_name(f"{dev_path.stem}-review.md")
     if dry_run:

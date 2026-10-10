@@ -196,7 +196,7 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
     settings = data.get("staffing")
     if settings:
         seats = ", ".join(f"{name}={t.get('engine')}/{t.get('provider')}/{t.get('model')}"
-                          for name, t in data.get("tiers", {}).items())
+                          for name, t in config.section(data, "tiers").items())
         try:
             config.resolve_model(data, settings["model"])
             out(f"Staffing for {', '.join(settings.get('roles', []))}: ✓ {settings['model']} picks a tier · {seats}")

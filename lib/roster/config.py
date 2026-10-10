@@ -106,6 +106,16 @@ def profile_entries(data: dict, name: str, seen: tuple = ()) -> dict:
     return deep_merge(base, {k: v for k, v in own.items() if k != "extends"})
 
 
+def section(data: dict, key: str) -> dict:
+    """A top-level section (`tiers`, `review`) with the current profile's own version of it
+    merged on top, so a profile can move every seat to another provider."""
+    try:
+        own = profile_entries(data, data.get("profile") or "").get(key, {})
+    except ConfigError:
+        own = {}
+    return deep_merge(data.get(key, {}), own)
+
+
 def provider_cfg(data: dict, name: str) -> dict:
     providers = data.get("providers", {})
     if name not in providers:

@@ -157,7 +157,7 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
         tier, entry = seat
     elif staff:
         tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override)
-        entry = cfg.data["tiers"].get(tier) if tier else None
+        entry = config.section(cfg.data, "tiers").get(tier) if tier else None
     else:
         tier = entry = None
     if tier:

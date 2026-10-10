@@ -67,7 +67,10 @@ def claude(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
                  "--output-format", "stream-json", "--verbose",
                  "--append-system-prompt-file", str(prompt_file), card_message(card)]
     base_url = r.provider_cfg.get("base_url")
-    if base_url:
+    if base_url and r.provider_cfg.get("auth") == "x-api-key":  # the Anthropic API itself
+        cmd.env_unset = ["ANTHROPIC_AUTH_TOKEN"]
+        cmd.env_set = {"ANTHROPIC_BASE_URL": base_url, "ANTHROPIC_API_KEY": "$" + r.provider_cfg["key_env"]}
+    elif base_url:  # a gateway taking a bearer token
         cmd.env_unset = ["ANTHROPIC_API_KEY"]
         cmd.env_set = {"ANTHROPIC_BASE_URL": base_url,
                        "ANTHROPIC_AUTH_TOKEN": "$" + r.provider_cfg["key_env"]}

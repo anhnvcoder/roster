@@ -11,6 +11,14 @@
       "api": "anthropic",
       "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
+    "anthropic-api": {
+      "api": "anthropic",
+      "base_url": "https://api.anthropic.com",
+      "key_env": "ANTHROPIC_PAID_KEY",
+      "auth": "x-api-key",
+      "max_budget_usd": 10,
+      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+    },
     "company-claude": {
       "api": "anthropic",
       "base_url": "https://gateway.example.com/claude",
@@ -102,6 +110,21 @@
         "opus": ["codex/company-codex/sol", "sonnet"],
         "sol": ["claude/company-claude/opus", "astra"],
         "sonnet": ["codex/company-codex/sol", "opus"]
+      }
+    },
+    "api": {
+      "extends": "default",
+      "judgment": {"provider": "anthropic-api"},
+      "pattern": {"provider": "anthropic-api"},
+      "tiers": {
+        "junior": {"provider": "anthropic-api"},
+        "mid": {"provider": "anthropic-api"},
+        "senior": {"provider": "anthropic-api"},
+        "expert": {"provider": "anthropic-api"}
+      },
+      "review": {
+        "judgment": {"provider": "anthropic-api"},
+        "pattern": {"provider": "anthropic-api"}
       }
     },
     "ext": {

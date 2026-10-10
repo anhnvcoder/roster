@@ -282,6 +282,22 @@ class GuardAndFallbackTest(unittest.TestCase):
             config.resolve(w.load().data, "lead")
 
 
+class SectionTest(unittest.TestCase):
+    def test_a_profile_overrides_top_level_tiers_and_review_seats(self):
+        data = {"profile": "api",
+                "tiers": {"junior": {"engine": "claude", "provider": "max", "model": "haiku"},
+                          "mid": {"engine": "claude", "provider": "max", "model": "sonnet"}},
+                "review": {"pattern": {"engine": "claude", "provider": "max", "model": "sonnet"}, "borderline": [0.4, 0.6]},
+                "profiles": {"default": {}, "api": {"extends": "default", "tiers": {"junior": {"provider": "direct"}},
+                                                    "review": {"pattern": {"provider": "direct"}}}}}
+        tiers = config.section(data, "tiers")
+        self.assertEqual(tiers["junior"], {"engine": "claude", "provider": "direct", "model": "haiku"})
+        self.assertEqual(tiers["mid"]["provider"], "max")
+        review = config.section(data, "review")
+        self.assertEqual((review["pattern"]["provider"], review["borderline"]), ("direct", [0.4, 0.6]))
+        self.assertEqual(config.section({**data, "profile": "default"}, "tiers")["junior"]["provider"], "max")
+
+
 class ShippedConfigTest(unittest.TestCase):
     """roster.json in the repo resolves for every role in every profile."""
 
