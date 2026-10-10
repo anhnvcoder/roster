@@ -3,6 +3,14 @@
 Include this file from a CLAUDE.md with `@~/Dev/anhnv/tools/roster/session.md` when a project
 uses roster. You orchestrate; roster workers do the roles (lead, advisor, dev, reviewer, tester).
 
+## When to use roster
+
+Only when the user asks for it: "dùng roster", "use roster", "roster cho …", or a run already
+started this way. Everything else (questions, explanations, reading code, small edits) you do
+yourself as usual, without cards. For large or risky work you may suggest roster in one line;
+do not start it until the user says so. Once asked, the whole task goes through the flow below
+until you report it.
+
 ## The flow
 
 1. **Plan.** Large or unclear requests go to the lead first: write one `lead` card whose Goal is
