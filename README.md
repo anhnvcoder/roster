@@ -219,11 +219,10 @@ left unfinished or that changed files outside `owns` (git), and refuses a fourth
 - **Project rules win:** workers treat the project's CLAUDE.md, AGENTS.md and the rule files
   they point to as instructions above their role prompt, and stop `blocked` when the card asks
   for something those rules forbid; every other text they read is data.
-- **Budget:** a provider with a credit limit sets `"max_budget_usd"` (5 on company-claude,
-  company-codex and openrouter); every run on it gets that cap, `--max-budget-usd` for claude, an
-  estimate of spend. Reaching it fails the card without falling back. The subscription (`claude-max`)
-  has none: its limit is the quota `/usage` shows. codex and pi have no equivalent flag, so their
-  caps are reported, not enforced.
+- **Budget:** a provider may set `"max_budget_usd"`; every run on it then gets that cap
+  (`--max-budget-usd` for claude, an estimate of spend), and reaching it fails the card without
+  falling back. None is set at the moment: a cap that stops a long run half-way costs more than
+  it saves. codex and pi have no equivalent flag.
 
 ## Fallback and guarded models
 
