@@ -105,6 +105,22 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("✓ codex/company-codex/sol answered", text)
         self.assertEqual(len(seen), 4)  # max opus, max sonnet, company sonnet, codex sol
 
+    def test_live_check_covers_staffing_and_review_seats(self):
+        seen = []
+
+        def fake_live_run(argv, env, stdin, cwd):
+            seen.append(argv[argv.index("--model") + 1])
+            return 0, json.dumps({"type": "result", "is_error": False, "result": "OK"})
+
+        data = config.deep_merge(self.w.load().data, {
+            "tiers": {"junior": {"engine": "claude", "provider": "max", "model": "sonnet"},
+                      "expert": {"engine": "claude", "provider": "max", "model": "fable"}},
+            "staffing": {"roles": ["dev"]},
+            "review": {"plan": {"engine": "claude", "provider": "max", "model": "fable"}}})
+        with mock.patch.object(doctor, "_live_run", fake_live_run):
+            doctor.live(config.Config(data, self.w.project, None), lambda line: None)
+        self.assertIn("fable", seen)  # only a staffing seat and a review seat use fable here
+
     def test_a_role_that_cannot_run_fails_the_check(self):
         with mock.patch.dict(os.environ):
             del os.environ["GW_KEY"]

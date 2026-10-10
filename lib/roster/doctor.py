@@ -98,11 +98,20 @@ def live_check(r: config.Resolved) -> str:
 
 
 def live(cfg: Config, out=print) -> int:
-    """Every engine/provider/model the profile's roles can end up on, called once, in parallel."""
+    """Every engine/provider/model the profile can put to work (roles, staffing seats, review
+    seats, and their fallbacks), called once each, in parallel."""
+    data = cfg.data
+    seated = [(role, None) for role in data.get("roles", {})]
+    staffed = (data.get("staffing") or {}).get("roles") or []
+    if staffed:  # every seat a card can be staffed on
+        seated += [(staffed[0], entry) for entry in config.section(data, "tiers").values()]
+    review = config.section(data, "review")  # every seat a review can run on
+    seated += [("reviewer", review[k]) for k in ("judgment", "pattern") if k in review]
+    seated += [("advisor", review["plan"])] if "plan" in review and "advisor" in data.get("roles", {}) else []
     targets: dict[str, config.Resolved] = {}
-    for role in cfg.data.get("roles", {}):
+    for role, seat in seated:
         try:
-            r = config.resolve(cfg.data, role)
+            r = config.resolve(data, role, None, (), seat)
         except ConfigError:
             continue
         for step in (r, *r.fallbacks):
@@ -126,7 +135,7 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
         version = _run([name, "--version"])[1].splitlines()[0] if have[name] else ""
         out(f"  {'✓' if have[name] else '✗'} {name} {version or 'not on PATH'}")
 
-    out("Claude login (what a claude/max worker gets)")
+    out("Claude login (what a claude-max worker gets)")
     if have["claude"]:
         env = {k: v for k, v in os.environ.items() if k not in engines.CLAUDE_AUTH_VARS}
         code, text = _run(["claude", "auth", "status", "--json"], env)
