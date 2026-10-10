@@ -20,7 +20,7 @@ python3 -m unittest      # from the repo root
 | `roster run <role> <card> [--dry-run]` | runs one card; one summary line on screen, full log in `.roster/runs/<run>/logs/<card>.log` |
 | `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (a second opinion on text; a decision from Jev) |
 | `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
-| `roster eval <role> [--model M] [--trials N]` | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
+| `roster eval <role> [--model M] [--trials N]` (also `eval gate`, `eval staffing`) | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
 | `roster gate <card>` | asks the review gate whether a card's change needs a judgment review |
 | `roster doctor [--profile P] [--live]` | what this machine can run and what each role resolves to; `--live` makes one tiny real call per engine/provider/model, since a gateway out of quota still lists its models |
 
@@ -115,6 +115,28 @@ git diff | roster ask jev "Does this diff touch authentication, infrastructure o
 For pick-one (`choice`) or ordered levels (`score`), pass the questions as JSON in OpenRouter's
 format with `--questions q.json`; `--json` prints the whole response. A yes-probability near 0.5
 means "unsure", not "a bit".
+
+## Tiers and staffing
+
+`tiers` are seats, junior to expert; each names who sits in it (engine, provider, model,
+effort). Changing who does junior work is one line, e.g. from Haiku to DeepSeek:
+
+```json
+"tiers": {
+  "junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"},
+  "mid":    {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+  "senior": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
+  "expert": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}
+}
+```
+
+For the roles in `staffing.roles` (dev, tester), each card gets a seat before it runs: the
+card's own `tier:` if it names one, otherwise the tier a decisions model (Jev) picks from the
+card, using the descriptions in `staffing.choices`. `staffing.floor` raises the minimum by tag
+(`security` → `senior`), guarded models stay guarded, and a seat the project's
+`allow_providers` forbids falls back to the role's default. `--engine/--provider/--model` skip
+staffing. The pick is written to the card (`staffing:`) and the summary line.
+`roster eval staffing` scores the picks against the labelled cards in `evals/staffing/`.
 
 ## Review gate
 

@@ -20,7 +20,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import card, config, http_call, runner
+from . import card, config, http_call, runner, staffing
 from .config import ROOT, ConfigError
 
 EVALS_DIR = ROOT / "evals"
@@ -81,7 +81,7 @@ def eval_role(role: str, only: str | None = None, trials: int = 1, profile: str 
         for n in range(1, trials + 1):
             ws, card_path = workspace(case)
             cfg = config.load(ws, profile)
-            job = runner.prepare(cfg, role, card_path, override)
+            job = runner.prepare(cfg, role, card_path, override, staff=False)
             outcome = runner.execute(job, fallback=False)
             result = grade(case, ws)
             r, o = job.resolved, outcome.output
@@ -169,6 +169,48 @@ def eval_gate(threshold: float | None = None, out=print) -> int:
               "at": card.now_utc(), "threshold": threshold, "seconds": round(seconds, 1), "cost_usd": cost,
               "result": result, "sweep": sweep, "cases": rows}
     path = RESULTS_ROOT / "gate" / "results" / f"{record['at'][:10]}-{r.model}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    runs = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+    path.write_text(json.dumps(runs + [record], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out(f"results → {path}")
+    return 0
+
+
+STAFFING_DIR = EVALS_DIR / "staffing"
+
+
+def eval_staffing(out=print) -> int:
+    """How well the staffing model seats cards: every labelled card is asked once and the tier it
+    picks is compared with the label. Under-staffing (a lower tier than the label) is the costly
+    mistake; over-staffing only spends more."""
+    cfg = config.load(STAFFING_DIR)
+    if not cfg.data.get("staffing"):
+        raise ConfigError("no `staffing` in config")
+    order = staffing.tier_order(cfg.data)
+    labels = json.loads((STAFFING_DIR / "labels.json").read_text(encoding="utf-8"))
+    texts = {name: (STAFFING_DIR / "cards" / f"{name}.md").read_text(encoding="utf-8") for name in labels}
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        picks = dict(zip(texts, pool.map(lambda name: staffing.ask(cfg.data, texts[name]), texts)))
+    seconds = time.monotonic() - started
+    rows = [{"name": n, "label": labels[n], "pick": picks[n][0], "p": picks[n][1],
+             "off": order.index(picks[n][0]) - order.index(labels[n])} for n in labels]
+    model = cfg.data["staffing"]["model"]
+    out(f"staffing eval · {model} · {len(rows)} labelled cards · {seconds:.1f}s")
+    for row in sorted(rows, key=lambda x: (order.index(x["label"]), x["name"])):
+        mark = "✓" if row["off"] == 0 else ("✗ under" if row["off"] < 0 else "~ over")
+        p = f" {row['p']:.2f}" if row["p"] is not None else ""
+        out(f"  {mark:8} {row['label']:7} → {row['pick']:7}{p} {row['name']}")
+    exact = sum(r["off"] == 0 for r in rows)
+    near = sum(abs(r["off"]) <= 1 for r in rows)
+    under = [r["name"] for r in rows if r["off"] < 0]
+    over = [r["name"] for r in rows if r["off"] > 0]
+    out(f"exact {exact}/{len(rows)} · within one tier {near}/{len(rows)} · under-staffed {len(under)}"
+        + (f" ({', '.join(under)})" if under else "") + f" · over-staffed {len(over)}")
+    record = {"model": model, "at": card.now_utc(), "seconds": round(seconds, 1), "exact": exact,
+              "within_one": near, "under": under, "over": over, "cases": rows,
+              "choices": cfg.data["staffing"]["choices"]}
+    path = RESULTS_ROOT / "staffing" / "results" / f"{record['at'][:10]}-{model}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     runs = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
     path.write_text(json.dumps(runs + [record], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

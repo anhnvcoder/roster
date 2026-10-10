@@ -1,0 +1,178 @@
+import json
+import os
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest import mock
+
+from roster import card, config, staffing
+from roster.card import CardError
+from tests.test_runner import RunnerBase
+
+
+class FakeStaffing(BaseHTTPRequestHandler):
+    """Picks a tier from words in the card: EXPERT → expert, MIGRATION → senior, else junior."""
+    seen: list = []
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        FakeStaffing.seen.append(body)
+        state = body["state"]
+        choice = "expert" if "EXPERT" in state else "senior" if "MIGRATION" in state else "junior"
+        data = json.dumps({"answers": {"tier": {"type": "choice", "choice": choice, "confidence": 0.6,
+                                                "probabilities": {choice: 0.8}}},
+                           "model": body["model"], "usage": {"input_tokens": 300, "output_tokens": 20}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+class StaffingTest(RunnerBase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), FakeStaffing)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        super().setUp()
+        FakeStaffing.seen.clear()
+        self.settings = {
+            "providers": {"decide": {"api": "decisions", "base_url": f"http://127.0.0.1:{self.server.server_address[1]}",
+                                     "key_env": "OR_KEY", "models": {"jev": "typesafe/jev-x"}}},
+            "tiers": {"junior": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "low"},
+                      "mid": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+                      "senior": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
+                      "expert": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}},
+            "staffing": {"model": "jev", "roles": ["dev"], "question": "Which level?",
+                         "choices": {"junior": "small", "mid": "ordinary", "senior": "risky", "expert": "hard"},
+                         "floor": {"security": "senior"}}}
+        self.write_settings()
+        env = mock.patch.dict(os.environ, {"OR_KEY": "k"})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def write_settings(self, **extra):
+        (self.w.project / ".roster.json").write_text(json.dumps({**self.settings, **extra}))
+
+    def card_with(self, text="", **fields):
+        body = self.card.read_text()
+        for key, value in fields.items():
+            body = body.replace("owns:", f"{key}: {value}\nowns:")
+        self.card.write_text(body + text)
+
+    def pick(self, override=None):
+        data = config.load(self.w.project).data
+        meta, _ = card.read(self.card)
+        return staffing.pick(data, "dev", meta, self.card.read_text(), override)
+
+    def test_jev_picks_the_tier_and_the_card_runs_on_it(self):
+        code, out, _ = self.run_card("done")
+        self.assertEqual(code, 0)
+        self.assertIn("T-1 dev claude/max/sonnet:low → done · staffed junior (jev 0.80) · reply ok", out)
+        self.assertEqual(card.read(self.card)[0]["staffing"], "staffed junior (jev 0.80)")
+        question = FakeStaffing.seen[0]["questions"]["tier"]
+        self.assertEqual((question["type"], list(question["criteria"])), ("choice", ["junior", "mid", "senior", "expert"]))
+        self.assertIn("# T-1", FakeStaffing.seen[0]["state"])
+
+    def test_a_tier_named_on_the_card_wins(self):
+        self.card_with(tier="mid")
+        self.assertEqual(self.pick(), ("mid", "tier mid (card)"))
+        self.assertEqual(FakeStaffing.seen, [])
+        self.card_with(tier="principal")
+        with self.assertRaisesRegex(CardError, "tier 'principal' is not in tiers"):
+            self.pick()
+
+    def test_security_tag_raises_the_floor(self):
+        self.card_with(tags="[security]")
+        self.assertEqual(self.pick(), ("senior", "staffed junior (jev 0.80) → senior (tag security)"))
+
+    def test_a_guarded_model_in_a_tier_is_still_guarded(self):
+        self.card_with("EXPERT", tags="[security]")
+        _, out, _ = self.run_card("done", "--dry-run")
+        self.assertIn("# staffed expert (jev 0.80)", out)
+        self.assertIn("claude/max/opus:high", out.splitlines()[0])  # fable is guarded for security cards
+
+    def test_a_tier_the_project_cannot_use_falls_back_to_the_role_default(self):
+        self.settings["tiers"]["junior"] = {"engine": "claude", "provider": "company", "model": "sonnet"}
+        self.write_settings(allow_providers=["max", "decide"])
+        _, out, _ = self.run_card("done", "--dry-run")
+        self.assertIn("tier junior unavailable here", out)
+        self.assertIn("→ claude/max/sonnet:medium", out.splitlines()[0])
+
+    def test_explicit_flags_and_other_roles_skip_staffing(self):
+        self.assertEqual(self.pick({"model": "opus"}), (None, ""))
+        data = config.load(self.w.project).data
+        self.assertEqual(staffing.pick(data, "reviewer", {}, "", None), (None, ""))
+        self.assertEqual(FakeStaffing.seen, [])
+
+    def test_staffing_obeys_allow_providers_and_keys(self):
+        self.write_settings(allow_providers=["max"])
+        self.assertEqual(self.pick()[0], None)
+        self.assertIn("staffing skipped: provider 'decide' is not in allow_providers", self.pick()[1])
+        self.write_settings()
+        with mock.patch.dict(os.environ):
+            del os.environ["OR_KEY"]
+            self.assertEqual(self.pick(), (None, "staffing skipped: $OR_KEY is not set"))
+
+    def test_no_staffing_in_config_changes_nothing(self):
+        (self.w.project / ".roster.json").write_text("{}")
+        code, out, _ = self.run_card("done")
+        self.assertIn("T-1 dev claude/max/sonnet:medium → done · reply ok", out)
+        self.assertNotIn("staffing", card.read(self.card)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class StaffingEvalTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from roster import evals
+        server = HTTPServer(("127.0.0.1", 0), FakeStaffing)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        (base / "staffing" / "cards").mkdir(parents=True)
+        cards = {"typo": ("fix a typo", "junior"), "migrate": ("MIGRATION of users", "senior"),
+                 "hidden": ("quietly risky change", "senior"), "big": ("EXPERT work", "mid")}
+        for name, (text, _) in cards.items():
+            (base / "staffing" / "cards" / f"{name}.md").write_text(text)
+        (base / "staffing" / "labels.json").write_text(json.dumps({n: t for n, (_, t) in cards.items()}))
+        (base / "roster.json").write_text(json.dumps({
+            "providers": {"decide": {"api": "decisions", "base_url": f"http://127.0.0.1:{server.server_address[1]}",
+                                     "key_env": "OR_KEY", "models": {"jev": "typesafe/jev-x"}}},
+            "tiers": {t: {} for t in ("junior", "mid", "senior", "expert")},
+            "staffing": {"model": "jev", "roles": ["dev"], "question": "q",
+                         "choices": {t: t for t in ("junior", "mid", "senior", "expert")}}}))
+        for patch in (mock.patch.object(evals, "STAFFING_DIR", base / "staffing"),
+                      mock.patch.object(evals, "RESULTS_ROOT", base / "results"),
+                      mock.patch.object(config, "GLOBAL_CONFIG", base / "roster.json"),
+                      mock.patch.dict(os.environ, {"OR_KEY": "k"})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.evals, self.base = evals, base
+
+    def test_scores_picks_against_labels(self):
+        lines = []
+        self.assertEqual(self.evals.eval_staffing(out=lines.append), 0)
+        text = "\n".join(lines)
+        self.assertIn("✓        junior  → junior  0.80 typo", text)
+        self.assertIn("✗ under  senior  → junior  0.80 hidden", text)
+        self.assertIn("~ over   mid     → expert  0.80 big", text)
+        self.assertIn("exact 2/4 · within one tier 2/4 · under-staffed 1 (hidden) · over-staffed 1", text)
+        saved = json.loads(next((self.base / "results" / "staffing" / "results").glob("*-jev.json")).read_text())
+        self.assertEqual(saved[0]["under"], ["hidden"])

@@ -1,0 +1,22 @@
+{
+  "j-button-text": "junior",
+  "j-env-example": "junior",
+  "j-css-spacing": "junior",
+  "j-is-blank": "junior",
+  "j-i18n-keys": "junior",
+  "m-cursor-pagination": "mid",
+  "m-csv-export": "mid",
+  "m-hashtag-limit": "mid",
+  "m-search-date-filter": "mid",
+  "m-comment-email": "mid",
+  "m-upload-retry": "mid",
+  "s-account-lockout": "senior",
+  "s-partial-refund": "senior",
+  "s-split-name-migration": "senior",
+  "s-staff-role": "senior",
+  "s-oversell-race": "senior",
+  "e-duplicate-payouts": "expert",
+  "e-multi-tenant": "expert",
+  "e-event-sourcing": "expert",
+  "e-p99-latency": "expert"
+}

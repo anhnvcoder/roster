@@ -193,6 +193,16 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
     else:
         out("Review gate after dev cards: off (no `gate` in config)")
 
+    settings = data.get("staffing")
+    if settings:
+        seats = ", ".join(f"{name}={t.get('engine')}/{t.get('provider')}/{t.get('model')}"
+                          for name, t in data.get("tiers", {}).items())
+        try:
+            config.resolve_model(data, settings["model"])
+            out(f"Staffing for {', '.join(settings.get('roles', []))}: ✓ {settings['model']} picks a tier · {seats}")
+        except ConfigError as exc:
+            out(f"Staffing for {', '.join(settings.get('roles', []))}: skipped — {exc}")
+
     out(f"Profile {data.get('profile')}"
         + (f" (from {cfg.project_file})" if cfg.project_file else " (global roster.json)"))
     for role in data.get("roles", {}):

@@ -47,6 +47,24 @@
     "question": "Does this change touch authentication or authorization, infrastructure or deployment, database schema or data migrations, money or payments, or deletion of data?",
     "threshold": 0.5
   },
+  "tiers": {
+    "junior": {"engine": "claude", "provider": "max", "model": "haiku", "effort": "medium"},
+    "mid": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+    "senior": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
+    "expert": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}
+  },
+  "staffing": {
+    "model": "jev",
+    "roles": ["dev", "tester"],
+    "question": "Which engineer level does this task card need so that it is done right the first time?",
+    "choices": {
+      "junior": "A small, fully specified change in one or two files that follows an existing pattern: text, config, styling, a simple function and its tests.",
+      "mid": "An ordinary feature or fix across a few files of one module, with clear acceptance criteria and no security, money or data-migration impact.",
+      "senior": "Touches authentication or authorization, payments, data migrations, concurrency or deletion of data, or needs design decisions across modules.",
+      "expert": "Architecture-level work, or a hard problem with an unclear root cause spread over many modules or services."
+    },
+    "floor": {"security": "senior"}
+  },
   "model_guards": {
     "fable": {"roles": ["reviewer"], "tags": ["security"]}
   },
@@ -58,7 +76,8 @@
       "fallback": {
         "fable": ["opus", "sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
         "opus": ["sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
-        "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/sol"]
+        "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/sol"],
+        "haiku": ["sonnet", "claude/company-claude/haiku"]
       }
     },
     "fable": {

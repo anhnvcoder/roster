@@ -1,0 +1,28 @@
+{
+  "role": "dev",
+  "model": "haiku",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "parse-duration",
+      "trial": 1,
+      "at": "2026-10-10T09:20:24Z",
+      "label": "claude/max/haiku:medium",
+      "model_id": "claude-haiku-5-5",
+      "model_seen": "claude-haiku-5-5",
+      "score": 16,
+      "max": 16,
+      "status": "done",
+      "seconds": 29.5,
+      "cost_usd": 0.012013020000000001,
+      "tokens": {
+        "input": 14,
+        "output": 4861,
+        "cache_read": 202952,
+        "cache_write": 37758
+      },
+      "notes": [],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-dev-parse-duration-oo1rs54k"
+    }
+  ]
+}

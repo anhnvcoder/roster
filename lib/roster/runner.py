@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 
-from . import card, config, engines
+from . import card, config, engines, staffing
 from .config import ROOT, Config, ConfigError, Resolved
 
 ROLES_DIR = ROOT / "roles"
@@ -84,6 +84,7 @@ class Job:
     paths: Paths
     prompt: str
     cmd: engines.Command
+    staffing: str = ""
 
     @property
     def exhausted(self) -> bool:
@@ -118,6 +119,8 @@ class Outcome:
     def line(self) -> str:
         j = self.job
         parts = [f"{j.card_id} {j.role} {self.used.label} → {self.status}"]
+        if j.staffing:
+            parts.append(j.staffing)
         parts += [f"fallback {hop(a, b)} ({why})" for a, b, why in self.fallbacks]
         if self.exit_code:
             parts.append(f"exit {self.exit_code}")
@@ -136,26 +139,41 @@ def hop(a: Resolved, b: Resolved) -> str:
     return f"{a.provider}/{a.model}→{b.provider}/{b.model}"
 
 
-def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = None) -> Job:
+def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = None,
+            staff: bool = True) -> Job:
+    """Resolve who works the card. With `staff`, the card's tier (named or picked by the
+    staffing model) seats the worker; a tier this project cannot use falls back to the role's
+    default."""
     card_path = card_path.resolve()
     meta, _ = card.read(card_path)
     if meta.get("role") != role:
         raise ConfigError(f"{card_path.name} is a '{meta.get('role')}' card, not '{role}'")
     card_id = str(meta.get("id") or card_path.stem)
     tags = meta.get("tags") or []
-    r = config.resolve(cfg.data, role, override, [tags] if isinstance(tags, str) else tags)
+    tags = [tags] if isinstance(tags, str) else tags
+    r, note = None, ""
+    if staff:
+        tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override)
+        if tier:
+            try:
+                r = config.resolve(cfg.data, role, override, tags, cfg.data["tiers"][tier])
+            except ConfigError as exc:
+                note += f" · tier {tier} unavailable here ({exc}); using the role's default"
+    r = r or config.resolve(cfg.data, role, override, tags)
     root = cfg.project_root
     paths = run_paths(root, card_path, card_id)
     prompt = compose_prompt(role)
     cmd = engines.build(r, project=root, card=rel(card_path, root), prompt=prompt,
                         prompt_file=rel(paths.prompt_file, root),
                         last_message=rel(paths.last_message, root))
-    return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd)
+    return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd, note)
 
 
 def show(job: Job, out=print) -> None:
     r = job.resolved
     out(f"# {job.card_id} {job.role} → {r.label} (profile {r.profile}) · log {rel(job.paths.log, job.root)}")
+    if job.staffing:
+        out(f"# {job.staffing}")
     out(engines.render(job.cmd))
     if r.fallbacks:
         out(f"# fallback if it cannot work: {' → '.join(f.label for f in r.fallbacks)}")
@@ -242,8 +260,10 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     paths.prompt_file.parent.mkdir(parents=True, exist_ok=True)
     paths.prompt_file.write_text(job.prompt, encoding="utf-8")
     paths.log.parent.mkdir(parents=True, exist_ok=True)
-    card.set_fields(job.card_path, {"status": "doing", "attempts": attempts_of(job.meta) + 1,
-                                    "updated": card.now_utc()})
+    fields = {"status": "doing", "attempts": attempts_of(job.meta) + 1, "updated": card.now_utc()}
+    if job.staffing:
+        fields["staffing"] = job.staffing
+    card.set_fields(job.card_path, fields)
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
     started = time.monotonic()

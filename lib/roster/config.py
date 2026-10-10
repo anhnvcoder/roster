@@ -182,8 +182,10 @@ def guarded(data: dict, model: str, role: str, tags: list[str]) -> bool:
     return bool(guard) and (role in guard.get("roles", []) or bool(set(tags) & set(guard.get("tags", []))))
 
 
-def resolve(data: dict, role: str, override: dict | None = None, tags: list[str] = ()) -> Resolved:
-    """The role's profile entry, then its per-role override, then `override` (CLI flags).
+def resolve(data: dict, role: str, override: dict | None = None, tags: list[str] = (),
+            tier: dict | None = None) -> Resolved:
+    """The role's profile entry, then its per-role override, then the card's `tier` (staffing),
+    then `override` (CLI flags).
 
     Then the profile's fallback chain for that model: each step is a model alias on the same
     engine and provider, or `engine/provider/model` to move to another harness or gateway, with
@@ -199,6 +201,7 @@ def resolve(data: dict, role: str, override: dict | None = None, tags: list[str]
     if role_class not in entries:
         raise ConfigError(f"profile '{profile}' has no '{role_class}' entry (role '{role}')")
     entry = deep_merge(entries[role_class], entries.get("overrides", {}).get(role, {}))
+    entry = deep_merge(entry, tier or {})
     entry = deep_merge(entry, {k: v for k, v in (override or {}).items() if v is not None})
     missing = [k for k in ("engine", "provider", "model") if not entry.get(k)]
     if missing:
