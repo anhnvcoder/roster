@@ -1,325 +1,312 @@
 # roster
 
-Fixed roles, swappable models. Each kind of work is a **role** (lead, advisor, dev, reviewer, tester)
-with a fixed prompt in `roles/`. Who plays the role is config: an **engine** (the harness), a
-**provider** (where the call goes), a **model** and an **effort**. Changing who does a job means
-editing `roster.json`, not a prompt, and `roster eval` tells you who should.
+Phiên Claude Code chính (người điều phối) giao việc dưới dạng **card** cho các **vai** cố định:
+`lead` (lập kế hoạch), `advisor` (phản biện kế hoạch), `dev` (làm), `reviewer` (review), `tester`
+(chạy test). Prompt của mỗi vai cố định trong `roles/`. **Ai đóng vai** thì là cấu hình: engine
+(`claude`, `codex`, `pi`), provider (gói hay key nào trả tiền), model và effort, khai báo trong
+`roster.json`. Những gì kiểm được bằng code thì code làm: card chỉ được sửa file trong `owns`, tối
+đa 2 vòng sửa, log đầy đủ, chi phí cộng dồn.
 
-Python 3.11+ (`bin/roster` refuses older versions), standard library only.
+Python 3.11+, chỉ dùng thư viện chuẩn. Cần `claude` (đăng nhập gói Claude); `codex`, `pi` và
+`OPENROUTER_API_KEY` (cho Jev) là tuỳ chọn.
 
 ```bash
 ln -s ~/Dev/anhnv/tools/roster/bin/roster ~/.local/bin/roster
-roster doctor            # CLIs, logins, keys, which models each provider really lists
-python3 -m unittest      # from the repo root
+roster doctor              # CLI, đăng nhập, key, model mỗi provider có thật không, ai ngồi ghế nào
+python3 -m unittest        # chạy ở thư mục repo
 ```
 
-## Commands
-
-| Command | What it does |
-|---|---|
-| `roster run <role> <card> [--dry-run]` | runs one card; one summary line on screen, full log in `.roster/runs/<run>/logs/<card>.log` |
-| `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (a second opinion on text; a decision from Jev) |
-| `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
-| `roster eval <role> [--model M] [--trials N]` (also `eval gate`, `eval staffing`, `eval judge`) | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
-| `roster review <card>` | a dev card: writes `<id>-review.md` and reviews the change on the seat its risk calls for; a lead card: the advisor critiques the plan |
-| `roster status [run]` | every card of a run on one line (who, seat, review, status, time, cost) and the totals |
-| `roster label <card> --gate risky\|plain --tier T` | keeps a real card as a labelled case in the project's own eval sets |
-| `roster gate <card>` | asks the review gate whether a card's change needs a judgment review |
-| `roster doctor [--profile P] [--live]` | what this machine can run and what each role resolves to; `--live` makes one tiny real call per engine/provider/model, since a gateway out of quota still lists its models |
-
-`run`, `eval` and `doctor` take `--profile`, `--engine`, `--provider`, `--model`, `--effort`.
-
-## How a role resolves
-
-`roles` maps each role to a class (`judgment` or `pattern`). The profile gives each class an
-engine/provider/model/effort, `overrides` changes single roles, and `--model` & co. on the
-command line come last. Config merges `roster.json` < the project's `.roster.json` < the run's
-`run.json` (`{"profile": "claude-api"}` keeps a whole run on one profile; the main session writes it when
-you ask, e.g. "dùng API") < flags.
-
-| Engine | Runs | Valid with |
-|---|---|---|
-| `claude` | `claude -p` | `claude-sub` (the Claude subscription login), or any provider with `api: anthropic` |
-| `codex` | `codex exec` | a provider with `api: openai` and a `codex_provider`: `openai` (built in, the ChatGPT login of `codex-sub`) or one declared in `~/.codex/config.toml` |
-| `pi` | `pi -p` | a provider with `pi_provider` |
-| `http` | one API call | any provider with `base_url` and `key_env`; `api` anthropic, openai or decisions (`ask`; `run` only dry-runs it) |
-
-Keys are never stored: a provider names the environment variable that holds its key
-(`key_env`), and only the worker process gets it. For `claude-sub`, roster removes
-`ANTHROPIC_API_KEY`/`AUTH_TOKEN`/`BASE_URL` from the worker, because in `claude -p` an API key in
-the environment wins over the subscription.
-
-## Add a model
-
-Add an alias to the provider's `models`, mapped to the id that provider uses, then check it:
-
-```json
-"openrouter": { "models": { "deepseek": "deepseek/deepseek-v4-flash", "kimi": "<id from the provider>" } }
-```
-
-`roster doctor` lists what the provider really serves and marks an id it does not know. Use the
-alias in a profile (`"model": "kimi"`) or for one run (`--model kimi`).
-
-## Add a provider
-
-```json
-"providers": {
-  "my-gateway": {
-    "api": "anthropic",
-    "base_url": "https://gateway.example/anthropic",
-    "key_env": "MY_GATEWAY_KEY",
-    "models": { "opus": "claude-opus-5-5" }
-  }
-}
-```
-
-`api` is `anthropic` or `openai`. For codex, also declare the provider in `~/.codex/config.toml`
-(`[model_providers.<name>]`) and set `"codex_provider": "<name>"`; for pi, set
-`"pi_provider"` to a provider pi knows (`pi --list-models`). roster never edits those files.
-
-## Move a role to another engine
-
-For one run: `roster run reviewer card.md --engine codex --provider company-codex --model sol`.
-For good, in a profile:
-
-```json
-"profiles": { "claude-sub": { "overrides": {
-  "reviewer": { "engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high" }
-} } }
-```
-
-Run `roster eval reviewer --engine codex --provider company-codex --model sol` first and compare
-with the current holder.
-
-## What you have: providers and profiles
-
-A provider is a way in; the profile of the same name staffs every role through it. Changing what
-you use is the `"profile"` line in `roster.json`; projects follow it unless their `.roster.json`
-pins one.
-
-| Provider / profile | What | Seats |
-|---|---|---|
-| `claude-sub` | the Claude subscription login of `claude` (the default) | Opus judges, Sonnet builds; Haiku to Fable by tier |
-| `claude-api` | the paid Anthropic API key, in `ANTHROPIC_PAID_KEY` (not `ANTHROPIC_API_KEY`, which would take over plain `claude`); only when asked | claude-sub's seats, on the key |
-| `codex-sub` | the ChatGPT subscription login of `codex`; refused while codex is logged in with an API key, which it would bill instead | Sol judges and builds; Luna for junior, Astra for expert |
-| `company-claude` | the company gateway's Claude key | claude-sub's seats, through the gateway |
-| `company-codex` | the company gateway's codex key | codex-sub's seats, through the gateway |
-| `openrouter` | the OpenRouter API key: cheap models through pi | GLM judges, Kimi builds, DeepSeek for junior work and pattern reviews; pi has no sandbox |
-
-`openrouter-decisions` is the same OpenRouter key on the decisions API, for Jev (staffing, review
-gate, eval judge). `fable` (lead on Fable) and `ext` (dev on DeepSeek) are variants of claude-sub.
-
-To use more than one, list them in order: `"profile": ["claude-sub", "openrouter"]` works on the
-subscription and, when a worker there cannot work (quota, rate limit, model or API down), gives
-the same card to the same role on the same seat in the next profile, staffed that profile's way.
-`["company-claude", "company-codex"]` rotates between the gateway's two keys. A backup the
-project's `allow_providers` forbids is skipped. `--profile` and `run.json` replace
-the whole list. The plan (Claude Pro or Max, ChatGPT Plus or Pro) only changes how soon that
-happens; on a small plan, move the expensive seats of its profile down.
-
-The codex-sub and openrouter seats are starting points: check them with `roster doctor --live`
-and `roster eval` before trusting them. Jev needs `OPENROUTER_API_KEY`; without it cards are not
-staffed (they run on the role's default seat) and the review gate is skipped.
-
-## Turn it on for a project
+## Bật cho một project
 
 ```bash
 cd my-project
-roster init      # writes .roster.json and the in-session agents, prints who works each seat (as
-                 # `roster doctor` does) and what is left:
+roster init     # tạo .roster.json và agent trong phiên, in bảng "ai làm ghế nào" và việc còn lại
 ```
 
-1. Keep roster's files out of git: `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`,
-   `CLAUDE.local.md` in `.git/info/exclude` (a client's repo) or `.gitignore` (your own).
-2. Let the main session know roster: `echo '@~/Dev/anhnv/tools/roster/session.md' >> CLAUDE.local.md`
-   and allow the external import when Claude Code asks.
-3. Decide what may leave the machine. `.roster.json` starts with `allow_providers` set to what the
-   profile's roles use (`claude-sub`) and pins no profile, so the project follows `roster.json`
-   (`roster init --profile P` pins one); add `openrouter-decisions` for Jev (staffing and the review
-   gate send card texts and diffs), `claude-api` to be able to ask for the paid key, the
-   company gateway if the client allows it. `run` and `ask` refuse anything else.
-4. `roster doctor` (`--live` calls every model once), then open a new Claude Code session and give
-   the intent: "Dùng roster cho …".
+Việc còn lại `init` in ra:
 
-Project tweaks go in `.roster.json`, e.g. `"sandbox": false` when the project's tooling must read
-files the sandbox blocks (for a single card, `sandbox: false` in its frontmatter is enough). In-session agents are generated only for roles on the Claude
-subscription (`claude-sub`). `roster remove` deletes exactly what `init` and `build`
-created and keeps `.roster/runs`.
+1. Giữ file của roster ngoài git: `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`,
+   `CLAUDE.local.md` vào `.git/info/exclude` (repo khách) hoặc `.gitignore` (repo của mình).
+2. Cho phiên chính biết roster: `echo '@~/Dev/anhnv/tools/roster/session.md' >> CLAUDE.local.md`,
+   rồi cho phép import file ngoài khi Claude Code hỏi.
+3. Quyết định dữ liệu được đi đâu: `.roster.json` bắt đầu với `allow_providers` chỉ gồm provider
+   mặc định (`claude-sub`). Thêm `openrouter-decisions` nếu cho Jev đọc card và diff, `claude-api`
+   nếu muốn có thể dùng key trả phí, `company-claude`/`company-codex` nếu khách cho phép gateway
+   công ty. Provider không có trong danh sách thì roster từ chối gửi, kể cả khi được bảo bằng prompt.
+4. `roster doctor` (`--live` gọi thử mỗi model một lần), rồi mở phiên Claude Code mới.
 
-## Decisions (Jev)
+`.roster.json` không ghim profile, nên project đi theo `roster.json` chung. `roster remove` gỡ đúng
+những gì `init` tạo ra và giữ lại `.roster/runs`.
 
-Jev (`typesafe/jev-1.13`, pinned to the build `typesafe/jev-1.13-20260917`) writes no text: it answers typed questions about a piece of state with
-calibrated probabilities, through OpenRouter's `POST /api/alpha/decisions`. It sits on its own
-provider, `openrouter-decisions` (`api: decisions`), with the same OpenRouter key. The prompt is
-a yes/no question and stdin is the state it judges:
+## Dùng hằng ngày
 
-```bash
-git diff | roster ask jev "Does this diff touch authentication, infrastructure or the database?"
-# answer: yes 0.97
-```
+Trong phiên Claude Code của project, **chỉ khi anh nói "dùng roster …"** thì phiên chính mới đi qua
+roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thường. Khi đã dùng, phiên chính làm theo
+`session.md`:
 
-For pick-one (`choice`) or ordered levels (`score`), pass the questions as JSON in OpenRouter's
-format with `--questions q.json`; `--json` prints the whole response. A yes-probability near 0.5
-means "unsure", not "a bit".
+1. **Lập kế hoạch:** viết một card `lead`, chạy `roster run lead <card>`. Lead đọc code, chia việc
+   thành các card dev có `owns` không chồng nhau, ghi thứ tự (`after:`) và mức review cho từng card.
+2. **Phản biện:** với kế hoạch có từ 2 card, hoặc có card cần review judgment hay gắn `security`,
+   chạy `roster review <lead card>`; advisor trả `approve` hoặc `revise` kèm phát hiện, phiên chính
+   sửa card theo đó.
+3. **Dừng chờ anh duyệt** kế hoạch. Đây là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ.
+4. **Làm:** `roster run dev <card>`. Card không phải chờ card nào thì chạy song song, tối đa 3 cái.
+   Mỗi card được Jev xếp hạng (junior → staff). Xong thì gate chấm diff để chọn mức review.
+5. **Review:** `roster review <dev card>`, trên ghế ứng với rủi ro của card.
+6. **Vòng sửa:** card bị review trả về được chạy lại; roster tự chép phát hiện vào card và nâng một
+   hạng. Tối đa 2 vòng.
+7. **Báo cáo:** `roster status` liệt kê từng card: ai làm, hạng, mức review, thời gian, chi phí.
 
-## Tiers and staffing
+Phiên chính dừng hỏi anh khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa ngoài
+`owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; trước mọi commit hoặc push.
 
-`tiers` are seats, in order; each names who sits in it (engine, provider, model, effort). The
-claude-sub seats follow Anthropic's guidance (raise effort before changing model; Fable only when Opus at
-high effort is not enough):
+### Đổi người làm bằng lời
 
-| Seat | Who | Picked by Jev? |
+Đổi được bất cứ lúc nào trong phiên: phiên chính ghi `.roster/runs/<run>/run.json` (áp dụng cho mọi
+lệnh sau đó) hoặc thêm cờ vào đúng một lệnh.
+
+| Anh nói | Phiên chính làm |
+|---|---|
+| "dùng API" | `run.json` = profile `claude-api` (tốn tiền key trả phí) |
+| "về lại sub", "bỏ API", "bỏ company" | xoá `run.json` |
+| "dùng gateway công ty" | `run.json` = `["company-claude", "company-codex"]` |
+| "dùng company, lỗi thì về sub" | `run.json` = `["company-claude", "company-codex", "claude-sub"]` |
+| "để company làm việc tay chân" | profile của project làm việc đó (Acme: `company-hands`) |
+| nêu tên một profile trong `.roster.json` của project | profile đó vào `run.json` |
+| "card này dùng API" | `--provider claude-api` cho đúng lệnh đó |
+| "card này / review này / lead dùng company codex" | `--engine codex --provider company-codex --model sol` cho đúng lệnh đó |
+| "review bằng Fable" | `roster review <card> --model fable` |
+
+Không có câu nào trong số đó thì roster chỉ dùng `claude-sub`.
+
+## Mặc định: ai làm ghế nào
+
+Nguồn thật là `roster.json`; `roster doctor` (và `roster init`) in bảng này cho đúng project và
+profile đang dùng. Bảng dưới là của `claude-sub` (mặc định) và `codex-sub` lúc viết README.
+
+| Ghế | `claude-sub` | `codex-sub` |
 |---|---|---|
-| junior | Haiku 5.5, medium | yes: small, fully specified changes |
-| mid | Sonnet 5.5, high | yes: ordinary features and fixes |
-| senior | Opus 5.5, high | yes: auth, payments, migrations, cross-module design |
-| staff | Opus 5.5, xhigh | yes: long-running or architecture-level work |
-| expert | Fable 5.1, high | no: reached only when a card escalates past staff; a `security` card gets Opus xhigh |
+| lead | Opus 5.5 high | Sol 6.1 high |
+| advisor (phản biện kế hoạch) | Fable 5.1 high | Astra high |
+| reviewer judgment | Opus 5.5 high | Sol 6.1 high |
+| reviewer pattern | Sonnet 5.5 high | Sol 6.1 medium |
+| reviewer security | Opus 5.5 xhigh | Sol 6.1 xhigh |
+| dev/tester junior | Haiku 5.5 medium | Luna high |
+| dev/tester mid | Sonnet 5.5 high | Sol 6.1 medium |
+| dev/tester senior | Opus 5.5 high | Sol 6.1 high |
+| dev/tester staff | Opus 5.5 xhigh | Sol 6.1 xhigh |
+| dev/tester expert | Fable 5.1 high | Astra high |
+| dev/tester chưa xếp hạng | Sonnet 5.5 high | Sol 6.1 medium |
+| card hoặc kế hoạch gắn `security` mà ghế là Fable | Opus 5.5 xhigh | (không đổi) |
 
-Changing who sits in a seat is one line, e.g. junior work on DeepSeek:
-`"junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}`.
-A seat with no description in `staffing.choices` is never picked, only reached by escalation.
-Each profile holds its own `tiers` and `review` seats; one that `extends` another states only
-what differs, as `claude-api` does (every seat on the paid key). A profile without
-`tiers` does not staff cards.
+Vì sao như vậy:
 
-For the roles in `staffing.roles` (dev, tester), each card gets a seat before it runs: the
-card's own `tier:` if it names one, otherwise the tier a decisions model (Jev) picks from the
-card, using the descriptions in `staffing.choices` (asked twice in one call, the second time with
-the tiers in reverse order, since Jev leans towards the option listed first; when the two
-differ the higher tier wins and the summary says so). `staffing.floor` raises the minimum by tag
-(`security` → `senior`), guarded models stay guarded, and a seat the project's
-`allow_providers` forbids falls back to the role's default. `--engine/--provider/--model` skip
-staffing. The pick is written to the card (`staffing:`, `tier_used:`) and the summary line.
-When a staffed card comes back for a fix round, it moves one seat up from `tier_used` (junior →
-mid → senior → staff → expert) without asking Jev again; a `tier:` named on the card is never
-moved. A card back from `blocked` keeps its seat: it asked a question, nobody did it badly.
-`roster eval staffing` scores the picks against the labelled cards in `evals/staffing/`.
+- **Model mạnh nhất chỉ ở chỗ cần nhất.** Anthropic khuyên bắt đầu với Opus 5.5, nâng effort trước
+  khi đổi model, và chỉ lên Fable 5.1 khi Opus ở xhigh/max vẫn không đủ. Vì thế Fable chỉ ngồi
+  `expert` (card đã trượt ở Opus xhigh) và `advisor`. Bên OpenAI tương tự: Sol 6.1 gần bằng Astra mà
+  rẻ hơn, Astra cho việc khó nhất, Luna cho việc rõ ràng. Cặp tương đương: Luna ↔ Haiku, Sol ↔ Opus,
+  Astra ↔ Fable. Terra (GPT-5.6) không dùng vì là thế hệ cũ hơn bộ GPT-6.
+- **Dồn sức vào khâu kiểm:** advisor và review bảo mật được model hoặc effort cao nhất; người làm
+  thì vừa đủ, trượt thì vòng sửa tự nâng hạng.
+- **Fable tránh việc bảo mật:** Fable có bộ lọc an ninh mạng dễ chuyển yêu cầu sang Opus giữa chừng,
+  khó đoán trong worker chạy không người. Quy tắc nằm ở `model_guards` (xem dưới).
 
-## Review gate
+Khi một model không làm được (hết quota, rate limit, model hay API lỗi, từ chối), roster chuyển sang
+bước dự phòng ngay trong lần chạy đó: Fable → Opus → Sonnet, Opus → Sonnet, Haiku → Sonnet; bên
+codex Astra → Sol, Sol ↔ Luna.
 
-`"gate"` in `roster.json` names a decisions model and one yes/no question per risk
-(`questions`: auth, infra, schema, money, deletion, published facts, privacy, secrets), asked
-together in one call
-and kept separate because Jev reads a question that bundles several judgments too literally. When
-a dev card ends `done`, roster sends the diff of its owned paths (plus new files) to that model
-and writes `review: judgment` or `review: pattern` with the highest probability and its risk
-(`review_on`) into the card, and onto the summary. A project adds its own risks or drops one in
-its `.roster.json`, e.g. `"gate": {"questions": {"privacy": "Does this change expose personal
-data: …?", "facts": null}}`; check a new question with `roster eval gate` and labelled cards
-line. The gate obeys `allow_providers` like everything else: in a client project that only
-allows `claude-sub` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
-A probability inside `review.borderline` (0.35–0.65) is reviewed as judgment.
-`roster eval gate` measures it on the labelled diffs in `evals/gate/` (risky or plain), at the
-configured threshold and at a sweep of others, and saves the run to `evals/gate/results/`.
+## Providers và profiles
 
-## Reviews
+**Provider** là đường vào (một lần đăng nhập hoặc một key). **Profile** là cách xếp người cho mọi
+ghế qua một đường vào; profile cùng tên với provider của nó.
 
-`roster review <dev card>` writes `<id>-review.md` beside the card (role reviewer, scoped to the
-dev card's owned paths, carrying its tags) and runs it on a seat from the profile's `review`:
-`judgment` (Opus high on claude-sub) or `pattern` (Sonnet high); a card tagged `security` is
-reviewed on the `security` seat (Opus xhigh) when the profile has one. The level comes from the card: a
-`security` tag means judgment; otherwise the higher of the gate's answer and the card's own
-`review:` line (the lead's, or the main session's), so the gate can raise a review but never lower
-one; with neither, judgment. `review: none` skips unless the gate or `--level` asks for a review.
-A second review of the same card moves the last verdict under "## Previous review" and the
-reviewer says which of those findings are resolved.
-`roster review <lead card>` runs the advisor on the `plan` seat (Fable high; a plan tagged `security` gets Opus xhigh): it critiques the
-lead card and the cards it wrote before any dev card runs. Like `run`, `review` takes `--profile`,
-`--engine`, `--provider`, `--model` and `--effort` to name who reviews for that one command.
+| Provider / profile | Đường vào | Ghi chú |
+|---|---|---|
+| `claude-sub` | đăng nhập gói Claude của `claude` | mặc định |
+| `claude-api` | key Anthropic trả phí trong `ANTHROPIC_PAID_KEY` | chỉ khi anh bảo; không dùng `ANTHROPIC_API_KEY` vì `claude -p` sẽ ưu tiên nó thay gói |
+| `codex-sub` | đăng nhập ChatGPT của `codex` | roster từ chối nếu codex đang đăng nhập bằng API key, vì sẽ tính tiền key đó |
+| `company-claude`, `company-codex` | gateway công ty (gateway), key trong `GW_API_KEY` | chỉ khi anh bảo |
+| `openrouter` | key OpenRouter, model rẻ chạy qua `pi` | `pi` không có sandbox |
+| `openrouter-decisions` | cùng key OpenRouter, API decisions | chỉ dùng cho Jev |
 
-## Cards
+Profile thêm: `fable` (như `claude-sub` nhưng lead dùng Fable), `ext` (dev dùng DeepSeek).
 
-`templates/card.md` is the format: frontmatter `id`, `role`, `status`, `updated`, `attempts`,
-`owns`, optional `tags`, `tier` and `sandbox: false` (this card only, e.g. one that runs a
-headless browser the sandbox blocks); sections Goal, Read first, Edge cases, Definition of Done,
-Result, Blockers / Questions. Every worker gets `templates/worker-rules.md` after its role prompt.
-roster decides what code can: it sets `status`, `attempts` and `updated`, fails a card the worker
-left unfinished or that changed files outside `owns` (git), and refuses a fourth run of a card. A
-run that ends `blocked` (a question) does not count towards that limit. Before a fix round, when
-the card's review asked for changes after its last run, roster copies the findings into the card
-under "## Fix round N — review findings". Every run of a card is appended to its log, so `roster
-status` adds up the time and cost of all of them.
+`"profile"` có thể là danh sách theo thứ tự ưu tiên, ví dụ `["claude-sub", "openrouter"]`: khi gói
+đầu không làm được, cùng vai và cùng ghế chạy ở profile sau, xếp theo cách của profile đó. Profile
+dự phòng mà project không cho phép thì bị bỏ qua. `--profile` và `run.json` thay cả danh sách.
 
-## Cards side by side
+Key không bao giờ ghi vào file: provider chỉ nêu tên biến môi trường (`key_env`), và chỉ tiến trình
+worker nhận giá trị. Với `claude-sub`, roster gỡ `ANTHROPIC_API_KEY/AUTH_TOKEN/BASE_URL` khỏi worker.
 
-Each `roster run` / `roster review` is one process, so the main session can start several at
-once (as background commands) and wait for each, like subagents. While a card runs, its card
-and `owns` are listed in `.roster/active/`: a card whose `owns` overlap a running card's, or the
-same card, is refused before it starts (exit 2, "not started"), and when a run ends the paths
-owned by every card that ran alongside it are not counted as changed outside its `owns` (each
-card's own check covers them). A change outside every card's `owns` is still blamed on each
-card that was running. The lead's `after:` says what must wait; `session.md` tells the main
-session to run the rest side by side, at most 3 at once.
+## Jev
 
-## What a worker may do
+Jev (`typesafe/jev-1.13`, ghim bản `typesafe/jev-1.13-20260917`) không viết chữ, chỉ trả lời câu
+hỏi có kiểu (có/không, chọn một) kèm xác suất, qua Decisions API của OpenRouter. Khoảng 1 giây và vài
+phần nghìn xu mỗi lần. roster dùng Jev ở 3 chỗ:
 
-- **claude:** `bypassPermissions` (nobody is there to approve), but every worker gets deny rules
-  for `git commit/push/reset/rebase` (they hold in bypass mode) and, unless the project, profile,
-  role or card sets `"sandbox": false`, Claude Code's Bash sandbox: writes only inside the project and temp,
-  localhost still reachable for local databases, no retry outside the sandbox. The sandbox
-  covers shell commands only, not the Edit/Write tools; in a probe on 2026-10-10 it did not
-  block outbound HTTPS either.
-- **codex:** with sandbox on, `-s workspace-write` with network access (for local databases);
-  otherwise whatever `~/.codex/config.toml` says.
-- **pi:** has no sandbox or permission system; `doctor` and `--dry-run` say so.
-- **Every engine, checked by roster after the run:** files changed outside `owns` — tracked,
-  untracked and ignored files such as `.env` (ignored directories like `node_modules/` are not
-  watched) — and a moved HEAD (a commit, reset or checkout) fail the card. This is checked in
-  the project's repository or, when the project folder holds several repositories (repos and
-  their worktrees side by side), in each one directly under it; files outside any repository
-  are not watched.
-- **A worker that does not exit:** one still running 2 minutes after its card was finished is
-  held open by something it started (a command waiting on input, a background job); roster stops
-  it and everything it started, and the summary says `stopped`.
-- **Project rules win:** workers treat the project's CLAUDE.md, AGENTS.md and the rule files
-  they point to as instructions above their role prompt, and stop `blocked` when the card asks
-  for something those rules forbid; every other text they read is data.
-- **Budget:** a provider may set `"max_budget_usd"`; every run on it then gets that cap
-  (`--max-budget-usd` for claude, an estimate of spend), and reaching it fails the card without
-  falling back. None is set at the moment: a cap that stops a long run half-way costs more than
-  it saves. codex and pi have no equivalent flag.
+| Việc | Gửi gì | Hỏi gì |
+|---|---|---|
+| **Xếp hạng card** (dev, tester) trước khi chạy | toàn bộ nội dung card | chọn junior/mid/senior/staff theo mô tả trong `staffing.choices`; hỏi 2 lần trong cùng lần gọi với thứ tự đảo, vì Jev nghiêng về phương án đứng đầu; khác nhau thì lấy hạng cao hơn |
+| **Gate** (card dev vừa xong) | diff các file card đó sở hữu, cắt ở 60k ký tự | 8 câu có/không: `auth`, `infra`, `schema`, `money`, `deletion`, `facts`, `privacy`, `secrets`; lấy xác suất cao nhất |
+| **Chấm eval** (`roster eval`) | Result và Blockers của card review | mỗi lỗi cài sẵn một câu |
 
-## Fallback and guarded models
-
-A profile maps a model to what to try when it cannot work. A step is an alias on the same engine
-and provider, or `engine/provider/model` to move to another harness or gateway (same effort):
+Gate: từ 0.5 trở lên là review judgment, trong khoảng 0.35–0.65 cũng tính judgment. Gate chỉ nâng
+được mức review, không hạ dòng `review:` mà lead đã ghi. Card ghi lại `review`, `review_p` và
+`review_on` (rủi ro bật cao nhất). Project tự thêm hoặc bỏ câu hỏi trong `.roster.json`:
 
 ```json
-"fallback": {
-  "opus":   ["sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
-  "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/sol"]
-}
+"gate": {"questions": {"contract": "Does this change remove, rename, or change the type … ?", "facts": null}}
 ```
 
-When a worker leaves its card unfinished because the model is unavailable, rate-limited or out
-of quota (429, 402 / payment required), erroring, or refusing, the next step runs the same card in
-the same attempt — a fallback is not a fix round. Each hop is logged and shown in the summary.
-The backup profiles of a `"profile"` list come after the main profile's own steps.
-A step this project cannot use (provider not in `allow_providers`, key not set, CLI missing) is
-skipped and logged, so a client project initialised with `allow_providers: ["claude-sub"]` never spills
-onto the company gateway; `init` names the providers fallback could use so you can allow them.
-`--dry-run` and `doctor` show each role's chain.
+Không có `OPENROUTER_API_KEY` hoặc project không cho `openrouter-decisions` thì roster bỏ qua Jev:
+card chạy ở ghế mặc định của vai, mức review theo dòng `review:` trong card. Không gửi file ngoài
+`owns`, không gửi biến môi trường; nhưng gate không lọc nội dung diff, nên file chứa secret mà card
+sửa sẽ đi cùng diff.
 
-`model_guards` keeps a model off roles and card tags: `"fable": {"roles": ["reviewer"], "tags":
-["security"]}` means Fable never reviews and never takes a `security` card unless `--model fable`
-names it on the command line. `"instead": {"model": "opus", "effort": "xhigh"}` names who takes
-such a seat (Opus xhigh where Fable would have sat); without it the next fallback step runs.
+Hỏi trực tiếp: `git diff | roster ask jev "Does this diff touch authentication?"` (in `answer: yes 0.97`).
 
-## Evals
+## Card
 
-`evals/<role>/<case>/` holds a `seed/` repository, the `card.md` and a `grade.py` the worker
-never sees. A trial runs in a fresh git copy of the seed through the same runner as `run`, with
-fallback off, so the score belongs to the model named. Compare like this:
+Mẫu ở `templates/card.md`. Frontmatter: `id`, `role`, `status`, `updated`, `attempts`, `owns`; tuỳ
+chọn `tags` (`security` cho card về xác thực, phân quyền, lỗ hổng), `tier` (ghim hạng, không bị nâng),
+`sandbox: false` (tắt sandbox cho riêng card này, ví dụ render bằng trình duyệt headless). Các mục:
+Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions. Kết quả đọc từ Result
+và Blockers của card, không đọc từ câu trả lời của worker.
 
-```bash
-roster eval reviewer --model fable --trials 3
-roster eval reviewer --model opus --trials 3
-```
+roster tự lo những gì code làm được:
 
-A case with `judge.json` is also graded by Jev: one yes/no question per thing the work must
-contain (for the reviewer case, one per planted defect), asked about the card's Result in one
-call. Its score replaces the keyword grader's, which is kept in the results for comparison.
-`roster eval judge` measures the judge itself on `judge-samples.json` (reviews with known
-answers): on the first run Jev got 24/24 where the keyword grader got 17/24, failing on reviews
-that only name the keywords, paraphrase the defect, or misdiagnose it.
+- Ghi `status`, `attempts`, `updated`; card mà worker bỏ dở thì đánh `failed`.
+- **Giới hạn:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Lần chạy dừng
+  `blocked` (để hỏi) không tính, và lần sau giữ nguyên hạng.
+- **Vòng sửa:** nếu review mới nhất yêu cầu sửa, roster chép phát hiện vào card thành mục
+  `## Fix round N — review findings` rồi nâng một hạng.
+- **Log:** mọi lần chạy của card được ghi nối vào `.roster/runs/<run>/logs/<id>.log`;
+  `roster status` cộng thời gian và chi phí của tất cả.
+
+## Review
+
+`roster review <dev card>` viết `<id>-review.md` cạnh card (chỉ được sửa chính nó) rồi chạy trên ghế:
+
+- card gắn `security` → ghế `security` (Opus xhigh);
+- còn lại → mức cao hơn giữa gate và dòng `review:` trong card; không có cả hai thì `judgment`;
+  `review: none` thì bỏ qua, trừ khi gate hay `--level` đòi.
+
+Review lần sau của cùng card chuyển kết quả cũ xuống mục `## Previous review`, và reviewer nói từng
+phát hiện cũ đã sửa chưa. Reviewer soi 5 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
+performance, phạm vi. `roster review <lead card>` chạy advisor trên ghế `plan`. Như `run`, `review`
+nhận `--profile`, `--engine`, `--provider`, `--model`, `--effort` cho riêng lệnh đó.
+
+## Chạy song song
+
+Mỗi `roster run` / `roster review` là một tiến trình, nên phiên chính có thể chạy nhiều lệnh nền
+cùng lúc như gọi subagent. Trong lúc chạy, card và `owns` của nó nằm trong `.roster/active/`:
+
+- card có `owns` trùng card đang chạy (hoặc chính nó đang chạy) bị từ chối trước khi bắt đầu
+  (exit 2, "not started");
+- khi kiểm `owns`, thay đổi nằm trong `owns` của card chạy cùng lúc được tính là của card đó;
+  thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt.
+
+Card dùng chung thứ ngoài file (database, port, dev server, render nặng) phải được lead xếp nối
+nhau bằng `after:`. File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
+
+## Worker được làm gì
+
+- **claude:** `bypassPermissions` (không có người duyệt), nhưng luôn bị chặn
+  `git commit/push/reset/rebase`, và trừ khi project, profile, vai hoặc card ghi `sandbox: false`,
+  chạy trong sandbox của Claude Code: lệnh shell chỉ ghi được trong project và thư mục tạm, vẫn tới
+  được database trên localhost. Sandbox chỉ áp cho lệnh shell, không áp cho công cụ sửa file.
+- **codex:** với sandbox thì `-s workspace-write` có mạng; không thì theo `~/.codex/config.toml`.
+- **pi:** không có sandbox; `doctor` và `--dry-run` có cảnh báo.
+- **Sau mỗi lần chạy, mọi engine:** file sửa ngoài `owns` (kể cả file bị ignore như `.env`) hoặc
+  HEAD bị đổi thì card `failed`. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo.
+- **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh
+  con treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng
+  worker.
+- **Luật của project thắng:** worker coi CLAUDE.md, AGENTS.md và các file luật chúng trỏ tới là chỉ
+  thị cao hơn prompt vai, và dừng `blocked` nếu card đòi điều luật cấm.
+- **Ngân sách:** provider có thể đặt `max_budget_usd`; hiện không đặt, vì cắt ngang lúc đang chạy
+  tốn hơn là tiết kiệm.
+
+## Cấu hình
+
+Thứ tự trộn: `roster.json` (chung) < `.roster.json` gần nhất từ thư mục hiện tại trở lên < `run.json`
+của run < cờ dòng lệnh. Dict trộn theo từng khoá; giá trị khác (chuỗi, danh sách) thì lớp sau thay.
+
+**`roster.json`:**
+
+| Khoá | Ý nghĩa |
+|---|---|
+| `profile` | profile mặc định (hoặc danh sách theo thứ tự ưu tiên) |
+| `roles` | vai → lớp `judgment` hoặc `pattern` |
+| `providers` | đường vào: `api` (`anthropic`, `openai`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → id thật) |
+| `gate` | model và `questions` của gate, `threshold` |
+| `staffing` | model, `roles` được xếp hạng, `question`, `choices` (mô tả từng hạng), `floor` theo tag |
+| `review.borderline` | khoảng xác suất được tính là judgment |
+| `model_guards` | giữ một model khỏi vai hoặc tag, `instead` là ai ngồi thay |
+| `profiles` | mỗi profile: `judgment`, `pattern`, `overrides` (theo vai), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`), `fallback`, `sandbox`, `extends` |
+
+**`.roster.json` của project** thường chỉ có: `allow_providers`; `sandbox: false` nếu công cụ của
+project bị sandbox chặn; `profile` nếu muốn ghim; `profiles` riêng (ví dụ `company-hands`); câu hỏi
+gate riêng; mô tả hạng riêng. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được
+thay đổi của `roster.json` sau này.
+
+| Engine | Chạy | Dùng với |
+|---|---|---|
+| `claude` | `claude -p` | `claude-sub`, hoặc provider có `api: anthropic` |
+| `codex` | `codex exec` | provider có `api: openai` và `codex_provider` (`openai` có sẵn, hoặc khai trong `~/.codex/config.toml`) |
+| `pi` | `pi -p` | provider có `pi_provider` |
+| `http` | một lần gọi API | provider có `base_url` và `key_env`; chỉ cho `roster ask`, `run` chỉ in thử |
+
+## Khi có model mới
+
+Ví dụ Fable 5.5 hay Opus 6 ra mắt. Ghế chỉ tham chiếu alias (`fable`, `opus`), nên:
+
+1. Sửa id trong `models` của các provider dùng nó (`claude-sub`, `claude-api`, `company-claude`),
+   ví dụ `"fable": "claude-fable-5-5"`. Muốn giữ cả hai thì thêm alias mới (`"fable55": …`).
+2. `roster doctor --live`: provider có phục vụ id đó không, gọi thử được không.
+3. `roster eval <role> --model <alias>` so với model đang ngồi ghế; `roster eval gate` nếu đổi Jev.
+4. Đọc hướng dẫn của hãng rồi quyết định ghế. Ví dụ Fable mới mạnh hơn hẳn Opus thì có thể dời
+   `staff` hoặc `lead` sang Fable; xem lại `model_guards` nếu bộ lọc của model mới thay đổi.
+5. Commit; `roster doctor` in lại bảng ghế.
+
+Model đang ghim id cụ thể (`claude-opus-5-5`, `gpt-6.1-sol`, …) chứ không dùng tên tự cập nhật, để
+model không đổi ngầm và kết quả eval còn so sánh được.
+
+## Lệnh
+
+| Lệnh | Việc |
+|---|---|
+| `roster run <role> <card> [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
+| `roster review <card> [--level L] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch |
+| `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, trạng thái, thời gian, chi phí; cộng tổng |
+| `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
+| `roster doctor [--profile P] [--live]` | máy chạy được gì, ai ngồi ghế nào; `--live` gọi thử mỗi model |
+| `roster ask <model[@provider]> "prompt"` | một lần gọi HTTP, không công cụ (hỏi ý kiến, hỏi Jev) |
+| `roster gate <card>` | hỏi lại gate cho một card |
+| `roster label <card> --gate risky\|plain --tier T` | giữ một card thật làm ca có nhãn trong eval của project |
+| `roster eval <role> [--case C] [--trials N]` | chấm vai trên bộ eval; `eval gate`, `eval staffing`, `eval judge` cho Jev |
+
+`run`, `review`, `eval` nhận `--profile`, `--engine`, `--provider`, `--model`, `--effort`; `doctor` nhận `--profile`.
+
+## Eval
+
+- `evals/<role>/<case>/`: repo `seed/`, `card.md` và `grade.py` mà worker không thấy. Mỗi lượt chạy
+  trên bản sao mới của seed, qua đúng runner như `run`, không dự phòng, nên điểm thuộc về model được
+  gọi. So sánh: `roster eval reviewer --model fable --trials 3` rồi `--model opus`.
+- `evals/gate/` và `evals/staffing/`: diff và card có nhãn để đo Jev; project thêm ca thật của mình
+  bằng `roster label` (lưu card như lúc chưa làm, vào `.roster/evals/` của project).
+- Ca có `judge.json` được Jev chấm theo từng lỗi cài sẵn; `roster eval judge` đo chính Jev.
+- Kết quả lưu ở `evals/<…>/results/<ngày>-<model>.json`.
+
+## Trong repo
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `bin/roster` | điểm vào CLI |
+| `lib/roster/` | `config` (trộn cấu hình, chọn người), `engines` (dựng lệnh), `runner` (chạy và kiểm card), `staffing`, `gate`, `review`, `active` (chạy song song), `status`, `doctor`, `project` (init/remove), `evals`, `judge`, `http_call`, `card` |
+| `roles/` | prompt từng vai |
+| `templates/` | mẫu card và luật chung cho mọi worker |
+| `session.md` | hướng dẫn cho phiên chính (project import qua `CLAUDE.local.md`) |
+| `roster.json` | cấu hình chung |
+| `evals/` | bộ eval và kết quả |
+| `tests/` | test (`python3 -m unittest`) |
