@@ -95,6 +95,17 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card), "--model", "fable", "--dry-run")
         self.assertIn("reviewer → claude/max/fable:high", out)  # named outright: the guard steps aside
 
+    def test_the_user_can_name_who_reviews_and_who_critiques(self):
+        os.environ["GW_KEY"] = "k"
+        self.addCleanup(os.environ.pop, "GW_KEY", None)
+        _, out, _ = self.roster("review", str(self.card), "--engine", "codex", "--provider", "company-codex",
+                                "--model", "sol", "--dry-run")
+        self.assertIn("reviewer → codex/company-codex/sol:", out)
+        lead = self.card.with_name("L-1.md")
+        lead.write_text(CARD.format(attempts=1).replace("role: dev", "role: lead").replace("id: T-1", "id: L-1"))
+        _, out, _ = self.roster("review", str(lead), "--provider", "company", "--dry-run")
+        self.assertIn("advisor → claude/company/opus", out)
+
     def test_dry_run_leaves_nothing_behind(self):
         code, out, _ = self.roster("review", str(self.card), "--dry-run")
         self.assertEqual(code, 0)

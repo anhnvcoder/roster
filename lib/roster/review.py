@@ -161,13 +161,14 @@ Paths under review:
 
 
 def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool = False,
-           out=print, model: str | None = None) -> int:
-    """`model` names the reviewer's model outright (the user asked for it), on the seat's engine
-    and provider; like any explicit --model it is not held back by model_guards."""
+           out=print, override: dict | None = None) -> int:
+    """`override` (--engine, --provider, --model, --effort) names who reviews outright, in place of
+    the seat's entry, when the user asked for it; like any explicit --model it is not held back by
+    model_guards."""
     dev_path = dev_path.resolve()
     meta, body = card.read(dev_path)
     if meta.get("role") == "lead":
-        return _review_plan(cfg, dev_path, meta, dry_run, out, model)
+        return _review_plan(cfg, dev_path, meta, dry_run, out, override)
     if meta.get("role") != "dev":
         raise ConfigError(f"{dev_path.name} is a '{meta.get('role')}' card; review takes a dev or lead card")
     if level:
@@ -185,14 +186,14 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
             out(f"# would write {target.name} (role reviewer, scope: {', '.join(meta.get('owns') or []) or 'none'})")
             review_card(dev_path, meta)
         try:
-            return runner.run(cfg, "reviewer", target, {"model": model}, True, out, seat, why)
+            return runner.run(cfg, "reviewer", target, override, True, out, seat, why)
         finally:
             if not existed:
                 target.unlink()
-    return runner.run(cfg, "reviewer", review_card(dev_path, meta), {"model": model}, out=out, seat=seat, note=why)
+    return runner.run(cfg, "reviewer", review_card(dev_path, meta), override, out=out, seat=seat, note=why)
 
 
-def _review_plan(cfg: Config, lead_path: Path, meta: dict, dry_run: bool, out, model: str | None = None) -> int:
+def _review_plan(cfg: Config, lead_path: Path, meta: dict, dry_run: bool, out, override: dict | None = None) -> int:
     """The advisor critiques the lead's plan on the `plan` seat."""
     seat = ("review", "plan")
     target = lead_path.with_name(f"{lead_path.stem}-review.md")
@@ -201,7 +202,7 @@ def _review_plan(cfg: Config, lead_path: Path, meta: dict, dry_run: bool, out, m
         out(f"# would write {target.name} (role advisor, the lead card and the cards beside it)")
     path = plan_card(lead_path, meta) if not (dry_run and existed) else target
     try:
-        return runner.run(cfg, "advisor", path, {"model": model}, dry_run, out, seat, "plan review")
+        return runner.run(cfg, "advisor", path, override, dry_run, out, seat, "plan review")
     finally:
         if dry_run and not existed:
             path.unlink()
