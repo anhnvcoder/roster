@@ -78,6 +78,17 @@ class DoctorTest(unittest.TestCase):
         self.assertTrue(any(l.startswith("Review gate after dev cards: skipped — provider 'openrouter'")
                             for l in lines))
 
+    def test_staffing_seats_the_project_does_not_allow_are_marked(self):
+        data = config.deep_merge(self.w.load().data, {
+            "allow_providers": ["openrouter"],
+            "tiers": {"junior": {"engine": "claude", "provider": "max", "model": "sonnet"}},
+            "staffing": {"model": "deepseek", "roles": ["dev"]}})
+        lines = []
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        line = next(l for l in lines if l.startswith("Staffing"))
+        self.assertIn("Staffing for dev: ! deepseek picks a tier", line)
+        self.assertIn("junior=claude/max/sonnet (not allowed: falls back to the role default)", line)
+
     def test_warns_that_pi_has_no_sandbox(self):
         _, text = self.doctor("ext")
         self.assertIn("✓ dev: pi/openrouter/deepseek", text)

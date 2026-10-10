@@ -204,11 +204,16 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
 
     settings = data.get("staffing")
     if settings:
+        allowed = data.get("allow_providers")
+        tiers = config.section(data, "tiers")
+        blocked = [n for n, t in tiers.items() if allowed is not None and t.get("provider") not in allowed]
         seats = ", ".join(f"{name}={t.get('engine')}/{t.get('provider')}/{t.get('model')}"
-                          for name, t in config.section(data, "tiers").items())
+                          + (" (not allowed: falls back to the role default)" if name in blocked else "")
+                          for name, t in tiers.items())
         try:
             config.resolve_model(data, settings["model"])
-            out(f"Staffing for {', '.join(settings.get('roles', []))}: ✓ {settings['model']} picks a tier · {seats}")
+            out(f"Staffing for {', '.join(settings.get('roles', []))}: {'!' if blocked else '✓'} "
+                f"{settings['model']} picks a tier · {seats}")
         except ConfigError as exc:
             out(f"Staffing for {', '.join(settings.get('roles', []))}: skipped — {exc}")
 
