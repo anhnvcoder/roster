@@ -10,6 +10,7 @@ from tests.test_runner import CARD, RunnerBase
 
 SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
          "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+         "plan": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"},
          "borderline": [0.35, 0.65]}
 
 
@@ -34,7 +35,7 @@ class LevelTest(unittest.TestCase):
 class ReviewCommandTest(RunnerBase):
     def setUp(self):
         super().setUp()
-        (self.w.project / ".roster.json").write_text(json.dumps({"review": SEATS}))
+        (self.w.project / ".roster.json").write_text(json.dumps({"review": SEATS, "roles": {"advisor": "judgment"}}))
         self.card.write_text(CARD.format(attempts=1).replace("status: todo", "status: done")
                              .replace("owns:", "review: pattern\nreview_p: 0.02\nowns:"))
         self.review_card = self.card.with_name("T-1-review.md")
@@ -82,11 +83,34 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card), "--level", "pattern")
         self.assertIn("claude/max/sonnet:medium → done · review pattern (asked)", out)
 
-    def test_only_dev_cards_are_reviewed(self):
-        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+    def test_only_dev_and_lead_cards_are_reviewed(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: tester"))
         code, _, err = self.roster("review", str(self.card))
         self.assertEqual(code, 2)
-        self.assertIn("review takes a dev card", err)
+        self.assertIn("review takes a dev or lead card", err)
+
+    def test_a_dev_cards_tags_follow_it_into_review(self):
+        self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
+        _, out, _ = self.roster("review", str(self.card))
+        self.assertIn("review judgment (tag security)", out)
+        self.assertEqual(card.read(self.review_card)[0]["tags"], ["security"])
+
+    def test_the_advisor_critiques_a_lead_plan_on_the_plan_seat(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
+        code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1-review advisor claude/max/fable:high → done · plan review · reply ok", out)
+        meta, body = card.read(self.review_card)
+        self.assertEqual(meta["role"], "advisor")
+        self.assertIn("D-1.md`", body)
+
+    def test_a_security_plan_is_not_critiqued_by_fable(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead")
+                             .replace("owns:", "tags: [security]\nowns:"))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertIn("advisor → claude/max/opus:high", out.splitlines()[1])
+        self.assertFalse(self.review_card.exists())
 
 
 if __name__ == "__main__":

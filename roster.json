@@ -3,6 +3,7 @@
   "roles": {
     "lead": "judgment",
     "reviewer": "judgment",
+    "advisor": "judgment",
     "dev": "pattern",
     "tester": "pattern"
   },
@@ -76,6 +77,7 @@
   "review": {
     "judgment": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "xhigh"},
     "pattern": {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "high"},
+    "plan": {"engine": "claude", "provider": "claude-max", "model": "fable", "effort": "high"},
     "borderline": [0.35, 0.65]
   },
   "model_guards": {
@@ -124,7 +126,8 @@
       },
       "review": {
         "judgment": {"provider": "anthropic-api"},
-        "pattern": {"provider": "anthropic-api"}
+        "pattern": {"provider": "anthropic-api"},
+        "plan": {"provider": "anthropic-api"}
       }
     },
     "ext": {

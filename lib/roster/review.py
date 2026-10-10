@@ -1,4 +1,5 @@
-"""`roster review <dev card>`: review a dev card's change on the seat its risk calls for.
+"""`roster review <card>`: a dev card's change reviewed on the seat its risk calls for, or a lead
+card's plan critiqued by the advisor on the `plan` seat.
 
 The level comes from facts already on the card, in this order: a `security` tag means
 judgment; the review gate's answer (`review`, `review_p`) decides next, except that a
@@ -39,6 +40,56 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
     return "judgment", "review judgment (no decision on the card)"
 
 
+def _tags_line(meta: dict) -> str:
+    tags = meta.get("tags") or []
+    tags = [tags] if isinstance(tags, str) else tags
+    return f"tags: [{', '.join(tags)}]\n" if tags else ""
+
+
+def plan_card(lead_path: Path, meta: dict) -> Path:
+    """Write (or refresh) the advisor card for a lead card: the plan is the lead card and the
+    cards it wrote beside it."""
+    path = lead_path.with_name(f"{lead_path.stem}-review.md")
+    if path.is_file():
+        card.set_fields(path, {"status": "todo"})
+        return path
+    others = sorted(p for p in lead_path.parent.glob("*.md")
+                    if p != lead_path and not p.stem.endswith("-review"))
+    listed = "\n".join(f"- `{p}`" for p in others) or "- (the lead wrote no cards)"
+    cid = meta.get("id", lead_path.stem)
+    path.write_text(f"""---
+id: {cid}-review
+role: advisor
+status: todo
+updated: {card.now_utc()}
+attempts: 0
+{_tags_line(meta)}owns: []
+---
+# {cid}-review — critique the plan of card {cid}
+
+## Goal
+Critique the plan before anything is built: the lead card and the cards it wrote, against the
+lead card's Goal and the code they refer to.
+
+## Read first
+- `{lead_path}` (the lead card: the goal and its Result)
+{listed}
+
+## Edge cases
+- A card that asks for something the project's rules forbid is a P1 finding.
+
+## Definition of Done
+- [ ] "## Result" starts with the verdict and lists findings with severity, card and what to change
+
+## Result
+<!-- worker: at most 15 lines -->
+
+## Blockers / Questions
+<!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
+""", encoding="utf-8")
+    return path
+
+
 def review_card(dev_path: Path, meta: dict) -> Path:
     """Write (or refresh) the reviewer card for a dev card and return its path."""
     path = dev_path.with_name(f"{dev_path.stem}-review.md")
@@ -53,7 +104,7 @@ role: reviewer
 status: todo
 updated: {card.now_utc()}
 attempts: 0
-owns: []
+{_tags_line(meta)}owns: []
 ---
 # {meta.get('id', dev_path.stem)}-review — review the change of card {meta.get('id', dev_path.stem)}
 
@@ -88,8 +139,10 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
            out=print) -> int:
     dev_path = dev_path.resolve()
     meta, body = card.read(dev_path)
+    if meta.get("role") == "lead":
+        return _review_plan(cfg, dev_path, meta, dry_run, out)
     if meta.get("role") != "dev":
-        raise ConfigError(f"{dev_path.name} is a '{meta.get('role')}' card; review takes a dev card")
+        raise ConfigError(f"{dev_path.name} is a '{meta.get('role')}' card; review takes a dev or lead card")
     if level:
         why = f"review {level} (asked)"
     else:
@@ -111,3 +164,19 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
             if not existed:
                 target.unlink()
     return runner.run(cfg, "reviewer", review_card(dev_path, meta), out=out, seat=seat, note=why)
+
+
+def _review_plan(cfg: Config, lead_path: Path, meta: dict, dry_run: bool, out) -> int:
+    """The advisor critiques the lead's plan on the `plan` seat."""
+    seats = config.section(cfg.data, "review")
+    seat = ("plan", seats["plan"]) if "plan" in seats else None
+    target = lead_path.with_name(f"{lead_path.stem}-review.md")
+    existed = target.is_file()
+    if dry_run and not existed:
+        out(f"# would write {target.name} (role advisor, the lead card and the cards beside it)")
+    path = plan_card(lead_path, meta) if not (dry_run and existed) else target
+    try:
+        return runner.run(cfg, "advisor", path, dry_run=dry_run, out=out, seat=seat, note="plan review")
+    finally:
+        if dry_run and not existed:
+            path.unlink()
