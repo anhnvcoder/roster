@@ -34,13 +34,13 @@ command line come last. Config merges `roster.json` < the project's `.roster.jso
 
 | Engine | Runs | Valid with |
 |---|---|---|
-| `claude` | `claude -p` | `max` (your subscription login), or any provider with `api: anthropic` |
+| `claude` | `claude -p` | `claude-max` (your Claude Max subscription login), or any provider with `api: anthropic` |
 | `codex` | `codex exec` | a provider with `api: openai` and a `codex_provider` declared in `~/.codex/config.toml` |
 | `pi` | `pi -p` | a provider with `pi_provider` |
 | `http` | one API call | any provider with `base_url` and `key_env`; `api` anthropic, openai or decisions (`ask`; `run` only dry-runs it) |
 
 Keys are never stored: a provider names the environment variable that holds its key
-(`key_env`), and only the worker process gets it. For `max`, roster removes
+(`key_env`), and only the worker process gets it. For `claude-max`, roster removes
 `ANTHROPIC_API_KEY`/`AUTH_TOKEN`/`BASE_URL` from the worker, because in `claude -p` an API key in
 the environment wins over the subscription.
 
@@ -96,7 +96,7 @@ echo ".roster/" >> .gitignore
 
 `.roster.json` starts with `allow_providers` set to what the profile uses; `run` and `ask`
 refuse any other provider, so a client project's code cannot be sent elsewhere by accident.
-In-session agents are generated only for roles on the subscription (`max`). `roster remove`
+In-session agents are generated only for roles on the subscription (`claude-max`). `roster remove`
 deletes exactly what `init` and `build` created and keeps `.roster/runs`. To guide the main
 session, add `@~/Dev/anhnv/tools/roster/session.md` to the project's CLAUDE.md.
 
@@ -124,9 +124,9 @@ effort). Changing who does junior work is one line, e.g. from Haiku to DeepSeek:
 ```json
 "tiers": {
   "junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"},
-  "mid":    {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
-  "senior": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
-  "expert": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}
+  "mid":    {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "medium"},
+  "senior": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "high"},
+  "expert": {"engine": "claude", "provider": "claude-max", "model": "fable", "effort": "high"}
 }
 ```
 
@@ -146,7 +146,7 @@ mid → senior → expert) without asking Jev again; a `tier:` named on the card
 `done`, roster sends the diff of its owned paths (plus new files) to that model and writes
 `review: judgment` or `review: pattern` with the probability into the card, and onto the summary
 line. The gate obeys `allow_providers` like everything else: in a client project that only
-allows `max` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
+allows `claude-max` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
 `roster eval gate` measures it on the labelled diffs in `evals/gate/` (risky or plain), at the
 configured threshold and at a sweep of others, and saves the run to `evals/gate/results/`.
 
@@ -180,7 +180,7 @@ left unfinished or that changed files outside `owns` (git), and refuses a fourth
   for something those rules forbid; every other text they read is data.
 - **Budget:** a provider with a credit limit sets `"max_budget_usd"` (5 on company-claude,
   company-codex and openrouter); every run on it gets that cap, `--max-budget-usd` for claude, an
-  estimate of spend. Reaching it fails the card without falling back. The subscription (`max`)
+  estimate of spend. Reaching it fails the card without falling back. The subscription (`claude-max`)
   has none: its limit is the quota `/usage` shows. codex and pi have no equivalent flag, so their
   caps are reported, not enforced.
 
@@ -200,7 +200,7 @@ When a worker leaves its card unfinished because the model is unavailable, rate-
 of quota (429, 402 / payment required), erroring, or refusing, the next step runs the same card in
 the same attempt — a fallback is not a fix round. Each hop is logged and shown in the summary.
 A step this project cannot use (provider not in `allow_providers`, key not set, CLI missing) is
-skipped and logged, so a client project initialised with `allow_providers: ["max"]` never spills
+skipped and logged, so a client project initialised with `allow_providers: ["claude-max"]` never spills
 onto the company gateway; `init` names the providers fallback could use so you can allow them.
 `--dry-run` and `doctor` show each role's chain.
 

@@ -7,7 +7,7 @@
     "tester": "pattern"
   },
   "providers": {
-    "max": {
+    "claude-max": {
       "api": "anthropic",
       "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
@@ -48,10 +48,10 @@
     "threshold": 0.5
   },
   "tiers": {
-    "junior": {"engine": "claude", "provider": "max", "model": "haiku", "effort": "medium"},
-    "mid": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
-    "senior": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
-    "expert": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}
+    "junior": {"engine": "claude", "provider": "claude-max", "model": "haiku", "effort": "medium"},
+    "mid": {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "medium"},
+    "senior": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "high"},
+    "expert": {"engine": "claude", "provider": "claude-max", "model": "fable", "effort": "high"}
   },
   "staffing": {
     "model": "jev",
@@ -66,8 +66,8 @@
     "floor": {"security": "senior"}
   },
   "review": {
-    "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
-    "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "high"},
+    "judgment": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "xhigh"},
+    "pattern": {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "high"},
     "borderline": [0.35, 0.65]
   },
   "model_guards": {
@@ -76,8 +76,8 @@
   "profiles": {
     "default": {
       "sandbox": true,
-      "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
-      "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
+      "judgment": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "xhigh"},
+      "pattern": {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "medium"},
       "fallback": {
         "fable": ["opus", "sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
         "opus": ["sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
@@ -88,7 +88,7 @@
     "fable": {
       "extends": "default",
       "overrides": {
-        "lead": {"engine": "claude", "provider": "max", "model": "fable", "effort": "xhigh"}
+        "lead": {"engine": "claude", "provider": "claude-max", "model": "fable", "effort": "xhigh"}
       }
     },
     "company": {

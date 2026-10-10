@@ -190,9 +190,9 @@ class EvalRunTest(unittest.TestCase):
     def test_eval_dev_scores_and_records_each_trial(self):
         lines = []
         self.assertEqual(evals.eval_role("dev", trials=2, out=lines.append), 0)
-        self.assertRegex(lines[0], r"^parse-duration #1 · claude/max/sonnet:medium \(claude-sonnet-5-5\) · "
+        self.assertRegex(lines[0], r"^parse-duration #1 · claude/claude-max/sonnet:medium \(claude-sonnet-5-5\) · "
                                    r"score 16/16 · done · \d+s · \$0\.05 · 2\.5k tok · ")
-        self.assertEqual(lines[-2], "claude/max/sonnet:medium: mean 16.0/16 · 0s over 2 trials")
+        self.assertEqual(lines[-2], "claude/claude-max/sonnet:medium: mean 16.0/16 · 0s over 2 trials")
         files = list((self.results / "dev" / "results").glob("*-sonnet.json"))
         self.assertEqual(len(files), 1)
         self.assertRegex(files[0].name, r"^\d{4}-\d\d-\d\d-sonnet\.json$")
@@ -209,7 +209,7 @@ class EvalRunTest(unittest.TestCase):
         lines = []
         with mock.patch.dict(os.environ, {"FAKE_GONE": "claude-fable-5-1"}):
             evals.eval_role("dev", profile="fable", override={"model": "fable"}, out=lines.append)
-        self.assertIn("claude/max/fable:medium (claude-fable-5-1) · score 0/16 · failed", lines[0])
+        self.assertIn("claude/claude-max/fable:medium (claude-fable-5-1) · score 0/16 · failed", lines[0])
         data = json.loads(next((self.results / "dev" / "results").glob("*-fable.json")).read_text())
         self.assertEqual(data["trials"][0]["status"], "failed")
 
