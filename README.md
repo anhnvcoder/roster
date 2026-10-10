@@ -45,46 +45,50 @@ roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thư�
 `session.md`:
 
 ```
+                     claude-sub (mặc định)   codex-sub
 Anh: "dùng roster cho …"
  │
  ▼  phiên chính viết card lead
-① lead            Opus 5.5 high        đọc code, chia việc thành card dev: owns, after:, review:
+① lead               Opus 5.5 high           Sol 6.1 high      đọc code, chia việc thành card dev
  │
  ▼  kế hoạch có ≥ 2 card, hoặc có card cần judgment / gắn security
-② advisor         Fable 5.1 high       phản biện kế hoạch → approve | revise
-                  + Astra high         chỉ khi anh bảo (--also codex-sub), chạy song song, card riêng
+② advisor            Fable 5.1 high          Astra high        approve | revise
+                     + advisor của profile khác khi anh bảo (--also <profile>), chạy song song
  │
  ▼  phiên chính sửa card theo phát hiện
-③ DỪNG            anh duyệt kế hoạch
+③ DỪNG               anh duyệt kế hoạch
  │
  ▼  từng card dev; card không phải chờ nhau thì chạy song song, tối đa 3
-④ Jev xếp hạng    Jev 1.13             junior | mid | senior | staff (card security: ít nhất senior)
-  dev             junior  Haiku 5.5 medium
-                  mid     Sonnet 5.5 high
-                  senior  Opus 5.5 high
-                  staff   Opus 5.5 xhigh
-  gate            Jev 1.13             đọc diff → review judgment | pattern
+④ Jev xếp hạng       Jev 1.13 (cả hai)                         card security: ít nhất senior
+  dev   junior       Haiku 5.5 medium        Luna high
+        mid          Sonnet 5.5 high         Sol 6.1 medium
+        senior       Opus 5.5 high           Sol 6.1 high
+        staff        Opus 5.5 xhigh          Sol 6.1 xhigh
+  gate               Jev 1.13 (cả hai)                         đọc diff → judgment | pattern
  │
  ▼
-⑤ reviewer        security  Opus 5.5 xhigh
-                  judgment  Opus 5.5 high
-                  pattern   Sonnet 5.5 high
+⑤ reviewer security  Opus 5.5 xhigh          Sol 6.1 xhigh
+           judgment  Opus 5.5 high           Sol 6.1 high
+           pattern   Sonnet 5.5 high         Sol 6.1 medium
  │
- ├─ approve ───────────────────────────▶ ⑦
+ ├─ approve ─────────────────────────────────▶ ⑦
  ▼  changes-requested
-⑥ vòng sửa        chạy lại card dev ở hạng cao hơn một bậc (sau staff là expert: Fable 5.1 high,
-                  card security thì Opus 5.5 xhigh), rồi review lại; tối đa 2 vòng
+⑥ vòng sửa           chạy lại card dev ở hạng cao hơn một bậc, rồi review lại; tối đa 2 vòng
+        expert       Fable 5.1 high          Astra high        chỉ tới được qua vòng sửa
+                     (card security: Opus 5.5 xhigh)
  │
  ▼
-⑦ báo cáo         roster status: ai làm, hạng, review, thời gian, chi phí → anh quyết commit
+⑦ báo cáo            roster status: ai làm, hạng, review, thời gian, chi phí → anh quyết commit
 ```
 
 - Phiên chính gọi ①, ②, ④, ⑤, ⑥ bằng `roster run` / `roster review`. Jev xếp hạng và gate thì
   roster tự làm bên trong `roster run dev`; phát hiện của review được roster tự chép vào card ở
   vòng sửa.
-- Model trong sơ đồ là của profile mặc định `claude-sub`. Profile khác đổi model ở từng ghế (bảng
-  [Mặc định](#mặc-định-ai-làm-ghế-nào)). Không có Jev (thiếu key hoặc project không cho
-  `openrouter-decisions`) thì dev chạy Sonnet 5.5 high, mức review theo dòng `review:` của card.
+- Mặc định là cột `claude-sub`. Cột `codex-sub` áp dụng khi run dùng profile đó (`run.json` hoặc
+  `--profile`, codex phải đăng nhập ChatGPT). `claude-api` và `company-claude` xếp người như cột
+  Claude, `company-codex` như cột codex, chỉ khác đường vào.
+- Không có Jev (thiếu key hoặc project không cho `openrouter-decisions`) thì dev chạy ghế mặc định
+  của vai (Sonnet 5.5 high / Sol 6.1 medium), mức review theo dòng `review:` của card.
 - ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Hai card chỉ được sửa chung một file (ví dụ
   `go.mod`) khi chạy nối nhau.
 
@@ -199,7 +203,14 @@ Hỏi trực tiếp: `git diff | roster ask jev "Does this diff touch authentica
 
 ## Card
 
-Mẫu ở `templates/card.md`. Frontmatter: `id`, `role`, `status`, `updated`, `attempts`, `owns`; tuỳ
+Mẫu ở `templates/card.md`. `id` là tên card và trùng tên file (`L-1`, `U-1`, `T-1` trong mẫu và
+test): người viết card (lead hoặc phiên chính) tự đặt, thường lấy chữ cái theo mảng việc (`L` lead,
+`U` user-service, `D` deploy…), roster không gán nghĩa cho nó. Mọi file của card trong
+`.roster/runs/<run>/` mang cùng id: `cards/<id>.md` (card), `prompts/<id>.md` (prompt vai + luật
+chung đã ghép, gửi cho worker), `logs/<id>.log` (mọi lần chạy), `cards/<id>-review.md` (card review
+hoặc phản biện của nó).
+
+Frontmatter: `id`, `role`, `status`, `updated`, `attempts`, `owns`; tuỳ
 chọn `tags` (`security` cho card về xác thực, phân quyền, lỗ hổng), `tier` (ghim hạng, không bị nâng),
 `sandbox: false` (tắt sandbox cho riêng card này, ví dụ render bằng trình duyệt headless). Các mục:
 Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions. Kết quả đọc từ Result
