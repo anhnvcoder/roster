@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import config, runner
+from . import config, project, runner
 from .card import CardError
 from .config import ConfigError
 
@@ -31,6 +31,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("card", type=Path)
     add_override_flags(p)
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
+
+    p = sub.add_parser("init", help="set up roster in this project (.roster.json, in-session agents)")
+    p.add_argument("--profile", help="profile to write into .roster.json")
+    sub.add_parser("build", help="regenerate .claude/agents/roster-*.md from roles/ and the profile")
+    sub.add_parser("remove", help="remove everything init and build created")
     return ap
 
 
@@ -40,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile)
             return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run)
+        if args.cmd == "init":
+            return project.init(Path.cwd(), args.profile)
+        if args.cmd == "build":
+            return project.build(Path.cwd())
+        if args.cmd == "remove":
+            return project.remove(Path.cwd())
     except (ConfigError, CardError, FileNotFoundError) as exc:
         print(f"roster: {exc}", file=sys.stderr)
         return 2
