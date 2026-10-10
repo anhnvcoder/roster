@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 
-from . import card, config, engines, staffing
+from . import active, card, config, engines, staffing
 from .config import ROOT, Config, ConfigError, Resolved
 
 ROLES_DIR = ROOT / "roles"
@@ -386,7 +386,19 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     problem = login_problem(job.resolved)
     if problem:
         raise ConfigError(problem)
+    card_rel = str(rel(job.card_path, job.root))
+    with active.lock(job.root):  # other cards may be running in this project right now
+        busy = active.conflict(job.root, card_rel, owns)
+        if busy:
+            raise ConfigError(f"{job.card_id} not started: {busy}")
+        entry = active.register(job.root, job.paths.run_id, card_rel, owns)
+    try:
+        return _work(job, owns, env, fallback, entry, time.time())
+    finally:
+        active.finish(entry)
 
+
+def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wall_start: float) -> Outcome:
     paths, root = job.paths, job.root
     card_rel = rel(job.card_path, root)
     paths.prompt_file.parent.mkdir(parents=True, exist_ok=True)
@@ -457,15 +469,18 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
         card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
                                         f"without updating this card{why}{tried}")
         status = "failed"
-    outside = changed_outside(before, after, owns, str(card_rel))
+    # what the cards running alongside changed under their own owns is theirs, not this card's
+    others = active.alongside(root, entry, wall_start, time.time())
+    outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel))
+    with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
     elif outside:
-        card.add_blocker(job.card_path, f"roster: changed outside owns: {', '.join(outside)}")
+        card.add_blocker(job.card_path, f"roster: changed outside owns{with_others}: {', '.join(outside)}")
         status = "failed"
-        owns_note = f"OUTSIDE owns: {', '.join(outside)}"
+        owns_note = f"OUTSIDE owns{with_others}: {', '.join(outside)}"
     else:
-        owns_note = "owns ok"
+        owns_note = f"owns ok{with_others}"
     moved = [repo for repo in repos if head_after[repo] != head_before[repo]]
     if moved:
         where = "; ".join(

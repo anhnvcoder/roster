@@ -230,6 +230,17 @@ the card's review asked for changes after its last run, roster copies the findin
 under "## Fix round N — review findings". Every run of a card is appended to its log, so `roster
 status` adds up the time and cost of all of them.
 
+## Cards side by side
+
+Each `roster run` / `roster review` is one process, so the main session can start several at
+once (as background commands) and wait for each, like subagents. While a card runs, its card
+and `owns` are listed in `.roster/active/`: a card whose `owns` overlap a running card's, or the
+same card, is refused before it starts (exit 2, "not started"), and when a run ends the paths
+owned by every card that ran alongside it are not counted as changed outside its `owns` (each
+card's own check covers them). A change outside every card's `owns` is still blamed on each
+card that was running. The lead's `after:` says what must wait; `session.md` tells the main
+session to run the rest side by side, at most 3 at once.
+
 ## What a worker may do
 
 - **claude:** `bypassPermissions` (nobody is there to approve), but every worker gets deny rules

@@ -1,0 +1,102 @@
+"""Cards running at the same time in one project.
+
+Every run registers its card and `owns` in `.roster/active/` for as long as it runs. A card is
+refused while another one that owns an overlapping path (or the same card) is running, and when
+a run ends, the paths owned by every card that ran alongside it are not counted as changed
+outside its `owns`: those changes are theirs, and their own check covers them. A change outside
+every card's `owns` is still blamed on each card that was running.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import time
+from contextlib import contextmanager
+from fnmatch import fnmatch
+from pathlib import Path
+
+KEEP_SECONDS = 24 * 3600  # ended entries are kept this long, for runs that overlapped them
+
+
+def directory(root: Path) -> Path:
+    path = root / ".roster" / "active"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+@contextmanager
+def lock(root: Path):
+    """Held while checking and registering, so two runs starting together cannot both pass."""
+    with open(directory(root) / ".lock", "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _entries(root: Path) -> list[tuple[Path, dict]]:
+    """Every entry, with a dead process's unfinished run ended when its file was last written."""
+    out = []
+    for path in directory(root).glob("*.json"):
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if entry.get("end") is None and not _alive(entry.get("pid", 0)):
+            entry["end"] = path.stat().st_mtime
+        out.append((path, entry))
+    return out
+
+
+def overlap(a: str, b: str) -> bool:
+    a, b = a.removeprefix("./").rstrip("/"), b.removeprefix("./").rstrip("/")
+    return (a == b or a.startswith(b + "/") or b.startswith(a + "/")
+            or fnmatch(a, b) or fnmatch(b, a))
+
+
+def conflict(root: Path, card_rel: str, owns: list[str]) -> str | None:
+    """Why this card cannot start now, or None."""
+    for _, entry in _entries(root):
+        if entry.get("end") is not None:
+            continue
+        if entry["card"] == card_rel:
+            return f"{card_rel} is already running"
+        clash = [f"{a} / {b}" for a in owns for b in entry["owns"] if overlap(a, b)]
+        if clash:
+            return f"its owns overlap {entry['card']}, which is running ({', '.join(clash)}); run it after that one"
+    return None
+
+
+def register(root: Path, run_id: str, card_rel: str, owns: list[str]) -> Path:
+    now = time.time()
+    for path, entry in _entries(root):
+        if entry.get("end") is not None and entry["end"] < now - KEEP_SECONDS:
+            path.unlink(missing_ok=True)
+    path = directory(root) / f"{run_id}--{Path(card_rel).stem}.json"
+    path.write_text(json.dumps({"card": card_rel, "owns": owns, "pid": os.getpid(),
+                                "start": now, "end": None}), encoding="utf-8")
+    return path
+
+
+def alongside(root: Path, mine: Path, start: float, end: float) -> list[dict]:
+    """The other cards whose runs overlapped [start, end]."""
+    return [entry for path, entry in _entries(root)
+            if path != mine and entry["start"] < end and (entry["end"] is None or entry["end"] > start)]
+
+
+def finish(path: Path) -> None:
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["end"] = time.time()
+    path.write_text(json.dumps(entry), encoding="utf-8")

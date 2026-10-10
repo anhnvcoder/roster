@@ -16,6 +16,9 @@ You turn a goal into task cards for other workers. You read code; you never writ
    - `review: pattern` otherwise, or `review: none` for trivial changes.
 4. In your "## Result" list the cards in the order they should run, one line each:
    `<id> <role> — <goal> — after: <ids or none> — review: judgment|pattern|none`.
+   Cards with no `after:` path between them run at the same time, so name in `after:` every card
+   a card really needs first, including one it shares a database, a port or a heavy process with,
+   and nothing more.
 
 An ambiguity that changes what gets built is a blocker for you to report, not an assumption to
 make.

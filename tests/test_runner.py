@@ -7,6 +7,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -48,6 +49,16 @@ if scenario == "refuse":
     print(json.dumps({"type": "result", "result": "I can't help with that request.", "total_cost_usd": 0.01}))
     sys.exit(0)
 text = card.read_text()
+if scenario == "slow-own":  # works a moment, writes only under its own first `owns` path
+    import time
+    own = re.search(r"^owns:\n\s+- (\S+)", text, re.M).group(1)
+    time.sleep(1.5)
+    target = Path(own) / (card.stem + ".txt") if own.endswith("/") else Path(own)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("x\n")
+    card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M))
+    print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: " + str(target) + "\nOPEN: none"}))
+    sys.exit(0)
 if scenario == "review-ok":  # a reviewer: writes its verdict in the card, touches nothing else
     card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
                     .replace("## Result\n", "## Result\nVerdict: approve\n"))
@@ -343,6 +354,62 @@ class OwnsTest(unittest.TestCase):
         after = {"a": "2", "b": "1", "c": "1", ".roster/x": "1", "card.md": "9"}
         self.assertEqual(runner.changed_outside(before, after, ["c"], "card.md"), ["a"])
         self.assertIsNone(runner.changed_outside(None, after, [], "card.md"))
+
+
+class ParallelTest(RunnerBase):
+    """Cards of one project running at the same time."""
+
+    def running(self, name, owns):
+        path = self.w.project / ".roster" / "active" / f"r9--{name}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"card": f".roster/runs/r9/cards/{name}.md", "owns": owns,
+                                    "pid": os.getpid(), "start": time.time() - 5, "end": None}))
+
+    def test_a_card_whose_owns_overlap_a_running_one_is_refused_untouched(self):
+        self.running("X-1", ["src/a.py"])
+        before = self.card.read_text()
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("T-1 not started: its owns overlap .roster/runs/r9/cards/X-1.md, which is running", err)
+        self.assertEqual(self.card.read_text(), before)
+
+    def test_changes_owned_by_a_card_running_alongside_are_not_this_cards(self):
+        self.running("X-1", ["README.md"])
+        code, out, err = self.run_card("outside")  # writes src/a.py and README.md
+        self.assertEqual(code, 0, err)
+        self.assertIn("owns ok (alongside X-1)", out)
+
+    def test_a_change_nobody_owns_is_still_caught(self):
+        self.running("X-1", ["docs/"])
+        code, out, _ = self.run_card("outside")
+        self.assertEqual(code, 1)
+        self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
+
+    def test_two_cards_run_together(self):
+        cards = []
+        for name, own in (("P-1", "src/p1/"), ("P-2", "src/p2/")):
+            path = self.card.with_name(f"{name}.md")
+            path.write_text(CARD.format(attempts=0).replace("id: T-1", f"id: {name}").replace("  - src/", f"  - {own}"))
+            cards.append(path)
+        cfg = config.load(self.w.project)
+        lines, codes = [], []
+
+        def work(path):
+            codes.append(runner.run(cfg, "dev", path, out=lines.append))
+
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "slow-own"}):
+            threads = [threading.Thread(target=work, args=(p,)) for p in cards]
+            started = time.monotonic()
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(codes, [0, 0], lines)
+        self.assertLess(time.monotonic() - started, 2.9)  # side by side, not one after the other
+        text = "\n".join(lines)
+        self.assertIn("P-1 dev claude/max/sonnet:medium → done", text)
+        self.assertIn("owns ok (alongside P-2)", text)
+        self.assertIn("owns ok (alongside P-1)", text)
 
 
 class SessionCostTest(unittest.TestCase):

@@ -1,0 +1,62 @@
+import json
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from roster import active
+
+
+class ActiveTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def entry(self, name, owns, pid=None, start=None, end=None):
+        path = active.directory(self.root) / f"r1--{name}.json"
+        path.write_text(json.dumps({"card": f".roster/runs/r1/cards/{name}.md", "owns": owns,
+                                    "pid": pid or os.getpid(), "start": start or time.time(), "end": end}))
+        return path
+
+    def test_overlap(self):
+        self.assertTrue(active.overlap("src/", "src/a.py"))
+        self.assertTrue(active.overlap("src/a.py", "./src/a.py"))
+        self.assertTrue(active.overlap("src/*.py", "src/a.py"))
+        self.assertFalse(active.overlap("src/a/", "src/ab.py"))
+        self.assertFalse(active.overlap("src/a.py", "tests/"))
+
+    def test_a_running_card_holds_its_paths_and_itself(self):
+        self.entry("T-1", ["src/"])
+        self.assertIn("overlap .roster/runs/r1/cards/T-1.md", active.conflict(self.root, "c/T-2.md", ["src/x.py"]))
+        self.assertIsNone(active.conflict(self.root, "c/T-2.md", ["tests/"]))
+        self.assertEqual(active.conflict(self.root, ".roster/runs/r1/cards/T-1.md", []),
+                         ".roster/runs/r1/cards/T-1.md is already running")
+
+    def test_a_finished_or_dead_run_holds_nothing(self):
+        self.entry("T-1", ["src/"], end=time.time())
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        self.entry("T-3", ["src/"], pid=dead.pid)
+        self.assertIsNone(active.conflict(self.root, "c/T-2.md", ["src/"]))
+
+    def test_alongside_is_every_run_that_overlapped_in_time(self):
+        mine = self.entry("T-1", ["a/"], start=100.0)
+        self.entry("T-2", ["b/"], start=110.0, end=120.0)  # started and ended during mine
+        self.entry("T-3", ["c/"], start=50.0, end=90.0)  # ended before mine started
+        self.entry("T-4", ["d/"], start=150.0)  # still running
+        found = sorted(e["owns"][0] for e in active.alongside(self.root, mine, 100.0, 200.0))
+        self.assertEqual(found, ["b/", "d/"])
+
+    def test_old_finished_entries_are_pruned(self):
+        old = self.entry("T-1", ["a/"], start=1.0, end=2.0)
+        mine = active.register(self.root, "r1", ".roster/runs/r1/cards/T-2.md", ["b/"])
+        self.assertFalse(old.exists())
+        active.finish(mine)
+        self.assertIsNotNone(json.loads(mine.read_text())["end"])
+
+
+if __name__ == "__main__":
+    unittest.main()

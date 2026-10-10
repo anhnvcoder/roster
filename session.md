@@ -16,7 +16,12 @@ uses roster. You orchestrate; roster workers do the roles (lead, advisor, dev, r
    dev card before they approve.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked
    by Jev (or the `tier:` the card names), and after it ends `done` the review gate writes
-   `review: judgment|pattern` into it.
+   `review: judgment|pattern` into it. Cards run side by side when nothing orders them: every
+   card whose `after:` cards are done and reviewed can start now, each `roster run` (or `roster
+   review`) as its own background command, at most 3 at once. Start them, then wait for each to
+   finish; do not poll. roster refuses a card whose `owns` overlap a running one (exit 2, "not
+   started"): run it when that one ends. Cards that share something outside their files (a
+   database, a port, a dev server, a heavy render) run one after the other even without `after:`.
 5. **Review.** `roster review <dev card>` writes `<id>-review.md` and runs it on the seat the
    card's risk calls for (a security tag, otherwise the higher of the gate and the card's own
    `review:` line; write `review: judgment` in a card when you know it needs one). Do not write
