@@ -77,7 +77,7 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
     _write_manifest(cwd, manifest)
     code = build(cwd, out)
     ignored = (cwd / ".gitignore").is_file() and ".roster/" in (cwd / ".gitignore").read_text()
-    if not ignored:
+    if runner._toplevel(cwd) and not ignored:
         out("hint: add .roster/ to .gitignore (run logs and prompts live there)")
     return code
 

@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -49,10 +50,15 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(agents, ["roster-dev.md", "roster-lead.md", "roster-reviewer.md"])
         self.assertEqual((self.root / "CLAUDE.md").read_text(), "mine\n")
         self.assertEqual((self.root / ".gitignore").read_text(), "node_modules/\n")
-        self.assertIn("hint: add .roster/ to .gitignore", out)
+        self.assertNotIn("hint: add .roster/ to .gitignore", out)  # not a git repository
         code, out, err = self.roster("remove")
         self.assertEqual(code, 0, err)
         self.assertEqual(tree(self.root), before)
+
+    def test_gitignore_hint_only_inside_a_repository(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        _, out, _ = self.roster("init")
+        self.assertIn("hint: add .roster/ to .gitignore", out)
 
     def test_remove_keeps_directories_that_existed_and_run_logs(self):
         (self.root / ".claude").mkdir()
