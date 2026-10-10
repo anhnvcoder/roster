@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import config, doctor, evals, gate, http_call, project, review, runner
+from . import config, doctor, evals, gate, http_call, project, review, runner, status
 from .card import CardError
 from .config import ConfigError
 
@@ -37,6 +37,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("card", type=Path, help="the dev card")
     p.add_argument("--level", choices=["judgment", "pattern"], help="review at this level regardless of the card")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
+
+    p = sub.add_parser("status", help="every card of a run on one line: who, how seated, status, time, cost")
+    p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
 
     p = sub.add_parser("init", help="set up roster in this project (.roster.json, in-session agents)")
     p.add_argument("--profile", help="profile to write into .roster.json")
@@ -75,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile)
             return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run)
+        if args.cmd == "status":
+            return status.status(config.load(Path.cwd()), args.run)
         if args.cmd == "review":
             return review.review(config.load(Path.cwd()), args.card, args.level, args.dry_run)
         if args.cmd == "init":
