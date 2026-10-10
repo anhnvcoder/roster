@@ -91,7 +91,7 @@
       "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "xhigh"},
       "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "medium"},
       "overrides": {
-        "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
+        "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "xhigh"}
       },
       "fallback": {
         "opus": ["codex/company-codex/sol", "sonnet"],
