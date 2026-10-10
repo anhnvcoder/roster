@@ -81,14 +81,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         if args.cmd == "run":
-            cfg = config.load(Path.cwd(), args.profile)
+            cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))
             return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run)
         if args.cmd == "label":
             return evals.label(config.load(Path.cwd()), args.card, args.gate, args.tier)
         if args.cmd == "status":
             return status.status(config.load(Path.cwd()), args.run)
         if args.cmd == "review":
-            return review.review(config.load(Path.cwd()), args.card, args.level, args.dry_run)
+            return review.review(config.load(Path.cwd(), runner.run_profile(args.card)), args.card,
+                                 args.level, args.dry_run)
         if args.cmd == "init":
             return project.init(Path.cwd(), args.profile)
         if args.cmd == "build":

@@ -66,6 +66,14 @@ class ReviewCommandTest(RunnerBase):
         self.roster("review", str(self.card))
         self.assertEqual(card.read(self.review_card)[0]["attempts"], "2")
 
+    def test_review_follows_the_runs_profile(self):
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["profiles"] = {"cheap": {"extends": "default", "review": {"pattern": {"model": "opus"}}}}
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"profile": "cheap"}))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertIn("→ claude/max/opus:medium (profile cheap)", out)
+
     def test_dry_run_leaves_nothing_behind(self):
         code, out, _ = self.roster("review", str(self.card), "--dry-run")
         self.assertEqual(code, 0)

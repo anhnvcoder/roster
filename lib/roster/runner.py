@@ -58,6 +58,21 @@ def run_paths(project: Path, card_path: Path, card_id: str) -> Paths:
                  run_dir / "logs" / f"{card_id}.last.txt", run_dir / "prompts" / f"{card_id}.md")
 
 
+def run_profile(card_path: Path) -> str | None:
+    """The profile a run was told to use: `profile` in run.json beside its cards/ directory.
+    It sits between the project's .roster.json and the command line's --profile."""
+    card_path = card_path.resolve()
+    if card_path.parent.name != "cards":
+        return None
+    path = card_path.parent.parent / "run.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("profile")
+    except json.JSONDecodeError:
+        raise ConfigError(f"{path}: invalid JSON") from None
+
+
 def rel(path: Path, project: Path) -> Path:
     """Paths inside the project are given relative to it: workers run with cwd = project."""
     try:

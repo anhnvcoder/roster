@@ -67,7 +67,8 @@ def card_line(run_dir: Path, path: Path) -> tuple[str, float, float | None]:
 def status(cfg: Config, run: str | None = None, out=print) -> int:
     run_dir = run_dir_of(cfg, run)
     cards = sorted((run_dir / "cards").glob("*.md"))
-    out(f"run {run_dir.name} · {len(cards)} cards")
+    profile = runner.run_profile(run_dir / "cards" / "x.md")
+    out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else ""))
     minutes = cost = 0.0
     counts: dict[str, int] = {}
     for path in cards:

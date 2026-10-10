@@ -33,7 +33,9 @@ python3 -m unittest      # from the repo root
 
 `roles` maps each role to a class (`judgment` or `pattern`). The profile gives each class an
 engine/provider/model/effort, `overrides` changes single roles, and `--model` & co. on the
-command line come last. Config merges `roster.json` < the project's `.roster.json` < flags.
+command line come last. Config merges `roster.json` < the project's `.roster.json` < the run's
+`run.json` (`{"profile": "api"}` keeps a whole run on one profile; the main session writes it when
+you ask, e.g. "dùng API") < flags.
 
 | Engine | Runs | Valid with |
 |---|---|---|

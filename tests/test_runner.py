@@ -295,6 +295,27 @@ CLAUDE_MODEL_GONE = """# env claude -p --model claude-nonexistent-9 --verbose
 """
 
 
+class RunProfileTest(RunnerBase):
+    """A run told to use a profile (run.json) keeps it for every card, until a flag says otherwise."""
+
+    def test_run_json_picks_the_profile_and_a_flag_wins(self):
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"profile": "ext"}))
+        _, out, _ = self.run_card("done", "--dry-run")
+        self.assertIn("→ pi/openrouter/deepseek:medium (profile ext)", out)
+        _, out, _ = self.run_card("done", "--dry-run", "--profile", "default")
+        self.assertIn("→ claude/max/sonnet:medium (profile default)", out)
+
+    def test_status_shows_the_runs_profile(self):
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"profile": "ext"}))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["status", "r1"])
+        self.assertIn("run r1 · 1 cards · profile ext (run.json)", out.getvalue())
+
+    def test_a_card_outside_a_run_has_no_run_profile(self):
+        self.assertIsNone(runner.run_profile(self.w.project / "src" / "a.py"))
+
+
 class WorkspaceTest(unittest.TestCase):
     """A project root that is not a repository but holds several (Acme's repos and worktrees)."""
 
