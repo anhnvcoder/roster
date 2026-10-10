@@ -181,6 +181,18 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
             code, text = _run(["pi", "auth", "check", "--provider", p["pi_provider"], "--no-refresh"])
             out(f"    {'✓' if code == 0 else '✗'} pi auth check {p['pi_provider']}: {text[:120]}")
 
+    settings = data.get("gate")
+    if settings:
+        try:
+            r = config.resolve_model(data, settings["model"])
+            ready = bool(os.environ.get(r.provider_cfg["key_env"]))
+            out(f"Review gate after dev cards: {'✓' if ready else '✗'} {r.label} ({r.model_id})"
+                + ("" if ready else f" — ${r.provider_cfg['key_env']} is not set"))
+        except ConfigError as exc:
+            out(f"Review gate after dev cards: skipped — {exc}")
+    else:
+        out("Review gate after dev cards: off (no `gate` in config)")
+
     out(f"Profile {data.get('profile')}"
         + (f" (from {cfg.project_file})" if cfg.project_file else " (global roster.json)"))
     for role in data.get("roles", {}):

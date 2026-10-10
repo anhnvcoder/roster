@@ -15,6 +15,7 @@
       "api": "anthropic",
       "base_url": "https://gateway.example.com/claude",
       "key_env": "CODEX_API_KEY",
+      "max_budget_usd": 5,
       "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
     "company-codex": {
@@ -22,6 +23,7 @@
       "base_url": "https://gateway.example.com/codex/v1",
       "key_env": "CODEX_API_KEY",
       "codex_provider": "gw",
+      "max_budget_usd": 5,
       "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "luna": "gpt-6-luna", "terra": "gpt-5.6-terra"}
     },
     "openrouter": {
@@ -29,6 +31,7 @@
       "base_url": "https://openrouter.ai/api/v1",
       "key_env": "OPENROUTER_API_KEY",
       "pi_provider": "openrouter",
+      "max_budget_usd": 5,
       "models": {"deepseek": "deepseek/deepseek-v4.1-flash", "kimi": "moonshotai/kimi-k2.7-code", "glm": "z-ai/glm-5.3"}
     },
     "openrouter-decisions": {
@@ -50,7 +53,6 @@
   "profiles": {
     "default": {
       "sandbox": true,
-      "max_budget_usd": 5,
       "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
       "fallback": {
@@ -67,7 +69,6 @@
     },
     "company": {
       "sandbox": true,
-      "max_budget_usd": 5,
       "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "medium"},
       "overrides": {

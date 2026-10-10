@@ -204,9 +204,8 @@ def resolve(data: dict, role: str, override: dict | None = None, tags: list[str]
     if missing:
         raise ConfigError(f"role '{role}' in profile '{profile}' is missing {', '.join(missing)}")
     explicit = bool((override or {}).get("model"))
-    # limits for the role: its entry, else the profile, else sandbox on and no budget cap
-    limits = {"sandbox": entry.get("sandbox", entries.get("sandbox", True)),
-              "max_budget_usd": entry.get("max_budget_usd", entries.get("max_budget_usd"))}
+    # the role's entry, else the profile, else on; the budget cap belongs to each step's provider
+    sandbox = entry.get("sandbox", entries.get("sandbox", True))
     steps = [entry["model"], *entries.get("fallback", {}).get(entry["model"], [])]
     usable: list[Resolved] = []
     skipped: list[str] = []
@@ -228,7 +227,7 @@ def resolve(data: dict, role: str, override: dict | None = None, tags: list[str]
             skipped.append(f"{name}: {exc}")
             continue
         usable.append(Resolved(role, profile, engine, provider, cfg, model, model_id, entry.get("effort"),
-                               **limits))
+                               sandbox=sandbox, max_budget_usd=cfg.get("max_budget_usd")))
     if not usable:
         raise ConfigError(f"no usable model for role '{role}': {'; '.join(skipped)}; "
                           f"pass --model to choose one")

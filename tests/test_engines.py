@@ -69,15 +69,17 @@ class EngineTest(unittest.TestCase):
                              last_message=LAST).argv
         self.assertNotIn("workspace-write", argv)
 
-    def test_budget_comes_from_the_profile(self):
-        self.assertNotIn("--max-budget-usd", self.build("claude", "max", "opus").argv)
-        data = config.deep_merge(self.data, {"profiles": {"default": {"max_budget_usd": 5,
-                                                                      "overrides": {"lead": {"max_budget_usd": 8}}}}})
-        for role, budget in (("dev", "5"), ("lead", "8")):
-            r = config.resolve(data, role)
-            argv = engines.build(r, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE,
-                                 last_message=LAST).argv
-            self.assertEqual(argv[argv.index("--max-budget-usd") + 1], budget)
+    def test_budget_belongs_to_the_provider(self):
+        data = config.deep_merge(self.data, {"providers": {"company": {"max_budget_usd": 5}}})
+        on_max = config.resolve(data, "lead")
+        self.assertIsNone(on_max.max_budget_usd)
+        on_gateway = config.resolve(data, "lead", {"provider": "company"})
+        argv = engines.build(on_gateway, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE,
+                             last_message=LAST).argv
+        self.assertEqual(argv[argv.index("--max-budget-usd") + 1], "5")
+        hop = config.resolve(config.deep_merge(data, {"profiles": {"default": {"fallback": {
+            "opus": ["claude/company/opus"]}}}}), "lead").fallbacks[0]
+        self.assertEqual((hop.provider, hop.max_budget_usd), ("company", 5))
 
     def test_claude_without_effort_passes_no_effort_flag(self):
         r = config.resolve(config.deep_merge(self.data, {"profile": "company"}), "dev")

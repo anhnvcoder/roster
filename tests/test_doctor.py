@@ -65,6 +65,19 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("✓ dev: claude/max/sonnet:medium", text)
         self.assertNotIn("=k", text)
 
+    def test_reports_whether_the_review_gate_runs(self):
+        _, text = self.doctor()
+        self.assertIn("Review gate after dev cards: off", text)
+        data = config.deep_merge(self.w.load().data, {"gate": {"model": "deepseek", "question": "q"}})
+        lines = []
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        self.assertIn("Review gate after dev cards: ✓ http/openrouter/deepseek (deepseek/v4)", lines)
+        data["allow_providers"] = ["max"]
+        lines = []
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        self.assertTrue(any(l.startswith("Review gate after dev cards: skipped — provider 'openrouter'")
+                            for l in lines))
+
     def test_warns_that_pi_has_no_sandbox(self):
         _, text = self.doctor("ext")
         self.assertIn("✓ dev: pi/openrouter/deepseek", text)

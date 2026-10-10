@@ -437,7 +437,7 @@ class FallbackTest(RunnerBase):
         self.assertNotIn("fallback", out)
 
     def test_budget_reached_stops_without_fallback(self):
-        (self.w.project / ".roster.json").write_text(json.dumps({"profiles": {"default": {"max_budget_usd": 5}}}))
+        (self.w.project / ".roster.json").write_text(json.dumps({"providers": {"max": {"max_budget_usd": 5}}}))
         code, out, _ = self.run_lead("fable=budget,opus=done")
         self.assertEqual(code, 1)
         self.assertIn("claude/max/fable:high → failed", out)
