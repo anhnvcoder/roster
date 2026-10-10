@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import config, project, runner
+from . import config, http_call, project, runner
 from .card import CardError
 from .config import ConfigError
 
@@ -36,6 +36,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", help="profile to write into .roster.json")
     sub.add_parser("build", help="regenerate .claude/agents/roster-*.md from roles/ and the profile")
     sub.add_parser("remove", help="remove everything init and build created")
+
+    p = sub.add_parser("ask", help="one call to a model over http, no tools (stdin is appended)")
+    p.add_argument("model", help="model alias, or alias@provider")
+    p.add_argument("prompt", nargs="?", default="")
+    p.add_argument("--effort")
+    p.add_argument("--json", action="store_true", help="print the whole response")
     return ap
 
 
@@ -51,7 +57,14 @@ def main(argv: list[str] | None = None) -> int:
             return project.build(Path.cwd())
         if args.cmd == "remove":
             return project.remove(Path.cwd())
+        if args.cmd == "ask":
+            stdin_text = "" if sys.stdin.isatty() else sys.stdin.read()
+            return http_call.ask(config.load(Path.cwd()).data, args.model, args.prompt, stdin_text,
+                                 args.effort, args.json)
     except (ConfigError, CardError, FileNotFoundError) as exc:
         print(f"roster: {exc}", file=sys.stderr)
         return 2
+    except http_call.HttpError as exc:
+        print(f"roster: {exc}", file=sys.stderr)
+        return 1
     return 0
