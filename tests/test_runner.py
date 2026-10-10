@@ -24,6 +24,7 @@ if scenario == "silent":
     sys.exit(0)
 text = card.read_text()
 text = re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
+text = re.sub(r"^updated: .*$", "updated: 2099-01-01T00:00:00Z", text, count=1, flags=re.M)
 card.write_text(text.replace("## Result\n", "## Result\nDid it.\n"))
 Path("src/a.py").write_text("changed\n")
 if scenario == "outside":
@@ -103,6 +104,8 @@ class RunnerTest(unittest.TestCase):
         self.assertRegex(out, r"^T-1 dev claude/max/sonnet:medium → done · reply ok · owns ok · \d+s · "
                               r"\$0\.12 · \.roster/runs/r1/logs/T-1\.log\n$")
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
+        self.assertRegex(self.meta()["updated"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertNotEqual(self.meta()["updated"], "2099-01-01T00:00:00Z")
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
         self.assertTrue(log.startswith("# roster run dev .roster/runs/r1/cards/T-1.md · claude/max/sonnet:medium"))
         self.assertIn('"api_key_seen": false', log)

@@ -199,8 +199,8 @@ def execute(job: Job) -> Outcome:
         owns_note = f"OUTSIDE owns: {', '.join(outside)}"
     else:
         owns_note = "owns ok"
-    if status != meta.get("status"):
-        card.set_fields(job.card_path, {"status": status, "updated": card.now_utc()})
+    # a model does not know the time; the card gets the real one
+    card.set_fields(job.card_path, {"status": status, "updated": card.now_utc()})
 
     reply, cost = read_output(job.resolved.engine, paths.log, paths.last_message)
     return Outcome(job, status, proc.returncode, check_reply(reply, status), owns_note, seconds, cost)
