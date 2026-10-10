@@ -123,6 +123,36 @@ class StaffingTest(RunnerBase):
             del os.environ["OR_KEY"]
             self.assertEqual(self.pick(), (None, "staffing skipped: $OR_KEY is not set"))
 
+    def test_fix_rounds_move_the_card_one_seat_up_each_time(self):
+        code, out, _ = self.run_card("silent")
+        self.assertIn("claude/max/sonnet:low → failed · staffed junior (jev 0.80)", out)
+        self.assertEqual(card.read(self.card)[0]["tier_used"], "junior")
+        code, out, _ = self.run_card("silent")
+        self.assertIn("claude/max/sonnet:medium → failed · escalated junior → mid (fix round 1)", out)
+        code, out, _ = self.run_card("done")
+        self.assertEqual(code, 0)
+        self.assertIn("claude/max/opus:high → done · escalated mid → senior (fix round 2)", out)
+        self.assertEqual(card.read(self.card)[0]["tier_used"], "senior")
+        self.assertEqual(len(FakeStaffing.seen), 1)  # Jev picked once; the fix rounds did not ask again
+
+    def test_the_top_seat_stays_the_top(self):
+        self.card.write_text(self.card.read_text().replace("attempts: 0", "attempts: 1")
+                             .replace("owns:", "tier_used: expert\nowns:"))
+        self.assertEqual(self.pick(), ("expert", "tier expert, already the top (fix round 1)"))
+
+    def test_a_tier_named_on_the_card_is_not_escalated(self):
+        self.card.write_text(self.card.read_text().replace("attempts: 0", "attempts: 1")
+                             .replace("owns:", "tier: mid\ntier_used: mid\nowns:"))
+        self.assertEqual(self.pick(), ("mid", "tier mid (card)"))
+
+    def test_an_unusable_seat_is_not_remembered(self):
+        self.settings["tiers"]["junior"] = {"engine": "claude", "provider": "company", "model": "sonnet"}
+        self.write_settings(allow_providers=["max", "decide"])
+        self.run_card("silent")
+        self.assertNotIn("tier_used", card.read(self.card)[0])
+        self.run_card("silent")
+        self.assertEqual(len(FakeStaffing.seen), 2)  # nothing to escalate from, so Jev picks again
+
     def test_no_staffing_in_config_changes_nothing(self):
         (self.w.project / ".roster.json").write_text("{}")
         code, out, _ = self.run_card("done")

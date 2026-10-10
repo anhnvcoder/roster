@@ -135,7 +135,9 @@ card's own `tier:` if it names one, otherwise the tier a decisions model (Jev) p
 card, using the descriptions in `staffing.choices`. `staffing.floor` raises the minimum by tag
 (`security` → `senior`), guarded models stay guarded, and a seat the project's
 `allow_providers` forbids falls back to the role's default. `--engine/--provider/--model` skip
-staffing. The pick is written to the card (`staffing:`) and the summary line.
+staffing. The pick is written to the card (`staffing:`, `tier_used:`) and the summary line.
+When a staffed card comes back for a fix round, it moves one seat up from `tier_used` (junior →
+mid → senior → expert) without asking Jev again; a `tier:` named on the card is never moved.
 `roster eval staffing` scores the picks against the labelled cards in `evals/staffing/`.
 
 ## Review gate

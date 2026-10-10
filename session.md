@@ -16,8 +16,9 @@ uses roster. You orchestrate; roster workers do the roles (lead, dev, reviewer, 
 - `.claude/agents/roster-<role>.md` exist only for roles on the subscription. Prefer
   `roster run` anyway: it logs the run, enforces `owns` and counts attempts.
 - Dev and tester cards are staffed per card: roster seats each on a tier (junior to expert)
-  picked by Jev, or on the `tier:` the card names. Name a tier only when you know better (for
-  example after a failed attempt, raise it one step).
+  picked by Jev, or on the `tier:` the card names, and moves a card one seat up by itself each
+  time it comes back for a fix. Name a tier only when you know better; a named tier is never
+  moved.
 - When a dev card ends `done`, roster asks the review gate (Jev) about its diff and writes
   `review: judgment|pattern` into the card. Review accordingly: `judgment` → `roster run reviewer
   <card>`; `pattern` → `roster run reviewer <card> --model sonnet`. When the summary says the gate

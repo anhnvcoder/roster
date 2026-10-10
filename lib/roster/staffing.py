@@ -3,7 +3,8 @@
 `tiers` in the config are seats, junior to expert; whoever sits in a seat is config, so moving
 the junior seat from Haiku to DeepSeek is one line. For the roles listed in `staffing`, a card
 that names its `tier` gets that seat; otherwise a decisions model (Jev) reads the card and picks
-one. A card tag can set a floor (`security` → at least `senior`). Explicit `--engine`,
+one. When the card comes back for a fix round, it moves one seat up from the one it last used
+instead. A card tag can set a floor (`security` → at least `senior`). Explicit `--engine`,
 `--provider` or `--model` on the command line skip staffing.
 """
 from __future__ import annotations
@@ -28,10 +29,18 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         return None, ""
     if any((override or {}).get(k) for k in ("engine", "provider", "model")):
         return None, ""
+    order = tier_order(data)
+    fix_round = _attempts(meta)
     if meta.get("tier"):
         if meta["tier"] not in tiers:
             raise CardError(f"tier '{meta['tier']}' is not in tiers; known: {', '.join(tiers)}")
         name, note = meta["tier"], f"tier {meta['tier']} (card)"
+    elif fix_round and meta.get("tier_used") in tiers:
+        # the card is back for a fix: whoever sat there last time did not get it right
+        previous = meta["tier_used"]
+        name = order[min(order.index(previous) + 1, len(order) - 1)]
+        note = (f"escalated {previous} → {name} (fix round {fix_round})" if name != previous
+                else f"tier {name}, already the top (fix round {fix_round})")
     else:
         try:
             name, p = ask(data, card_text)
@@ -40,7 +49,6 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         except (http_call.HttpError, KeyError, TypeError) as exc:
             return None, f"staffing failed: {exc}"
         note = f"staffed {name} ({settings['model']}" + (f" {p:.2f})" if p is not None else ")")
-    order = tier_order(data)
     tags = meta.get("tags") or []
     for tag in [tags] if isinstance(tags, str) else tags:
         floor = settings.get("floor", {}).get(tag)
@@ -48,6 +56,13 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
             name = floor
             note += f" → {floor} (tag {tag})"
     return name, note
+
+
+def _attempts(meta: dict) -> int:
+    try:
+        return int(meta.get("attempts") or 0)
+    except ValueError:
+        return 0
 
 
 def ask(data: dict, card_text: str) -> tuple[str, float | None]:

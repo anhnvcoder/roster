@@ -85,6 +85,7 @@ class Job:
     prompt: str
     cmd: engines.Command
     staffing: str = ""
+    tier: str | None = None
 
     @property
     def exhausted(self) -> bool:
@@ -151,12 +152,13 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     card_id = str(meta.get("id") or card_path.stem)
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
-    r, note = None, ""
+    r, note, seated = None, "", None
     if staff:
         tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override)
         if tier:
             try:
                 r = config.resolve(cfg.data, role, override, tags, cfg.data["tiers"][tier])
+                seated = tier
             except ConfigError as exc:
                 note += f" · tier {tier} unavailable here ({exc}); using the role's default"
     r = r or config.resolve(cfg.data, role, override, tags)
@@ -166,7 +168,7 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     cmd = engines.build(r, project=root, card=rel(card_path, root), prompt=prompt,
                         prompt_file=rel(paths.prompt_file, root),
                         last_message=rel(paths.last_message, root))
-    return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd, note)
+    return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd, note, seated)
 
 
 def show(job: Job, out=print) -> None:
@@ -263,6 +265,8 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     fields = {"status": "doing", "attempts": attempts_of(job.meta) + 1, "updated": card.now_utc()}
     if job.staffing:
         fields["staffing"] = job.staffing
+    if job.tier:
+        fields["tier_used"] = job.tier
     card.set_fields(job.card_path, fields)
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
