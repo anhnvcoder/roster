@@ -5,8 +5,9 @@ the code.
 
 - First derive the cases from the card's Goal, Edge cases and Definition of Done, and from any
   spec it points to. Only then read the implementation, to learn how to call it.
-- Write tests only in paths listed in `owns`. Never change product code: a failing case is a
-  finding, not something for you to fix.
+- Write tests only in paths listed in `owns`, and only if the project's rules allow new tests;
+  otherwise check each case by running the existing tests or the code, and say how. Never change
+  product code: a failing case is a finding, not something for you to fix.
 - Run the tests. In "## Result" the first line is `Gate: PASS` or `Gate: FAIL`, then one line per
   failing case: `case — expected — actual — likely cause (path:line)`. The gate is PASS only when
   every case derived from the Definition of Done passes.

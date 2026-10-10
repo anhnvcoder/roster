@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -63,6 +64,14 @@ if scenario == "ignored-dir":
 if scenario == "commit":
     import subprocess
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "worker"], check=True)
+if scenario.startswith("ws"):
+    Path("repo-a/src/a.py").write_text("changed\n")
+if scenario == "ws-outside":
+    Path("repo-b/b.txt").write_text("touched\n")
+if scenario == "ws-commit":
+    import subprocess
+    subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
+                   cwd="repo-a", check=True)
 reply = "STATUS: done — did it\nFILES: src/a.py\nOPEN: none"
 if scenario == "badreply":
     reply = "All done!"
@@ -279,6 +288,66 @@ CLAUDE_MODEL_GONE = """# env claude -p --model claude-nonexistent-9 --verbose
 {"type":"assistant","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model."}]},"error":"model_not_found"}
 {"type":"result","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":404,"result":"There's an issue with the selected model (claude-nonexistent-9)."}
 """
+
+
+class WorkspaceTest(unittest.TestCase):
+    """A project root that is not a repository but holds several (Acme's repos and worktrees)."""
+
+    def setUp(self):
+        self.w = World()
+        self.addCleanup(self.w.close)
+        root = self.w.project
+        for name, files in (("repo-a", {"src/a.py": "original\n"}), ("repo-b", {"b.txt": "b\n"})):
+            for rel_path, text in files.items():
+                (root / name / rel_path).parent.mkdir(parents=True, exist_ok=True)
+                (root / name / rel_path).write_text(text)
+            git(root / name, "init", "-q")
+            git(root / name, "add", ".")
+            git(root / name, "commit", "-qm", "init")
+        self.card = root / ".roster" / "runs" / "r1" / "cards" / "T-1.md"
+        self.card.parent.mkdir(parents=True)
+        self.card.write_text(CARD.format(attempts=0).replace("  - src/", "  - repo-a/src/"))
+        bin_dir = Path(self.w.tmp.name) / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "claude").write_text(FAKE_CLAUDE)
+        (bin_dir / "claude").chmod(0o755)
+        for patch in (mock.patch.dict(os.environ, {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}),
+                      mock.patch.object(config, "GLOBAL_CONFIG", self.w.global_path)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        cwd = os.getcwd()
+        os.chdir(root)
+        self.addCleanup(os.chdir, cwd)
+
+    def run_card(self, scenario):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": scenario}), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = cli.main(["run", "dev", str(self.card)])
+        return code, out.getvalue()
+
+    def test_owned_change_in_a_sub_repository_is_ok(self):
+        code, out = self.run_card("ws")
+        self.assertEqual(code, 0, out)
+        self.assertIn("→ done · reply ok · owns ok", out)
+
+    def test_change_in_another_repository_is_outside_owns(self):
+        code, out = self.run_card("ws-outside")
+        self.assertEqual(code, 1)
+        self.assertIn("OUTSIDE owns: repo-b/b.txt", out)
+
+    def test_commit_in_a_sub_repository_is_caught(self):
+        code, out = self.run_card("ws-commit")
+        self.assertEqual(code, 1)
+        self.assertIn("HEAD MOVED", out)
+        self.assertIn("(repo-a HEAD ", card.read(self.card)[1])
+
+    def test_folder_without_any_repository_is_unchecked(self):
+        for name in ("repo-a", "repo-b"):
+            shutil.rmtree(self.w.project / name / ".git")
+        code, out = self.run_card("ws")
+        self.assertEqual(code, 0)
+        self.assertIn("owns unchecked (no git repository)", out)
 
 
 class FailureReasonTest(unittest.TestCase):

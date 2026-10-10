@@ -232,7 +232,8 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     paths.log.parent.mkdir(parents=True, exist_ok=True)
     card.set_fields(job.card_path, {"status": "doing", "attempts": attempts_of(job.meta) + 1,
                                     "updated": card.now_utc()})
-    before, head_before = snapshot(root), head_of(root)
+    repos = git_repos(root, owns)
+    before, head_before = snapshot(root, repos), heads_of(repos)
     started = time.monotonic()
     r, cmd, hops, reason = job.resolved, job.cmd, [], None
     paths.log.write_text(f"# roster run {job.role} {card_rel} · {r.label} (profile {r.profile}) · "
@@ -270,7 +271,7 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
             log.write(f"\n# fallback: {r.label} → {nxt.label} · reason: {reason}\n")
         r, (cmd, env) = nxt, plan
     seconds = time.monotonic() - started
-    after, head_after = snapshot(root), head_of(root)
+    after, head_after = snapshot(root, repos), heads_of(repos)
 
     meta, _ = card.read(job.card_path)
     status = meta.get("status")
@@ -282,16 +283,19 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
         status = "failed"
     outside = changed_outside(before, after, owns, str(card_rel))
     if outside is None:
-        owns_note = "owns unchecked (not a git repo)"
+        owns_note = "owns unchecked (no git repository)"
     elif outside:
         card.add_blocker(job.card_path, f"roster: changed outside owns: {', '.join(outside)}")
         status = "failed"
         owns_note = f"OUTSIDE owns: {', '.join(outside)}"
     else:
         owns_note = "owns ok"
-    if before is not None and head_after != head_before:
-        card.add_blocker(job.card_path, f"roster: the worker changed git history "
-                                        f"(HEAD {head_before[:8] or 'none'} → {head_after[:8] or 'none'})")
+    moved = [repo for repo in repos if head_after[repo] != head_before[repo]]
+    if moved:
+        where = "; ".join(
+            ("" if repo == root else f"{os.path.relpath(repo, root)} ")
+            + f"HEAD {head_before[repo][:8] or 'none'} → {head_after[repo][:8] or 'none'}" for repo in moved)
+        card.add_blocker(job.card_path, f"roster: the worker changed git history ({where})")
         status = "failed"
         owns_note += " · HEAD MOVED"
     # a model does not know the time; the card gets the real one
@@ -303,45 +307,74 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
                    seconds, output, hops)
 
 
-def head_of(root: Path) -> str:
-    """The commit HEAD points at ("" when there is none, or outside git)."""
-    proc = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=root,
-                          capture_output=True, text=True)
-    return proc.stdout.strip() if proc.returncode == 0 else ""
+def _toplevel(path: Path) -> Path | None:
+    proc = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path, capture_output=True,
+                          text=True)
+    return Path(proc.stdout.strip()) if proc.returncode == 0 else None
 
 
-def snapshot(root: Path) -> dict[str, str] | None:
+def git_repos(root: Path, owns: list[str]) -> list[Path]:
+    """The git work trees a run is checked in: the one `root` lies in or, when `root` is a folder
+    of repositories (a workspace of repos and worktrees), every repository directly under it plus
+    any repository an owned path lies in."""
+    top = _toplevel(root)
+    if top:
+        return [top]
+    found = {p.resolve() for p in root.iterdir() if (p / ".git").exists()}
+    for pattern in owns:
+        base = root / pattern.split("*")[0]
+        while not base.is_dir():
+            base = base.parent
+        top = _toplevel(base) if base != root else None
+        if top:
+            found.add(top)
+    return sorted(found)
+
+
+def heads_of(repos: list[Path]) -> dict[Path, str]:
+    """The commit HEAD points at in each repository ("" when there is none yet)."""
+    heads = {}
+    for repo in repos:
+        proc = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=repo,
+                              capture_output=True, text=True)
+        heads[repo] = proc.stdout.strip() if proc.returncode == 0 else ""
+    return heads
+
+
+def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:
     """A fingerprint of every file git sees as changed or untracked (content hash), and of every
-    ignored file such as .env (size and mtime), by path relative to `root`. Ignored directories
-    (node_modules/, build output) are left out. None outside a git work tree."""
-    try:
-        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=root, capture_output=True,
-                             text=True, check=True).stdout.strip()
-        raw = subprocess.run(["git", "status", "--porcelain", "-z", "-uall"], cwd=root,
-                             capture_output=True, check=True).stdout
-        ignored = subprocess.run(["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
-                                  "--directory"], cwd=root, capture_output=True, check=True).stdout
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    ignored file such as .env (size and mtime), in each repository, by path relative to `root`.
+    Ignored directories (node_modules/, build output) are left out. None when there is no git
+    repository to look at."""
+    if not repos:
         return None
-    entries = raw.split(b"\0")
-    files, i = [], 0
-    while i < len(entries):
-        entry = entries[i]
-        i += 1
-        if not entry:
-            continue
-        files.append(entry[3:].decode())
-        if entry[:1] in (b"R", b"C"):  # a rename or copy is followed by its source path
-            i += 1
     result = {}
-    for name in files:
-        path = Path(top) / name
-        key = os.path.relpath(path, root)
-        result[key] = hashlib.sha1(path.read_bytes()).hexdigest() if path.is_file() else "-"
-    for name in ignored.decode().split("\0"):
-        if name and not name.endswith("/") and not name.startswith(".roster/"):
-            stat = (root / name).lstat()
-            result[name] = f"{stat.st_size}:{stat.st_mtime_ns}"
+    for repo in repos:
+        try:
+            raw = subprocess.run(["git", "status", "--porcelain", "-z", "-uall"], cwd=repo,
+                                 capture_output=True, check=True).stdout
+            ignored = subprocess.run(["git", "ls-files", "-z", "--others", "--ignored",
+                                      "--exclude-standard", "--directory"], cwd=repo,
+                                     capture_output=True, check=True).stdout
+        except subprocess.CalledProcessError:
+            continue
+        entries = raw.split(b"\0")
+        i = 0
+        while i < len(entries):
+            entry = entries[i]
+            i += 1
+            if not entry:
+                continue
+            if entry[:1] in (b"R", b"C"):  # a rename or copy is followed by its source path
+                i += 1
+            path = repo / entry[3:].decode()
+            result[os.path.relpath(path, root)] = (hashlib.sha1(path.read_bytes()).hexdigest()
+                                                   if path.is_file() else "-")
+        for name in ignored.decode().split("\0"):
+            if name and not name.endswith("/"):
+                path = repo / name
+                stat = path.lstat()
+                result[os.path.relpath(path, root)] = f"{stat.st_size}:{stat.st_mtime_ns}"
     return result
 
 

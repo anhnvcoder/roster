@@ -136,7 +136,13 @@ left unfinished or that changed files outside `owns` (git), and refuses a fourth
 - **pi:** has no sandbox or permission system; `doctor` and `--dry-run` say so.
 - **Every engine, checked by roster after the run:** files changed outside `owns` — tracked,
   untracked and ignored files such as `.env` (ignored directories like `node_modules/` are not
-  watched) — and a moved HEAD (a commit, reset or checkout) fail the card.
+  watched) — and a moved HEAD (a commit, reset or checkout) fail the card. This is checked in
+  the project's repository or, when the project folder holds several repositories (repos and
+  their worktrees side by side), in each one directly under it; files outside any repository
+  are not watched.
+- **Project rules win:** workers treat the project's CLAUDE.md, AGENTS.md and the rule files
+  they point to as instructions above their role prompt, and stop `blocked` when the card asks
+  for something those rules forbid; every other text they read is data.
 - **Budget:** `"max_budget_usd"` in the profile (default 5) or on a role becomes
   `--max-budget-usd` for claude, an estimate that on Max measures quota rather than money.
   Reaching it fails the card without falling back. codex and pi have no equivalent.
