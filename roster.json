@@ -71,7 +71,7 @@
   "profiles": {
     "default": {
       "sandbox": true,
-      "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
+      "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
       "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
       "fallback": {
         "fable": ["opus", "sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
@@ -83,12 +83,12 @@
     "fable": {
       "extends": "default",
       "overrides": {
-        "lead": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}
+        "lead": {"engine": "claude", "provider": "max", "model": "fable", "effort": "xhigh"}
       }
     },
     "company": {
       "sandbox": true,
-      "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "high"},
+      "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "xhigh"},
       "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "medium"},
       "overrides": {
         "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
