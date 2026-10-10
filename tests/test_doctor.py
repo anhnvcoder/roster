@@ -23,7 +23,9 @@ class DoctorTest(unittest.TestCase):
         for patch in (mock.patch.object(doctor, "_run", fake_run),
                       mock.patch.object(doctor.shutil, "which", lambda name: f"/bin/{name}"),
                       mock.patch.object(http_call, "list_models",
-                                        lambda cfg, env: ["claude-opus-x", "gpt-sol", "deepseek/v4"]),
+                                        lambda cfg, env: ["claude-opus-x", "gpt-sol"]),
+                      mock.patch.object(http_call, "model_served",
+                                        lambda cfg, env, model_id: model_id == "deepseek/v4"),
                       mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "GW_KEY": "k", "OR_KEY": "k"})):
             patch.start()
             self.addCleanup(patch.stop)
@@ -41,6 +43,7 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("✓ model opus = claude-opus-x", text)
         self.assertIn("✗ not listed by the provider: model sonnet = claude-sonnet-x", text)
         self.assertIn("✗ model jev: no id yet", text)
+        self.assertIn("✓ model deepseek = deepseek/v4 (served, not listed)", text)
         self.assertIn("✓ codex provider 'gw' declared", text)
         self.assertIn("✓ dev: claude/max/sonnet:medium", text)
         self.assertNotIn("=k", text)

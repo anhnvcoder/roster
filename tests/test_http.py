@@ -11,6 +11,20 @@ from roster import cli, config
 from tests.test_config import World
 
 
+# the 200 example of POST /api/alpha/decisions in OpenRouter's OpenAPI spec
+DECISION_RESPONSE = {
+    "answers": {
+        "is_bug": {"noul": 0.96, "type": "noul"},
+        "team": {"choice": "payments", "confidence": 0.75, "type": "choice",
+                 "probabilities": {"account": 0, "frontend": 0.16, "payments": 0.84}},
+        "urgency": {"confidence": 0.99, "score": 1.99, "type": "score",
+                    "legend": {"0": "Can wait for the next release", "1": "Should be fixed this week",
+                               "2": "Blocking revenue right now"},
+                    "probabilities": {"0": 0, "1": 0.01, "2": 0.99}}},
+    "id": "gen-dec-1", "model": "typesafe/jev-1.13-20260917", "provider": "TypeSafe",
+    "usage": {"cost": 0.000019992, "input_tokens": 476, "output_tokens": 70}}
+
+
 class FakeProvider(BaseHTTPRequestHandler):
     """Answers like OpenAI chat completions and Anthropic messages; remembers each request."""
     seen: list = []
@@ -23,7 +37,9 @@ class FakeProvider(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'{"error": "rate limited"}')
             return
-        if self.path.endswith("/v1/messages"):
+        if self.path.endswith("/decisions"):
+            resp = DECISION_RESPONSE
+        elif self.path.endswith("/v1/messages"):
             resp = {"content": [{"type": "text", "text": "claude says hi"}],
                     "usage": {"input_tokens": 7, "output_tokens": 3}}
         else:
@@ -55,7 +71,9 @@ class AskTest(unittest.TestCase):
         FakeProvider.seen.clear()
         self.w = World({"providers": {
             "openrouter": {"base_url": f"{self.base}/api/v1", "models": {"broken": "broken"}},
-            "company": {"base_url": f"{self.base}/claude"}}})
+            "company": {"base_url": f"{self.base}/claude"},
+            "decide": {"api": "decisions", "base_url": f"{self.base}/api/alpha", "key_env": "OR_KEY",
+                       "models": {"jev": "typesafe/jev-x"}}}})
         self.addCleanup(self.w.close)
         for patch in (mock.patch.object(config, "GLOBAL_CONFIG", self.w.global_path),
                       mock.patch.dict(os.environ, {"OR_KEY": "or-secret", "GW_KEY": "gw-secret"})):
@@ -118,6 +136,45 @@ class AskTest(unittest.TestCase):
         code, _, err = self.ask("deepseek")
         self.assertEqual(code, 2)
         self.assertIn("nothing to ask", err)
+        self.assertEqual(FakeProvider.seen, [])
+
+    def test_decisions_yes_no_question_about_stdin(self):
+        code, out, err = self.ask("jev", "Does this diff touch auth, infra or the database?",
+                                  "--effort", "high", stdin="--- a/app/auth.py\n")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out, "is_bug: yes 0.96\n"
+                              "team: payments (0.84)\n"
+                              "urgency: 1.99 of 2 — Blocking revenue right now\n")
+        self.assertIn("# note: effort is not sent for api=decisions", err)
+        self.assertIn("476 in / 70 out tokens · $0.00002", err)
+        req = FakeProvider.seen[0]
+        self.assertEqual(req["path"], "/api/alpha/decisions")
+        self.assertEqual(req["headers"]["Authorization"], "Bearer or-secret")
+        self.assertEqual(req["body"], {"model": "typesafe/jev-x", "state": "--- a/app/auth.py\n",
+                                       "questions": {"answer": {"type": "noul", "instructions":
+                                                     "Does this diff touch auth, infra or the database?"}}})
+
+    def test_decisions_with_typed_questions_from_a_file(self):
+        questions = {"risk": {"type": "choice", "instructions": "Which area?",
+                              "criteria": {"auth": "login", "none": "nothing sensitive"}}}
+        path = self.w.project / "q.json"
+        path.write_text(json.dumps(questions))
+        code, _, err = self.ask("jev", "--questions", str(path), stdin="diff")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(FakeProvider.seen[0]["body"]["questions"], questions)
+
+    def test_decisions_need_state_and_a_question(self):
+        code, _, err = self.ask("jev", "Is it risky?")
+        self.assertEqual(code, 2)
+        self.assertIn("pipe it in on stdin", err)
+        code, _, err = self.ask("jev", stdin="diff")
+        self.assertEqual(code, 2)
+        self.assertIn("give a yes/no question", err)
+        path = self.w.project / "q.json"
+        path.write_text("{}")
+        code, _, err = self.ask("deepseek", "x", "--questions", str(path))
+        self.assertEqual(code, 2)
+        self.assertIn("--questions is only for decisions models", err)
         self.assertEqual(FakeProvider.seen, [])
 
     def test_http_error_is_reported(self):

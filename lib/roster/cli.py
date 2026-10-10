@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -42,6 +43,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("prompt", nargs="?", default="")
     p.add_argument("--effort")
     p.add_argument("--json", action="store_true", help="print the whole response")
+    p.add_argument("--questions", type=Path,
+                   help="decisions models: a JSON file of typed questions (noul, choice, score)")
 
     p = sub.add_parser("eval", help="score who holds a role: run its eval cases and grade them")
     p.add_argument("role")
@@ -72,9 +75,10 @@ def main(argv: list[str] | None = None) -> int:
             return doctor.doctor(config.load(Path.cwd(), args.profile))
         if args.cmd == "ask":
             stdin_text = "" if sys.stdin.isatty() else sys.stdin.read()
+            questions = json.loads(args.questions.read_text(encoding="utf-8")) if args.questions else None
             return http_call.ask(config.load(Path.cwd()).data, args.model, args.prompt, stdin_text,
-                                 args.effort, args.json)
-    except (ConfigError, CardError, FileNotFoundError) as exc:
+                                 args.effort, args.json, questions=questions)
+    except (ConfigError, CardError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"roster: {exc}", file=sys.stderr)
         return 2
     except http_call.HttpError as exc:

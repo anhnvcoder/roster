@@ -18,7 +18,7 @@ python3 -m unittest      # from the repo root
 | Command | What it does |
 |---|---|
 | `roster run <role> <card> [--dry-run]` | runs one card; one summary line on screen, full log in `.roster/runs/<run>/logs/<card>.log` |
-| `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (classification, a second opinion on text) |
+| `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (a second opinion on text; a decision from Jev) |
 | `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
 | `roster eval <role> [--model M] [--trials N]` | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
 | `roster doctor [--profile P]` | what this machine can run and what each role resolves to |
@@ -36,7 +36,7 @@ command line come last. Config merges `roster.json` < the project's `.roster.jso
 | `claude` | `claude -p` | `max` (your subscription login), or any provider with `api: anthropic` |
 | `codex` | `codex exec` | a provider with `api: openai` and a `codex_provider` declared in `~/.codex/config.toml` |
 | `pi` | `pi -p` | a provider with `pi_provider` |
-| `http` | one API call | any provider with `base_url` and `key_env` (`ask`; `run` only dry-runs it) |
+| `http` | one API call | any provider with `base_url` and `key_env`; `api` anthropic, openai or decisions (`ask`; `run` only dry-runs it) |
 
 Keys are never stored: a provider names the environment variable that holds its key
 (`key_env`), and only the worker process gets it. For `max`, roster removes
@@ -98,6 +98,22 @@ refuse any other provider, so a client project's code cannot be sent elsewhere b
 In-session agents are generated only for roles on the subscription (`max`). `roster remove`
 deletes exactly what `init` and `build` created and keeps `.roster/runs`. To guide the main
 session, add `@~/Dev/anhnv/tools/roster/session.md` to the project's CLAUDE.md.
+
+## Decisions (Jev)
+
+Jev (`typesafe/jev-1.13`) writes no text: it answers typed questions about a piece of state with
+calibrated probabilities, through OpenRouter's `POST /api/alpha/decisions`. It sits on its own
+provider, `openrouter-decisions` (`api: decisions`), with the same OpenRouter key. The prompt is
+a yes/no question and stdin is the state it judges:
+
+```bash
+git diff | roster ask jev "Does this diff touch authentication, infrastructure or the database?"
+# answer: yes 0.97
+```
+
+For pick-one (`choice`) or ordered levels (`score`), pass the questions as JSON in OpenRouter's
+format with `--questions q.json`; `--json` prints the whole response. A yes-probability near 0.5
+means "unsure", not "a bit".
 
 ## Cards
 

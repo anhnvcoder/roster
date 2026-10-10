@@ -29,7 +29,14 @@
       "base_url": "https://openrouter.ai/api/v1",
       "key_env": "OPENROUTER_API_KEY",
       "pi_provider": "openrouter",
-      "models": {"deepseek": "deepseek/deepseek-v4-flash", "jev": null}
+      "models": {"deepseek": "deepseek/deepseek-v4-flash"}
+    },
+    "openrouter-decisions": {
+      "api": "decisions",
+      "base_url": "https://openrouter.ai/api/alpha",
+      "key_env": "OPENROUTER_API_KEY",
+      "models_url": "https://openrouter.ai/api/v1/models",
+      "models": {"jev": "typesafe/jev-1.13"}
     }
   },
   "model_guards": {

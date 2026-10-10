@@ -75,9 +75,12 @@ def doctor(cfg: Config, out=print) -> int:
                 for alias, model_id in p.get("models", {}).items():
                     if not model_id:
                         out(f"    ✗ model {alias}: no id yet")
-                    elif listed:
-                        mark = "✓" if model_id in listed else "✗ not listed by the provider:"
-                        out(f"    {mark} model {alias} = {model_id}")
+                    elif listed is not None and model_id in listed:
+                        out(f"    ✓ model {alias} = {model_id}")
+                    elif listed is not None and http_call.model_served(p, os.environ, model_id):
+                        out(f"    ✓ model {alias} = {model_id} (served, not listed)")
+                    elif listed is not None:
+                        out(f"    ✗ not listed by the provider: model {alias} = {model_id}")
                     else:
                         out(f"    ? model {alias} = {model_id} (could not check)")
         if p.get("codex_provider"):

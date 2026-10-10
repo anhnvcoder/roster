@@ -163,8 +163,9 @@ def check_engine(engine: str, provider: str, cfg: dict) -> None:
         if not (cfg.get("base_url") and cfg.get("key_env")):
             raise ConfigError(f"engine http needs a provider with base_url and key_env; "
                               f"'{provider}' is a CLI login, not an API")
-        if api not in ("anthropic", "openai"):
-            raise ConfigError(f"engine http supports api anthropic or openai; '{provider}' has api={api}")
+        if api not in ("anthropic", "openai", "decisions"):
+            raise ConfigError(f"engine http supports api anthropic, openai or decisions; "
+                              f"'{provider}' has api={api}")
 
 
 def check_allowed(data: dict, provider: str) -> None:
@@ -225,7 +226,7 @@ def resolve_model(data: dict, spec: str, effort: str | None = None) -> Resolved:
         candidates = [provider]
     else:
         callable_ = {n: p for n, p in providers.items() if p.get("base_url") and p.get("key_env")}
-        candidates = [n for n, p in callable_.items() if alias in p.get("models", {})]
+        candidates = [n for n, p in callable_.items() if p.get("models", {}).get(alias)]
         if not candidates:
             raise ConfigError(f"model '{alias}' is not in the models of any provider callable "
                               f"over http")

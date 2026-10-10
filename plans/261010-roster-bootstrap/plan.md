@@ -278,8 +278,12 @@ Vị trí quy ước: `.roster/runs/<run-id>/cards/<id>.md`. Card nằm ngoài �
 - http gửi key bằng `Authorization: Bearer` cho cả 2 api (giống `ANTHROPIC_AUTH_TOKEN`).
 
 ## Cần anh điền (không chặn DoD)
-- **Jev**: ID thật? `typesafe/jev-router` (router chọn model) hay `~typesafe/jev-latest`? Nếu là cái
-  sau thì nó trả về dạng gì? Cho đến khi anh trả lời, `jev` = null.
+- ~~**Jev**~~ — anh chọn `typesafe/jev-1.13` (2026-10-10). Model này không chạy qua chat/completions
+  (OpenRouter trả 400: "decisions model … use /api/alpha/decisions"). Nên tạo provider riêng
+  `openrouter-decisions` (`api: decisions`, cùng key OpenRouter); `ask` gửi `{model, state, questions}`:
+  prompt là câu hỏi yes/no (`noul`), stdin là state, còn `--questions` dùng cho choice/score. Model
+  không có trong `/models` nên doctor kiểm qua `/models/<id>/endpoints`. Gọi thật: diff CSV → yes 0.02,
+  diff login lockout → yes 0.97, diff mở SSH trong Terraform → yes 0.96 (~1s, $0.000014 mỗi lần).
 - ~~`ANTHROPIC_API_KEY` trong shell~~ — anh đã bỏ (2026-10-10). Shell đăng nhập sạch: không còn biến,
   `claude auth status` → claude.ai / max. Roster vẫn gỡ nó khỏi worker max để phòng nó quay lại.
 
@@ -343,5 +347,5 @@ và Opus ở vai lead thì cần một case khó hơn (codebase lớn hơn, depe
 phải hỏi) và `--trials 3`. File thô: `evals/<role>/results/2026-10-10-<model>.json`.
 
 ## Trạng thái cuối phiên 2026-10-10
-DoD bản đầu: xong cả 9 mục. Còn chờ anh: ID Jev; company reviewer giữ sol hay đổi sang opus.
+DoD bản đầu: xong cả 9 mục. Jev đã nối xong (decisions API). Còn chờ anh: company reviewer giữ sol hay đổi sang opus.
 (`ANTHROPIC_API_KEY`: anh đã bỏ khỏi shell.) Việc nên làm tiếp: case eval lead khó hơn + 3 trial (ghi ở later.md).
