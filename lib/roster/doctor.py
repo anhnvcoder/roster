@@ -158,7 +158,187 @@ def seat_lines(data: dict) -> list[str]:
     return [f"  {name:{width}}  {text}" for name, text in rows]
 
 
-def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
+def doctor(cfg: Config, out=print, live_calls: bool = False, verbose: bool = False) -> int:
+    """A short summary by default; `verbose` adds every check, model id and worker command."""
+    return (_detailed if verbose else _summary)(cfg, out, live_calls)
+
+
+def _version(name: str) -> str:
+    text = _run([name, "--version"])[1]
+    found = re.search(r"\d+(\.\d+)+", text)
+    return found.group(0) if found else text.splitlines()[0] if text else ""
+
+
+def compact_seats(data: dict) -> tuple[list[str], list[tuple[str, config.Resolved]]]:
+    """The seat table in a few lines, and every seat resolved (name, worker) for checks.
+    Seats on the profile's own engine and provider show only model and effort."""
+    roles = data.get("roles", {})
+    review = config.section(data, "review")
+    staffed = [r for r in (data.get("staffing") or {}).get("roles") or [] if r in roles]
+    tiers = config.section(data, "tiers")
+    seats: list[tuple[str, config.Resolved]] = []
+    errors: list[str] = []
+
+    def get(role, seat=None, tags=()):
+        try:
+            return config.resolve(data, role, tags=list(tags), seat=seat)
+        except ConfigError as exc:
+            errors.append(f"{role}: {exc}")
+            return None
+
+    try:
+        home = config.resolve(data, "lead" if "lead" in roles else next(iter(roles)))
+        base = (home.engine, home.provider)
+    except (ConfigError, StopIteration):
+        base = None
+
+    def short(r: config.Resolved) -> str:
+        name = r.model if (r.engine, r.provider) == base else f"{r.engine}/{r.provider}/{r.model}"
+        return f"{name} {r.effort}" if r.effort else name
+
+    def who(name: str, role: str, seat=None) -> str:
+        r = get(role, seat)
+        if r is None:
+            return "✗ cannot run"
+        seats.append((name, r))
+        text = short(r)
+        secure = get(role, seat, ("security",))
+        if secure is not None and secure.label != r.label:
+            seats.append((f"{name} (security)", secure))
+            text += f" (security: {short(secure)})"
+        return text
+
+    rows = [(role, [who(role, role)]) for role in roles if role not in ("reviewer", "advisor", *staffed)]
+    if "advisor" in roles:
+        rows.append(("advisor", [who("advisor", "advisor", ("review", "plan") if "plan" in review else None)]))
+    if "reviewer" in roles:
+        levels = [k for k in ("judgment", "pattern", "security") if k in review]
+        rows.append(("reviewer", [f"{k} {who(f'reviewer {k}', 'reviewer', ('review', k))}" for k in levels]
+                     or [who("reviewer", "reviewer")]))
+    if staffed:
+        items = [f"{t} {who(f'{staffed[0]} {t}', staffed[0], ('tiers', t))}" for t in tiers]
+        rows.append((", ".join(staffed), items + [f"no tier: {who(staffed[0], staffed[0])}"]))
+    width = max(len(name) for name, _ in rows)
+    lines = [f"Seats (profile {config.chain(data)[0]}"
+             + (f", on {base[0]}/{base[1]} unless named)" if base else ")")]
+    for name, items in rows:
+        line, first = "", True
+        for item in items:
+            piece = item if not line else f" · {item}"
+            if line and len(line) + len(piece) > 84:
+                lines.append(f"  {name if first else '':{width}}  {line}")
+                line, first = item, False
+            else:
+                line += piece
+        lines.append(f"  {name if first else '':{width}}  {line}")
+    lines += [f"  ✗ {e}" for e in dict.fromkeys(errors)]
+    return lines, seats
+
+
+def _summary(cfg: Config, out, live_calls: bool) -> int:
+    data = cfg.data
+    out(f"roster doctor · profile {' → '.join(config.chain(data))} · "
+        f"{str(cfg.project_file).replace(str(Path.home()), '~') if cfg.project_file else 'roster.json'}")
+
+    have = {name: bool(shutil.which(name)) for name in CLIS}
+    out("Tools     " + " · ".join(f"✓ {n} {_version(n)}" if have[n] else f"– {n} not installed" for n in CLIS))
+
+    logins = []
+    if have["claude"]:
+        env = {k: v for k, v in os.environ.items() if k not in engines.CLAUDE_AUTH_VARS}
+        try:
+            status = json.loads(_run(["claude", "auth", "status", "--json"], env)[1])
+            ok = status.get("authMethod") == "claude.ai"
+            logins.append(f"{'✓' if ok else '✗'} claude {status.get('subscriptionType') or status.get('authMethod')}")
+        except json.JSONDecodeError:
+            logins.append("✗ claude: auth status failed")
+    if have["codex"]:
+        login = runner.codex_login()
+        logins.append("✓ codex ChatGPT" if login == "chatgpt" else f"– codex {login} (codex-sub needs ChatGPT)")
+    if any(os.environ.get(n) for n in engines.CLAUDE_AUTH_VARS):
+        logins.append("ANTHROPIC_* in shell, kept from workers")
+    out("Logins    " + " · ".join(logins))
+
+    seat_text, seats = compact_seats(data)
+    used = {r.provider for _, r in seats} | {f.provider for _, r in seats for f in r.fallbacks}
+    allowed = data.get("allow_providers")
+    declared = config.codex_providers()
+    out("Providers")
+    width = max(len(n) for n in data.get("providers", {}))
+    for name, p in data.get("providers", {}).items():
+        mark = "✗" if name in used else "–"
+        if allowed is not None and name not in allowed:
+            line = "– not allowed here"
+        elif not p.get("base_url"):
+            if p.get("codex_provider"):
+                line = "✓ ChatGPT login" if runner.codex_login() == "chatgpt" else f"{mark} codex is not logged in with ChatGPT"
+            else:
+                line = "✓ claude login"
+        elif not os.environ.get(p.get("key_env") or ""):
+            line = f"{mark} ${p.get('key_env')} not set" + ("" if name in used else " (only when asked)")
+        else:
+            try:
+                listed = set(http_call.list_models(p, os.environ))
+                missing = [a for a, mid in p.get("models", {}).items()
+                           if mid and mid not in listed and not http_call.model_served(p, os.environ, mid)]
+                count = len(p.get("models", {}))
+                line = (f"✗ not served: {', '.join(missing)}" if missing
+                        else f"✓ {count} model{'s' if count != 1 else ''} served")
+            except http_call.HttpError as exc:
+                line = f"✗ {str(exc)[:70]}"
+        if p.get("codex_provider") and p["codex_provider"] not in declared and line.startswith("✓"):
+            line = f"✗ codex provider '{p['codex_provider']}' not in {config.codex_config_path()}"
+        out(f"  {name:{width}}  {line}")
+
+    jev = []
+    for key, label in (("gate", "gate"), ("staffing", "staffing")):
+        settings = data.get(key)
+        if not settings:
+            continue
+        try:
+            r = config.resolve_model(data, settings["model"])
+            if not os.environ.get(r.provider_cfg["key_env"]):
+                jev.append(f"✗ {label}: ${r.provider_cfg['key_env']} not set")
+                continue
+        except ConfigError as exc:
+            reason = "not in allow_providers" if "allow_providers" in str(exc) else str(exc)[:60]
+            jev.append(f"– {label} off ({reason})")
+            continue
+        detail = (f"{sum(1 for q in settings.get('questions', {}).values() if q)} questions" if key == "gate"
+                  else ", ".join(settings.get("roles", [])))
+        jev.append(f"✓ {label} ({detail})")
+    if jev:
+        out("Jev       " + " · ".join(jev))
+
+    for line in seat_text:
+        out(line)
+
+    by_reason: dict[str, list[str]] = {}  # one line per cause, naming the seats it stops
+    for name, r in seats:
+        if r.engine != "http" and not have.get(r.engine):
+            reason = f"{r.engine} is not installed"
+        else:
+            cmd = engines.build(r, project=cfg.project_root, card=Path("<card>"), prompt="",
+                                prompt_file=Path("<prompt>"), last_message=Path("<last>"))
+            missing = engines.missing_keys(cmd)
+            reason = f"${', $'.join(missing)} not set" if missing else runner.login_problem(r)
+        if reason:
+            by_reason.setdefault(reason, []).append(name)
+    problems = [f"{reason} ({'every seat' if len(names) == len(seats) else ', '.join(names)})"
+                for reason, names in by_reason.items()]
+    problems += [line[4:] for line in seat_text if line.startswith("  ✗ ")]
+    if problems:
+        out(f"✗ {len(problems)} problem{'s' if len(problems) > 1 else ''}:")
+        for p in problems:
+            out(f"  {p}")
+    else:
+        out("✓ ready")
+    out("more: roster doctor --verbose (every check, model ids, worker commands) · --live (call each model once)")
+    failures = live(cfg, out) if live_calls else 0
+    return 1 if problems or failures else 0
+
+
+def _detailed(cfg: Config, out=print, live_calls: bool = False) -> int:
     data = cfg.data
     problems = 0
 

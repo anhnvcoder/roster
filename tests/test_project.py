@@ -51,8 +51,7 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual((self.root / "CLAUDE.md").read_text(), "mine\n")
         self.assertEqual((self.root / ".gitignore").read_text(), "node_modules/\n")
         self.assertIn("who works where (profile default;", out)
-        self.assertIn("  lead      claude/max/opus:high", out)
-        self.assertIn("  reviewer  claude/max/opus:high", out)
+        self.assertIn("  lead      opus high\n  dev       sonnet medium\n  reviewer  opus high", out)
         self.assertNotIn("keep roster's files out of git", out)  # not a git repository
         self.assertIn("echo '@", out)
         self.assertIn("roster/session.md' >> CLAUDE.local.md", out)

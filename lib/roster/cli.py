@@ -75,6 +75,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", help="check this profile instead of the configured one")
     p.add_argument("--live", action="store_true",
                    help="also make one tiny real call per engine/provider/model the profile uses")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="every check, model id, fallback chain and worker command")
     return ap
 
 
@@ -109,7 +111,8 @@ def main(argv: list[str] | None = None) -> int:
             print(gate.gate(config.load(Path.cwd()), args.card.resolve()) or "gate off: no `gate` in config")
             return 0
         if args.cmd == "doctor":
-            return doctor.doctor(config.load(Path.cwd(), args.profile), live_calls=args.live)
+            return doctor.doctor(config.load(Path.cwd(), args.profile), live_calls=args.live,
+                                 verbose=args.verbose)
         if args.cmd == "ask":
             stdin_text = "" if sys.stdin.isatty() else sys.stdin.read()
             questions = json.loads(args.questions.read_text(encoding="utf-8")) if args.questions else None

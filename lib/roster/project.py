@@ -91,7 +91,7 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
     data = config.load(cwd).data
     out(f"who works where (profile {config.chain(data)[0]}; change it in roster.json, or for this "
         f"project in {config.PROJECT_FILE}):")
-    for line in doctor.seat_lines(data):
+    for line in doctor.compact_seats(data)[0][1:]:
         out(line)
     next_steps(cwd, out)
     return code

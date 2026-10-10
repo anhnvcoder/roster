@@ -50,7 +50,7 @@ class DoctorTest(unittest.TestCase):
 
     def doctor(self, profile=None):
         lines = []
-        code = doctor.doctor(self.w.load(profile=profile), lines.append)
+        code = doctor.doctor(self.w.load(profile=profile), lines.append, verbose=True)
         return code, "\n".join(lines)
 
     def test_reports_login_keys_models_and_profile(self):
@@ -72,11 +72,11 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("Review gate after dev cards: off", text)
         data = config.deep_merge(self.w.load().data, {"gate": {"model": "deepseek", "question": "q"}})
         lines = []
-        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append, verbose=True)
         self.assertIn("Review gate after dev cards: ✓ http/openrouter/deepseek (deepseek/v4)", lines)
         data["allow_providers"] = ["max"]
         lines = []
-        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append, verbose=True)
         self.assertTrue(any(l.startswith("Review gate after dev cards: skipped — provider 'openrouter'")
                             for l in lines))
 
@@ -86,7 +86,7 @@ class DoctorTest(unittest.TestCase):
             "tiers": {"junior": {"engine": "claude", "provider": "max", "model": "sonnet"}},
             "staffing": {"model": "deepseek", "roles": ["dev"]}})
         lines = []
-        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append, verbose=True)
         line = next(l for l in lines if l.startswith("Staffing"))
         self.assertIn("Staffing for dev: ! deepseek picks a tier", line)
         self.assertIn("junior=claude/max/sonnet (not allowed: falls back to the role default)", line)
@@ -137,7 +137,7 @@ class DoctorTest(unittest.TestCase):
     def test_shows_the_backups_and_marks_their_steps(self):
         data = config.deep_merge(self.w.load().data, {"profile": ["default", "company"]})
         lines = []
-        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append, verbose=True)
         text = "\n".join(lines)
         self.assertIn("Profile default, then company when it cannot work (global roster.json)", text)
         self.assertIn("fallback: claude/company/opus [company]", text)
@@ -148,12 +148,41 @@ class DoctorTest(unittest.TestCase):
             "profile": "cx", "profiles": {"cx": {"judgment": {"engine": "codex", "provider": "sub", "model": "sol"},
                                                  "pattern": {"engine": "codex", "provider": "sub", "model": "sol"}}}})
         lines = []
-        code = doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        code = doctor.doctor(config.Config(data, self.w.project, None), lines.append, verbose=True)
         text = "\n".join(lines)
         self.assertEqual(code, 1)
         self.assertIn("- codex: api key (not a ChatGPT subscription)", text)
         self.assertIn("sub · api openai\n    subscription login of engine codex", text)
         self.assertIn("✗ dev: codex/sub/sol — codex is logged in with an API key, not ChatGPT", text)
+
+    def summary(self, profile=None):
+        lines = []
+        code = doctor.doctor(self.w.load(profile=profile), lines.append)
+        return code, lines
+
+    def test_the_summary_is_short_and_says_whether_it_is_ready(self):
+        code, lines = self.summary()
+        text = "\n".join(lines)
+        self.assertEqual(code, 0, text)
+        self.assertLessEqual(len(lines), 20)
+        self.assertTrue(lines[0].startswith("roster doctor · profile default · "))
+        self.assertIn("Tools     ✓ claude 1.0 · ✓ codex 1.0 · ✓ pi 1.0", text)
+        self.assertIn("Logins    ✓ claude max · – codex api key (codex-sub needs ChatGPT)", text)
+        self.assertIn("  max            ✓ claude login", text)
+        self.assertIn("  company        ✗ not served: sonnet", text)
+        self.assertIn("Seats (profile default, on claude/max unless named)\n"
+                      "  lead      opus high\n  dev       sonnet medium\n  reviewer  opus high", text)
+        self.assertIn("✓ ready", text)
+        self.assertNotIn("env -u", text)  # worker commands only with --verbose
+
+    def test_the_summary_lists_what_cannot_run(self):
+        with mock.patch.dict(os.environ):
+            del os.environ["GW_KEY"]
+            code, lines = self.summary("company")
+        text = "\n".join(lines)
+        self.assertEqual(code, 1)
+        self.assertIn("  company        ✗ $GW_KEY not set", text)
+        self.assertIn("✗ 1 problem:\n  $GW_KEY not set (lead, dev)", text)
 
     def test_a_role_that_cannot_run_fails_the_check(self):
         with mock.patch.dict(os.environ):

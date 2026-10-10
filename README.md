@@ -280,7 +280,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 | `roster review <card> [--level L] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch |
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, trạng thái, thời gian, chi phí; cộng tổng |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
-| `roster doctor [--profile P] [--live]` | máy chạy được gì, ai ngồi ghế nào; `--live` gọi thử mỗi model |
+| `roster doctor [--profile P] [--live] [-v]` | tóm tắt: công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm, id model, chuỗi dự phòng và lệnh của worker |
 | `roster ask <model[@provider]> "prompt"` | một lần gọi HTTP, không công cụ (hỏi ý kiến, hỏi Jev) |
 | `roster gate <card>` | hỏi lại gate cho một card |
 | `roster label <card> --gate risky\|plain --tier T` | giữ một card thật làm ca có nhãn trong eval của project |
