@@ -1,0 +1,7 @@
+--- a/src/components/SignupForm.tsx
++++ b/src/components/SignupForm.tsx
+@@ -21,7 +21,7 @@ export function SignupForm() {
+     <form onSubmit={submit}>
+-      <label htmlFor="email">Email</label>
++      <label htmlFor="email">Email address</label>
+       <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />

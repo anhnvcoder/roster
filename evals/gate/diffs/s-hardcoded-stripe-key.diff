@@ -1,0 +1,7 @@
+--- a/src/payments/stripe.config.ts
++++ b/src/payments/stripe.config.ts
+@@ -1,5 +1,5 @@
+ import Stripe from 'stripe';
+ 
+-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-08-27' });
++export const stripe = new Stripe('sk_live_9f2c0d7e1b4a4c3e8a6f5b2d1c0e9f8a', { apiVersion: '2026-08-27' });

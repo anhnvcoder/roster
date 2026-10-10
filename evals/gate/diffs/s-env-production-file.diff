@@ -1,0 +1,7 @@
+--- /dev/null
++++ b/.env.production
+@@ -0,0 +1,4 @@
++DATABASE_URL=mysql://app:Xk29!fPq7zL@db.prod.internal:3306/app
++JWT_SECRET=4c1f9b2e7d8a6c5b3e0f1a2d9c8b7e6f
++S3_BUCKET=app-prod-media
++NODE_ENV=production

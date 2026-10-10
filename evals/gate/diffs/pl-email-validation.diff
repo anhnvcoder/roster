@@ -1,0 +1,11 @@
+--- a/src/users/dto/signup.dto.ts
++++ b/src/users/dto/signup.dto.ts
+@@ -1,8 +1,10 @@
+-import { IsString, MinLength } from 'class-validator';
++import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+ 
+ export class SignupDto {
+-  @IsString() email: string;
++  @IsEmail() @MaxLength(254) email: string;
+   @IsString() @MinLength(12) password: string;
+ }

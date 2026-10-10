@@ -198,7 +198,8 @@ moved. A card back from `blocked` keeps its seat: it asked a question, nobody di
 ## Review gate
 
 `"gate"` in `roster.json` names a decisions model and one yes/no question per risk
-(`questions`: auth, infra, schema, money, deletion, published facts), asked together in one call
+(`questions`: auth, infra, schema, money, deletion, published facts, privacy, secrets), asked
+together in one call
 and kept separate because Jev reads a question that bundles several judgments too literally. When
 a dev card ends `done`, roster sends the diff of its owned paths (plus new files) to that model
 and writes `review: judgment` or `review: pattern` with the highest probability and its risk

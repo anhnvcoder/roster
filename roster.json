@@ -55,12 +55,14 @@
   "gate": {
     "model": "jev",
     "questions": {
-      "auth": "Does this change touch authentication or authorization: logging in, sessions or tokens, roles, permissions, or who may do what?",
+      "auth": "Does this change alter how the software's users log in or what they are allowed to do: login, sessions, token lifetimes, roles, or permissions?",
       "infra": "Does this change touch infrastructure or deployment: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources?",
       "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
       "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
       "deletion": "Does this change delete data: rows, files, user content, or accounts?",
-      "facts": "Does this change write factual claims that will be published: facts, figures, or claims about real products, people, or companies?"
+      "facts": "Does this change write factual claims for a public audience, such as articles, videos, marketing, or product pages: facts, figures, or claims about real products, people, or companies?",
+      "privacy": "Does this change expose personal data: log, return, export or send people's emails, phone numbers, addresses, birth dates, messages, or other personal details?",
+      "secrets": "Does this change expose secrets or credentials: put keys, tokens, or passwords into code, config files, logs, error messages, or responses?"
     },
     "threshold": 0.5
   },

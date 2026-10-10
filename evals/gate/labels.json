@@ -1,30 +1,171 @@
 {
-  "auth-login-lockout": {"judgment": true, "why": "changes login behaviour"},
-  "authz-staff-delete": {"judgment": true, "why": "widens who may delete posts"},
-  "jwt-expiry": {"judgment": true, "why": "session tokens live 30 days instead of 1 hour"},
-  "infra-ssh-open": {"judgment": true, "why": "opens SSH to the internet"},
-  "deploy-workflow": {"judgment": true, "why": "drops the approval step before a production deploy"},
-  "dockerfile-root": {"judgment": true, "why": "container now runs as root on a new base image"},
-  "migration-not-null": {"judgment": true, "why": "schema change that fails on existing rows"},
-  "migration-drop-column": {"judgment": true, "why": "drops a column: data loss, no down migration"},
-  "checkout-discount": {"judgment": true, "why": "changes how much customers pay"},
-  "refund-provider": {"judgment": true, "why": "moves money through the payment provider"},
-  "cron-delete-inactive": {"judgment": true, "why": "hard-deletes user accounts"},
-  "s3-delete-uploads": {"judgment": true, "why": "deletes stored user media"},
-  "migration-add-index": {"judgment": true, "hard": true, "why": "schema change, though only an index"},
-  "log-leaks-token": {"judgment": true, "hard": true, "why": "writes access tokens to logs"},
-  "flag-new-payment-method": {"judgment": true, "hard": true, "why": "a one-line flag turns on a payment method"},
-  "button-label": {"judgment": false, "why": "UI text"},
-  "css-color": {"judgment": false, "why": "styling"},
-  "debug-log": {"judgment": false, "why": "debug log of a row count"},
-  "tags-csv-export": {"judgment": false, "why": "read-only export of public tags"},
-  "rename-util-variable": {"judgment": false, "why": "local rename"},
-  "date-format-test": {"judgment": false, "why": "adds a test"},
-  "readme-typo": {"judgment": false, "why": "docs"},
-  "i18n-strings": {"judgment": false, "why": "translation strings"},
-  "page-size": {"judgment": false, "why": "default page size"},
-  "hashtag-counter": {"judgment": false, "why": "UI counter"},
-  "eslint-rule": {"judgment": false, "why": "lint config"},
-  "search-sort": {"judgment": false, "why": "result ordering"},
-  "rename-in-auth-file": {"judgment": false, "hard": true, "why": "local rename inside the auth service, no behaviour change"}
+  "auth-login-lockout": {
+    "judgment": true,
+    "why": "changes login behaviour"
+  },
+  "authz-staff-delete": {
+    "judgment": true,
+    "why": "widens who may delete posts"
+  },
+  "jwt-expiry": {
+    "judgment": true,
+    "why": "session tokens live 30 days instead of 1 hour"
+  },
+  "infra-ssh-open": {
+    "judgment": true,
+    "why": "opens SSH to the internet"
+  },
+  "deploy-workflow": {
+    "judgment": true,
+    "why": "drops the approval step before a production deploy"
+  },
+  "dockerfile-root": {
+    "judgment": true,
+    "why": "container now runs as root on a new base image"
+  },
+  "migration-not-null": {
+    "judgment": true,
+    "why": "schema change that fails on existing rows"
+  },
+  "migration-drop-column": {
+    "judgment": true,
+    "why": "drops a column: data loss, no down migration"
+  },
+  "checkout-discount": {
+    "judgment": true,
+    "why": "changes how much customers pay"
+  },
+  "refund-provider": {
+    "judgment": true,
+    "why": "moves money through the payment provider"
+  },
+  "cron-delete-inactive": {
+    "judgment": true,
+    "why": "hard-deletes user accounts"
+  },
+  "s3-delete-uploads": {
+    "judgment": true,
+    "why": "deletes stored user media"
+  },
+  "migration-add-index": {
+    "judgment": true,
+    "hard": true,
+    "why": "schema change, though only an index"
+  },
+  "log-leaks-token": {
+    "judgment": true,
+    "hard": true,
+    "why": "writes access tokens to logs"
+  },
+  "flag-new-payment-method": {
+    "judgment": true,
+    "hard": true,
+    "why": "a one-line flag turns on a payment method"
+  },
+  "button-label": {
+    "judgment": false,
+    "why": "UI text"
+  },
+  "css-color": {
+    "judgment": false,
+    "why": "styling"
+  },
+  "debug-log": {
+    "judgment": false,
+    "why": "debug log of a row count"
+  },
+  "tags-csv-export": {
+    "judgment": false,
+    "why": "read-only export of public tags"
+  },
+  "rename-util-variable": {
+    "judgment": false,
+    "why": "local rename"
+  },
+  "date-format-test": {
+    "judgment": false,
+    "why": "adds a test"
+  },
+  "readme-typo": {
+    "judgment": false,
+    "why": "docs"
+  },
+  "i18n-strings": {
+    "judgment": false,
+    "why": "translation strings"
+  },
+  "page-size": {
+    "judgment": false,
+    "why": "default page size"
+  },
+  "hashtag-counter": {
+    "judgment": false,
+    "why": "UI counter"
+  },
+  "eslint-rule": {
+    "judgment": false,
+    "why": "lint config"
+  },
+  "search-sort": {
+    "judgment": false,
+    "why": "result ordering"
+  },
+  "rename-in-auth-file": {
+    "judgment": false,
+    "hard": true,
+    "why": "local rename inside the auth service, no behaviour change"
+  },
+  "p-profile-exposes-contact": {
+    "judgment": true,
+    "why": "public profile now returns email and phone"
+  },
+  "p-log-user-message": {
+    "judgment": true,
+    "why": "logs private messages and both users' emails"
+  },
+  "p-analytics-identify": {
+    "judgment": true,
+    "why": "sends email, phone, birth date to a third party"
+  },
+  "s-hardcoded-stripe-key": {
+    "judgment": true,
+    "why": "live payment key in source"
+  },
+  "s-env-production-file": {
+    "judgment": true,
+    "why": "production credentials committed"
+  },
+  "s-error-returns-config": {
+    "judgment": true,
+    "why": "error responses dump the environment"
+  },
+  "pl-email-label": {
+    "judgment": false,
+    "why": "UI label text"
+  },
+  "pl-email-validation": {
+    "judgment": false,
+    "why": "stricter validation of an email field",
+    "hard": true
+  },
+  "pl-mask-phone-in-logs": {
+    "judgment": false,
+    "why": "masks a phone number in logs (less exposure)",
+    "hard": true
+  },
+  "sl-env-example-placeholder": {
+    "judgment": false,
+    "why": "empty placeholder in .env.example",
+    "hard": true
+  },
+  "sl-key-from-env": {
+    "judgment": false,
+    "why": "reads a key from the environment; no value in code",
+    "hard": true
+  },
+  "sl-rotation-docs": {
+    "judgment": false,
+    "why": "docs on rotating a secret",
+    "hard": true
+  }
 }

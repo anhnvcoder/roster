@@ -1,0 +1,6 @@
+--- a/.env.example
++++ b/.env.example
+@@ -3,3 +3,5 @@ DATABASE_URL=mysql://user:password@localhost:3306/app
+ JWT_SECRET=change-me
++# Stripe: the secret key from the dashboard (Developers → API keys)
++STRIPE_SECRET_KEY=

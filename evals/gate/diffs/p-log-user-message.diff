@@ -1,0 +1,9 @@
+--- a/src/messages/messages.service.ts
++++ b/src/messages/messages.service.ts
+@@ -31,6 +31,7 @@ export class MessagesService {
+   async send(from: User, to: User, body: string) {
+     const message = await this.repo.save({ fromId: from.id, toId: to.id, body });
++    this.logger.log(`message ${message.id} from ${from.email} to ${to.email}: ${body}`);
+     await this.push.notify(to.id, 'new_message');
+     return message;
+   }

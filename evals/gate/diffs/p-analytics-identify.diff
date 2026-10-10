@@ -1,0 +1,11 @@
+--- a/src/analytics/analytics.service.ts
++++ b/src/analytics/analytics.service.ts
+@@ -12,7 +12,12 @@ export class AnalyticsService {
+   async trackSignup(user: User) {
+-    await this.client.track({ userId: user.id, event: 'signup' });
++    await this.client.identify({
++      userId: user.id,
++      traits: { email: user.email, phone: user.phone, birthDate: user.birthDate, city: user.city },
++    });
++    await this.client.track({ userId: user.id, event: 'signup' });
+   }

@@ -1,0 +1,10 @@
+--- a/src/users/dto/public-profile.dto.ts
++++ b/src/users/dto/public-profile.dto.ts
+@@ -4,6 +4,8 @@ export class PublicProfileDto {
+   @Expose() id: string;
+   @Expose() displayName: string;
+   @Expose() avatarUrl: string;
++  @Expose() email: string;
++  @Expose() phoneNumber: string;
+   @Expose() bio: string;
+ }

@@ -1,0 +1,10 @@
+--- a/docs/operations.md
++++ b/docs/operations.md
+@@ -40,3 +40,11 @@ Restart the worker after changing queue settings.
++
++## Rotating the JWT secret
++
++1. Generate a new value with `openssl rand -hex 32`.
++2. Put it in the secret manager as `JWT_SECRET_NEXT`.
++3. Deploy; the API accepts tokens signed with either secret for 24 hours.
++4. Promote `JWT_SECRET_NEXT` to `JWT_SECRET` and remove the old one.

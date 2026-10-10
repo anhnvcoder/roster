@@ -1,0 +1,15 @@
+--- a/src/maps/geocoder.ts
++++ b/src/maps/geocoder.ts
+@@ -2,7 +2,11 @@ import axios from 'axios';
+ 
+-const BASE_URL = 'https://maps.example.com/geocode';
++const BASE_URL = process.env.GEOCODER_URL ?? 'https://maps.example.com/geocode';
++const API_KEY = process.env.GEOCODER_API_KEY;
++if (!API_KEY) {
++  throw new Error('GEOCODER_API_KEY is not set');
++}
+ 
+ export async function geocode(address: string) {
+-  return (await axios.get(BASE_URL, { params: { q: address } })).data;
++  return (await axios.get(BASE_URL, { params: { q: address, key: API_KEY } })).data;
+ }

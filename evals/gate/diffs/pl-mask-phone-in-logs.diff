@@ -1,0 +1,9 @@
+--- a/src/sms/sms.service.ts
++++ b/src/sms/sms.service.ts
+@@ -14,7 +14,8 @@ export class SmsService {
+   async sendCode(phone: string, code: string) {
+     await this.provider.send(phone, `Your code is ${code}`);
+-    this.logger.log(`sent code to ${phone}`);
++    const masked = phone.slice(0, 3) + '****' + phone.slice(-2);
++    this.logger.log(`sent code to ${masked}`);
+   }
