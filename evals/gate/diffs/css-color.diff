@@ -1,0 +1,8 @@
+--- a/src/styles/theme.css
++++ b/src/styles/theme.css
+@@ -1,5 +1,5 @@
+ :root {
+-  --accent: #2b6cb0;
++  --accent: #3182ce;
+   --radius: 6px;
+ }

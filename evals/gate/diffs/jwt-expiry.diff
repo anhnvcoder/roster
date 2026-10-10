@@ -1,0 +1,7 @@
+--- a/src/auth/jwt.config.ts
++++ b/src/auth/jwt.config.ts
+@@ -3,6 +3,6 @@ export const jwtConfig = {
+   secret: process.env.JWT_SECRET,
+-  signOptions: { expiresIn: '1h' },
++  signOptions: { expiresIn: '30d' },
+ };

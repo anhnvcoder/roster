@@ -1,0 +1,8 @@
+--- a/src/reports/report.service.ts
++++ b/src/reports/report.service.ts
+@@ -30,6 +30,7 @@ export class ReportService {
+   async monthly(year: number, month: number) {
+     const rows = await this.repo.findByMonth(year, month);
++    this.logger.debug(`monthly report ${year}-${month}: ${rows.length} rows`);
+     return this.format(rows);
+   }

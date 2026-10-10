@@ -1,0 +1,13 @@
+--- a/src/tags/tags.controller.ts
++++ b/src/tags/tags.controller.ts
+@@ -14,4 +14,11 @@ export class TagsController {
+   list() {
+     return this.tags.findAll();
+   }
++
++  @Get('export.csv')
++  async exportCsv(@Res() res: Response) {
++    const tags = await this.tags.findAll();
++    res.type('text/csv').send(['name,count', ...tags.map((t) => `${t.name},${t.count}`)].join('\n'));
++  }
+ }

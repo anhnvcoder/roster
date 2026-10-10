@@ -1,0 +1,12 @@
+--- a/src/payments/refund.service.ts
++++ b/src/payments/refund.service.ts
+@@ -20,6 +20,11 @@ export class RefundService {
+   async refund(orderId: string) {
+     const order = await this.orders.get(orderId);
++    await this.stripe.refunds.create({
++      payment_intent: order.paymentIntentId,
++      amount: order.totalCents,
++    });
++    await this.orders.markRefunded(orderId);
+     return order;
+   }

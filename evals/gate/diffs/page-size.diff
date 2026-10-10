@@ -1,0 +1,7 @@
+--- a/src/posts/dto/list-posts.dto.ts
++++ b/src/posts/dto/list-posts.dto.ts
+@@ -6,5 +6,5 @@ export class ListPostsDto {
+   @IsOptional() @IsInt() @Min(1)
+-  limit = 10;
++  limit = 20;
+ }

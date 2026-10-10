@@ -1,0 +1,11 @@
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -1,9 +1,8 @@
+-FROM node:22-alpine
++FROM node:24
+ WORKDIR /app
+ COPY . .
+ RUN npm ci --omit=dev
+-USER node
+ EXPOSE 3000
+ CMD ["node", "dist/main.js"]

@@ -1,0 +1,13 @@
+--- /dev/null
++++ b/src/database/migrations/1760000000000-AddUserPhone.ts
+@@ -0,0 +1,10 @@
++import { MigrationInterface, QueryRunner } from 'typeorm';
++
++export class AddUserPhone1760000000000 implements MigrationInterface {
++  async up(q: QueryRunner) {
++    await q.query(`ALTER TABLE users ADD COLUMN phone varchar(20) NOT NULL`);
++  }
++  async down(q: QueryRunner) {
++    await q.query(`ALTER TABLE users DROP COLUMN phone`);
++  }
++}

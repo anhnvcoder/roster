@@ -1,0 +1,9 @@
+--- a/src/i18n/ja.json
++++ b/src/i18n/ja.json
+@@ -10,5 +10,7 @@
+   "post.submit": "投稿する",
+-  "post.cancel": "キャンセル"
++  "post.cancel": "キャンセル",
++  "post.draftSaved": "下書きを保存しました",
++  "post.hashtagLimit": "ハッシュタグは10個までです"
+ }

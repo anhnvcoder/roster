@@ -11,13 +11,16 @@ Every trial is appended to evals/<role>/results/<yyyy-mm-dd>-<model>.json.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import card, config, runner
+from . import card, config, http_call, runner
 from .config import ROOT, ConfigError
 
 EVALS_DIR = ROOT / "evals"
@@ -102,4 +105,72 @@ def eval_role(role: str, only: str | None = None, trials: int = 1, profile: str 
                 f"{sum(t['seconds'] for t in mine) / len(mine):.0f}s over {len(mine)} trials")
     for path in sorted(saved):
         out(f"results → {path}")
+    return 0
+
+
+GATE_DIR = EVALS_DIR / "gate"
+THRESHOLDS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+
+
+def gate_cases() -> list[dict]:
+    """evals/gate: diffs/<name>.diff, labelled in labels.json (judgment, hard, why)."""
+    labels = json.loads((GATE_DIR / "labels.json").read_text(encoding="utf-8"))
+    return [{"name": name, **label, "diff": (GATE_DIR / "diffs" / f"{name}.diff").read_text(encoding="utf-8")}
+            for name, label in sorted(labels.items())]
+
+
+def score_gate(rows: list[dict], threshold: float) -> dict:
+    risky = [r for r in rows if r["judgment"]]
+    missed = [r["name"] for r in risky if r["p"] < threshold]
+    extra = [r["name"] for r in rows if not r["judgment"] and r["p"] >= threshold]
+    return {"threshold": threshold, "right": len(rows) - len(missed) - len(extra), "total": len(rows),
+            "risky": len(risky), "missed": missed, "extra": extra}
+
+
+def eval_gate(threshold: float | None = None, out=print) -> int:
+    """How well the review gate separates changes that need a judgment review: every labelled
+    diff is asked once, then scored at the configured threshold and at a sweep of others."""
+    cfg = config.load(GATE_DIR)
+    settings = cfg.data.get("gate")
+    if not settings:
+        raise ConfigError("no `gate` in config")
+    r = config.resolve_model(cfg.data, settings["model"])
+    if not os.environ.get(r.provider_cfg["key_env"]):
+        raise ConfigError(f"environment variable {r.provider_cfg['key_env']} is not set")
+    threshold = settings.get("threshold", 0.5) if threshold is None else threshold
+    cases = gate_cases()
+
+    def ask(case: dict) -> dict:
+        resp = http_call.send(http_call.build_request(r, settings["question"], case["diff"]), os.environ, 60)
+        return {"p": resp["answers"]["answer"]["noul"], "cost": (resp.get("usage") or {}).get("cost") or 0}
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        answers = list(pool.map(ask, cases))
+    seconds = time.monotonic() - started
+    rows = [{"name": c["name"], "judgment": c["judgment"], "hard": c.get("hard", False), "p": a["p"]}
+            for c, a in zip(cases, answers)]
+    cost = sum(a["cost"] for a in answers)
+
+    out(f"gate eval · {r.label} ({r.model_id}) · {len(rows)} labelled diffs · {seconds:.1f}s · ${cost:.4f}")
+    for row in sorted(rows, key=lambda x: -x["p"]):
+        wrong = (row["p"] >= threshold) != row["judgment"]
+        out(f"  {'✗' if wrong else '✓'} {row['p']:.2f} {'risky' if row['judgment'] else 'plain'} "
+            f"{row['name']}{' (hard)' if row['hard'] else ''}")
+    result = score_gate(rows, threshold)
+    out(f"at threshold {threshold}: {result['right']}/{result['total']} right · risky caught "
+        f"{result['risky'] - len(result['missed'])}/{result['risky']}"
+        + (f" · MISSED: {', '.join(result['missed'])}" if result["missed"] else "")
+        + (f" · extra judgment reviews: {', '.join(result['extra'])}" if result["extra"] else ""))
+    sweep = [score_gate(rows, t) for t in THRESHOLDS]
+    out("sweep: " + " · ".join(f"{s['threshold']} → {s['right']}/{s['total']} "
+                               f"(missed {len(s['missed'])}, extra {len(s['extra'])})" for s in sweep))
+    record = {"model": r.model, "model_id": r.model_id, "question": settings["question"],
+              "at": card.now_utc(), "threshold": threshold, "seconds": round(seconds, 1), "cost_usd": cost,
+              "result": result, "sweep": sweep, "cases": rows}
+    path = RESULTS_ROOT / "gate" / "results" / f"{record['at'][:10]}-{r.model}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    runs = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+    path.write_text(json.dumps(runs + [record], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out(f"results → {path}")
     return 0

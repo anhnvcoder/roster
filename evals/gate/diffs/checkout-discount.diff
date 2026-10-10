@@ -1,0 +1,8 @@
+--- a/src/orders/pricing.ts
++++ b/src/orders/pricing.ts
+@@ -12,7 +12,7 @@ export function orderTotal(items: Item[], couponPercent: number): number {
+   const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+-  const discount = Math.round((subtotal * couponPercent) / 100);
++  const discount = Math.ceil((subtotal * couponPercent) / 100);
+   return subtotal - discount;
+ }

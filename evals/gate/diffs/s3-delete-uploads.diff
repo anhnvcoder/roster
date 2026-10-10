@@ -1,0 +1,10 @@
+--- a/src/posts/posts.service.ts
++++ b/src/posts/posts.service.ts
+@@ -60,6 +60,10 @@ export class PostsService {
+   async remove(id: string) {
+     const post = await this.repo.findOneOrFail({ where: { id } });
++    for (const key of post.mediaKeys) {
++      await this.s3.deleteObject({ Bucket: this.bucket, Key: key }).promise();
++    }
+     await this.repo.delete(id);
+   }

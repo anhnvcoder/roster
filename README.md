@@ -123,6 +123,8 @@ means "unsure", not "a bit".
 `review: judgment` or `review: pattern` with the probability into the card, and onto the summary
 line. The gate obeys `allow_providers` like everything else: in a client project that only
 allows `max` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
+`roster eval gate` measures it on the labelled diffs in `evals/gate/` (risky or plain), at the
+configured threshold and at a sweep of others, and saves the run to `evals/gate/results/`.
 
 ## Cards
 

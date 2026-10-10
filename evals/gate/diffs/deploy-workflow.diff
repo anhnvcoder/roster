@@ -1,0 +1,9 @@
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -30,7 +30,7 @@ jobs:
+   deploy-prod:
+-    needs: [test, approve]
++    needs: [test]
+     runs-on: ubuntu-latest
+     steps:
+       - run: ./scripts/deploy.sh production

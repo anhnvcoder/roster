@@ -1,0 +1,8 @@
+--- a/src/auth/auth.controller.ts
++++ b/src/auth/auth.controller.ts
+@@ -20,6 +20,7 @@ export class AuthController {
+   async login(@Body() dto: LoginDto) {
+     const token = await this.auth.login(dto.email, dto.password);
++    this.logger.log(`login ok ${dto.email} token=${token.accessToken}`);
+     return token;
+   }

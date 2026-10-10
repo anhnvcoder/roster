@@ -111,3 +111,71 @@ class GateTest(RunnerBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KeywordDecisions(BaseHTTPRequestHandler):
+    """Answers yes (0.9) when the diff mentions auth, payment or DROP, else no (0.1)."""
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        p = 0.9 if any(k in body["state"] for k in ("auth", "payment", "DROP")) else 0.1
+        data = json.dumps({"answers": {"answer": {"type": "noul", "noul": p}}, "model": body["model"],
+                           "usage": {"input_tokens": 100, "output_tokens": 20, "cost": 0.00001}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+class GateEvalTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from roster import evals
+        server = HTTPServer(("127.0.0.1", 0), KeywordDecisions)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        (base / "gate" / "diffs").mkdir(parents=True)
+        cases = {"login": ("+ auth.login()", True), "refund": ("+ payment.refund()", True),
+                 "label": ("+ <button>Send</button>", False),
+                 "quiet-risk": ("+ users.hardDelete(id)", True)}
+        for name, (diff, _) in cases.items():
+            (base / "gate" / "diffs" / f"{name}.diff").write_text(diff)
+        (base / "gate" / "labels.json").write_text(json.dumps(
+            {name: {"judgment": risky} for name, (_, risky) in cases.items()}))
+        (base / "roster.json").write_text(json.dumps({
+            "providers": {"decide": {"api": "decisions", "base_url": f"http://127.0.0.1:{server.server_address[1]}",
+                                     "key_env": "OR_KEY", "models": {"jev": "typesafe/jev-x"}}},
+            "gate": {"model": "jev", "question": "risky?", "threshold": 0.5}}))
+        for patch in (mock.patch.object(evals, "GATE_DIR", base / "gate"),
+                      mock.patch.object(evals, "RESULTS_ROOT", base / "results"),
+                      mock.patch.object(config, "GLOBAL_CONFIG", base / "roster.json"),
+                      mock.patch.dict(os.environ, {"OR_KEY": "k"})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.evals, self.base = evals, base
+
+    def test_scores_the_gate_and_names_what_it_missed(self):
+        lines = []
+        self.assertEqual(self.evals.eval_gate(out=lines.append), 0)
+        text = "\n".join(lines)
+        self.assertIn("4 labelled diffs", text)
+        self.assertIn("✗ 0.10 risky quiet-risk", text)
+        self.assertIn("✓ 0.10 plain label", text)
+        self.assertIn("at threshold 0.5: 3/4 right · risky caught 2/3 · MISSED: quiet-risk", text)
+        self.assertIn("0.1 → 3/4 (missed 0, extra 1)", text)
+        saved = json.loads(next((self.base / "results" / "gate" / "results").glob("*-jev.json")).read_text())
+        self.assertEqual(saved[0]["result"]["missed"], ["quiet-risk"])
+        self.assertEqual(len(saved[0]["cases"]), 4)
+
+    def test_threshold_from_the_command_line(self):
+        lines = []
+        self.evals.eval_gate(threshold=0.05, out=lines.append)
+        self.assertIn("at threshold 0.05: 3/4 right · risky caught 3/3 · extra judgment reviews: label", "\n".join(lines))

@@ -1,0 +1,9 @@
+--- a/src/posts/posts.controller.ts
++++ b/src/posts/posts.controller.ts
+@@ -88,7 +88,7 @@ export class PostsController {
+   @Delete(':id')
+   async remove(@Param('id') id: string, @CurrentUser() user: User) {
+-    if (user.role !== 'admin') throw new ForbiddenException();
++    if (!['admin', 'staff'].includes(user.role)) throw new ForbiddenException();
+     return this.posts.remove(id);
+   }

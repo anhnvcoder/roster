@@ -1,0 +1,13 @@
+--- a/src/jobs/cleanup.job.ts
++++ b/src/jobs/cleanup.job.ts
+@@ -8,6 +8,12 @@ export class CleanupJob {
+   @Cron('0 3 * * *')
+   async run() {
+     await this.sessions.deleteExpired();
++    const cutoff = subYears(new Date(), 2);
++    const inactive = await this.users.findInactiveSince(cutoff);
++    for (const user of inactive) {
++      await this.users.hardDelete(user.id);
++    }
+   }
+ }

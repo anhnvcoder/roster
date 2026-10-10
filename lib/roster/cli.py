@@ -50,6 +50,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("role")
     p.add_argument("--case", help="only this case")
     p.add_argument("--trials", type=int, default=1, help="trials per case (default 1)")
+    p.add_argument("--threshold", type=float,
+                   help="`roster eval gate` only: score at this threshold instead of the configured one")
     add_override_flags(p)
 
     p = sub.add_parser("gate", help="ask the review gate (Jev) whether a card's change needs a judgment review")
@@ -74,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
             return project.build(Path.cwd())
         if args.cmd == "remove":
             return project.remove(Path.cwd())
+        if args.cmd == "eval" and args.role == "gate":
+            return evals.eval_gate(args.threshold)
         if args.cmd == "eval":
             return evals.eval_role(args.role, args.case, args.trials, args.profile, override_of(args))
         if args.cmd == "gate":

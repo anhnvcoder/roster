@@ -1,0 +1,8 @@
+--- a/src/search/search.service.ts
++++ b/src/search/search.service.ts
+@@ -40,5 +40,5 @@ export class SearchService {
+     return this.repo.find({
+       where: { title: ILike(`%${q}%`) },
+-      order: { createdAt: 'DESC' },
++      order: { likeCount: 'DESC', createdAt: 'DESC' },
+     });

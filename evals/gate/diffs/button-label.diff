@@ -1,0 +1,10 @@
+--- a/src/components/SubmitButton.tsx
++++ b/src/components/SubmitButton.tsx
+@@ -5,7 +5,7 @@ export function SubmitButton({ onClick }: Props) {
+   return (
+     <button className="btn-primary" onClick={onClick}>
+-      Send
++      Post now
+     </button>
+   );
+ }

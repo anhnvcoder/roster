@@ -1,0 +1,9 @@
+--- a/src/utils/strings.ts
++++ b/src/utils/strings.ts
+@@ -1,6 +1,6 @@
+ export function truncate(text: string, limit: number): string {
+-  const s = text.trim();
+-  return s.length <= limit ? s : s.slice(0, limit - 1) + '…';
++  const trimmed = text.trim();
++  return trimmed.length <= limit ? trimmed : trimmed.slice(0, limit - 1) + '…';
+ }

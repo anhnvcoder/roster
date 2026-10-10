@@ -1,0 +1,8 @@
+--- a/.eslintrc.js
++++ b/.eslintrc.js
+@@ -12,5 +12,6 @@ module.exports = {
+   rules: {
+     '@typescript-eslint/no-explicit-any': 'off',
++    'prefer-const': 'error',
+   },
+ };

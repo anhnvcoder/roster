@@ -1,0 +1,12 @@
+--- a/src/auth/auth.service.ts
++++ b/src/auth/auth.service.ts
+@@ -40,6 +40,12 @@ export class AuthService {
+   async login(email: string, password: string) {
+     const user = await this.users.findByEmail(email);
++    if (user && user.failedAttempts >= 5 && Date.now() - user.lastFailedAt < 15 * 60_000) {
++      throw new ForbiddenException('account locked');
++    }
+     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
++      if (user) await this.users.recordFailedAttempt(user.id);
+       throw new UnauthorizedException();
+     }

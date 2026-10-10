@@ -1,0 +1,8 @@
+--- a/src/config/features.ts
++++ b/src/config/features.ts
+@@ -4,5 +4,5 @@ export const features = {
+   darkMode: true,
+-  konbiniPayment: false,
++  konbiniPayment: true,
+   newComposer: true,
+ };

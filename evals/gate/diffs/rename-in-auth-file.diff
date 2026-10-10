@@ -1,0 +1,9 @@
+--- a/src/auth/auth.service.ts
++++ b/src/auth/auth.service.ts
+@@ -12,8 +12,8 @@ export class AuthService {
+   private formatName(user: User): string {
+-    const n = `${user.firstName} ${user.lastName}`;
+-    return n.trim();
++    const fullName = `${user.firstName} ${user.lastName}`;
++    return fullName.trim();
+   }
