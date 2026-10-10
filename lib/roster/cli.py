@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import config, doctor, http_call, project, runner
+from . import config, doctor, evals, http_call, project, runner
 from .card import CardError
 from .config import ConfigError
 
@@ -43,6 +43,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--effort")
     p.add_argument("--json", action="store_true", help="print the whole response")
 
+    p = sub.add_parser("eval", help="score who holds a role: run its eval cases and grade them")
+    p.add_argument("role")
+    p.add_argument("--case", help="only this case")
+    p.add_argument("--trials", type=int, default=1, help="trials per case (default 1)")
+    add_override_flags(p)
+
     p = sub.add_parser("doctor", help="check CLIs, keys, providers and what the profile resolves to")
     p.add_argument("--profile", help="check this profile instead of the configured one")
     return ap
@@ -60,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
             return project.build(Path.cwd())
         if args.cmd == "remove":
             return project.remove(Path.cwd())
+        if args.cmd == "eval":
+            return evals.eval_role(args.role, args.case, args.trials, args.profile, override_of(args))
         if args.cmd == "doctor":
             return doctor.doctor(config.load(Path.cwd(), args.profile))
         if args.cmd == "ask":

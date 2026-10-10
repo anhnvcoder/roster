@@ -158,8 +158,9 @@ def execute(job: Job) -> Outcome:
     owns = job.meta.get("owns")
     if job.resolved.engine == "http":
         raise ConfigError("engine http has no tools, so it cannot work a card; use `roster ask`")
-    if not isinstance(owns, list) or not owns:
-        raise card.CardError(f"{job.card_path.name} has no `owns` list")
+    if not isinstance(owns, list):
+        raise card.CardError(f"{job.card_path.name} has no `owns` list (an empty one means: "
+                             f"only the card itself)")
     env = engines.child_env(job.cmd)
     if not shutil.which(job.cmd.argv[0], path=env.get("PATH")):
         raise ConfigError(f"'{job.cmd.argv[0]}' is not on PATH")

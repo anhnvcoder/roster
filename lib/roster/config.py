@@ -74,6 +74,7 @@ def find_project_config(start: Path) -> Path | None:
 
 def load(cwd: Path, profile: str | None = None, global_path: Path | None = None) -> Config:
     """roster.json, then the nearest .roster.json at or above `cwd`, then `--profile`."""
+    cwd = cwd.resolve()  # git reports real paths; a symlinked cwd (/var -> /private/var) must match
     data = read_json(global_path or GLOBAL_CONFIG)
     project_file = find_project_config(cwd)
     if project_file:

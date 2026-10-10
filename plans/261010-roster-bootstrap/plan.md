@@ -5,7 +5,7 @@
 ## Status
 - [x] 0 bootstrap
 - [x] 1 config · [x] 2 engines/dry-run (+ roles/, templates/, card.py kéo sớm từ bước 3–4) · [x] 3 runner · [x] 4 init/build/remove · [x] 5 ask
-- [x] 6 doctor · [ ] 7 chạy thật · [ ] 8 evals · [ ] 9 README/session/symlink
+- [x] 6 doctor · [x] 7 chạy thật (evidence/step7-*) · [x] 8 evals (dev 16/16, reviewer 3/3) · [ ] 9 README/session/symlink
 
 ## Context
 

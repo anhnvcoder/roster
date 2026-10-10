@@ -88,13 +88,13 @@ class ConfigTest(unittest.TestCase):
         w = self.world({"profile": "company"})
         cfg = w.load(cwd=w.project / "src" / "deep")
         self.assertEqual(cfg.data["profile"], "company")
-        self.assertEqual(cfg.project_root, w.project)
+        self.assertEqual(cfg.project_root, w.project.resolve())
 
     def test_without_project_config_the_root_is_cwd(self):
         w = self.world()
         cfg = w.load()
         self.assertIsNone(cfg.project_file)
-        self.assertEqual(cfg.project_root, w.project)
+        self.assertEqual(cfg.project_root, w.project.resolve())
 
     # resolution
 

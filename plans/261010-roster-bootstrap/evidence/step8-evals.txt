@@ -1,0 +1,8 @@
+$ roster eval dev
+parse-duration #1 · claude/max/sonnet:medium · score 16/16 · done · 23s · $0.11 · <tmp workspace>
+
+$ roster eval reviewer
+planted-bugs #1 · claude/max/opus:high · score 3/3 · done · 32s · $0.26 · <tmp workspace>
+    found: transfer is not atomic: src stays debited when InsufficientFunds is raised
+    found: history skips page 1: start = page * per_page with pages starting at 1
+    found: monthly_fee truncates instead of rounding half up (and goes through float)
