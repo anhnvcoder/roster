@@ -1,0 +1,31 @@
+{
+  "role": "reviewer",
+  "model": "glm",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "planted-bugs",
+      "trial": 1,
+      "at": "2026-10-10T08:58:50Z",
+      "label": "pi/openrouter/glm:high",
+      "model_id": "z-ai/glm-5.3",
+      "model_seen": "z-ai/glm-5.3",
+      "score": 3,
+      "max": 3,
+      "status": "done",
+      "seconds": 129.6,
+      "cost_usd": 0.12606552,
+      "tokens": {
+        "input": 38350,
+        "output": 13146,
+        "cache_read": 103808
+      },
+      "notes": [
+        "found: transfer is not atomic: src stays debited when InsufficientFunds is raised",
+        "found: history skips page 1: start = page * per_page with pages starting at 1",
+        "found: monthly_fee truncates instead of rounding half up (and goes through float)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-reviewer-planted-bugs-ctcueohw"
+    }
+  ]
+}

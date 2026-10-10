@@ -1,0 +1,31 @@
+{
+  "role": "reviewer",
+  "model": "kimi",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "planted-bugs",
+      "trial": 1,
+      "at": "2026-10-10T08:57:18Z",
+      "label": "pi/openrouter/kimi:high",
+      "model_id": "moonshotai/kimi-k2.7-code",
+      "model_seen": "moonshotai/kimi-k2.7-code",
+      "score": 3,
+      "max": 3,
+      "status": "done",
+      "seconds": 50.4,
+      "cost_usd": 0.0443487432,
+      "tokens": {
+        "input": 27061,
+        "output": 3604,
+        "cache_read": 78400
+      },
+      "notes": [
+        "found: transfer is not atomic: src stays debited when InsufficientFunds is raised",
+        "found: history skips page 1: start = page * per_page with pages starting at 1",
+        "found: monthly_fee truncates instead of rounding half up (and goes through float)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-reviewer-planted-bugs-03d0h7d_"
+    }
+  ]
+}

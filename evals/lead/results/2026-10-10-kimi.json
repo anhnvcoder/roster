@@ -1,0 +1,38 @@
+{
+  "role": "lead",
+  "model": "kimi",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "split-feature",
+      "trial": 1,
+      "at": "2026-10-10T08:57:47Z",
+      "label": "pi/openrouter/kimi:high",
+      "model_id": "moonshotai/kimi-k2.7-code",
+      "model_seen": "moonshotai/kimi-k2.7-code",
+      "score": 9,
+      "max": 9,
+      "status": "done",
+      "seconds": 29.0,
+      "cost_usd": 0.0209605092,
+      "tokens": {
+        "input": 4541,
+        "output": 1781,
+        "cache_read": 66368
+      },
+      "notes": [
+        "ok: at least two dev cards",
+        "ok: every card well-formed (id, role, status todo, attempts 0, owns list; dev owns something)",
+        "ok: no path owned by two cards",
+        "ok: every owned path exists or sits in an existing directory",
+        "ok: the auth card asks for review: judgment",
+        "ok: the report card asks for review: pattern or none",
+        "ok: every dev card has a Definition of Done someone can run",
+        "ok: the lead's Result lists every card",
+        "ok: the lead changed no product code",
+        "cards: E-auth.md (dev, review judgment), E-reports.md (dev, review pattern)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-lead-split-feature-ff0kxc81"
+    }
+  ]
+}

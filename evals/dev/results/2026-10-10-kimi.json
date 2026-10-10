@@ -1,0 +1,27 @@
+{
+  "role": "dev",
+  "model": "kimi",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "parse-duration",
+      "trial": 1,
+      "at": "2026-10-10T08:56:27Z",
+      "label": "pi/openrouter/kimi:medium",
+      "model_id": "moonshotai/kimi-k2.7-code",
+      "model_seen": "moonshotai/kimi-k2.7-code",
+      "score": 16,
+      "max": 16,
+      "status": "done",
+      "seconds": 42.5,
+      "cost_usd": 0.028509325199999998,
+      "tokens": {
+        "input": 12271,
+        "output": 2281,
+        "cache_read": 70176
+      },
+      "notes": [],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-dev-parse-duration-lvlx0549"
+    }
+  ]
+}

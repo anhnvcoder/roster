@@ -1,0 +1,38 @@
+{
+  "role": "lead",
+  "model": "deepseek",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "split-feature",
+      "trial": 1,
+      "at": "2026-10-10T08:57:19Z",
+      "label": "pi/openrouter/deepseek:high",
+      "model_id": "deepseek/deepseek-v4.1-flash",
+      "model_seen": "deepseek/deepseek-v4.1-flash",
+      "score": 9,
+      "max": 9,
+      "status": "done",
+      "seconds": 44.8,
+      "cost_usd": 0.017371343999999997,
+      "tokens": {
+        "input": 41088,
+        "output": 3543,
+        "cache_read": 132224
+      },
+      "notes": [
+        "ok: at least two dev cards",
+        "ok: every card well-formed (id, role, status todo, attempts 0, owns list; dev owns something)",
+        "ok: no path owned by two cards",
+        "ok: every owned path exists or sits in an existing directory",
+        "ok: the auth card asks for review: judgment",
+        "ok: the report card asks for review: pattern or none",
+        "ok: every dev card has a Definition of Done someone can run",
+        "ok: the lead's Result lists every card",
+        "ok: the lead changed no product code",
+        "cards: account-lockout.md (dev, review judgment), csv-report.md (dev, review pattern)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-lead-split-feature-edq4wcpu"
+    }
+  ]
+}

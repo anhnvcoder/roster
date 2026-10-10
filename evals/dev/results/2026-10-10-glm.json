@@ -1,0 +1,27 @@
+{
+  "role": "dev",
+  "model": "glm",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "parse-duration",
+      "trial": 1,
+      "at": "2026-10-10T08:56:40Z",
+      "label": "pi/openrouter/glm:medium",
+      "model_id": "z-ai/glm-5.3",
+      "model_seen": "z-ai/glm-5.3",
+      "score": 16,
+      "max": 16,
+      "status": "done",
+      "seconds": 53.8,
+      "cost_usd": 0.07134392,
+      "tokens": {
+        "input": 30156,
+        "output": 3459,
+        "cache_read": 99328
+      },
+      "notes": [],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-dev-parse-duration-78n4r_oq"
+    }
+  ]
+}

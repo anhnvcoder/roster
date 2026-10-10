@@ -1,0 +1,38 @@
+{
+  "role": "lead",
+  "model": "glm",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "split-feature",
+      "trial": 1,
+      "at": "2026-10-10T08:59:14Z",
+      "label": "pi/openrouter/glm:high",
+      "model_id": "z-ai/glm-5.3",
+      "model_seen": "z-ai/glm-5.3",
+      "score": 9,
+      "max": 9,
+      "status": "done",
+      "seconds": 23.5,
+      "cost_usd": 0.035953639999999995,
+      "tokens": {
+        "input": 12899,
+        "output": 1880,
+        "cache_read": 68736
+      },
+      "notes": [
+        "ok: at least two dev cards",
+        "ok: every card well-formed (id, role, status todo, attempts 0, owns list; dev owns something)",
+        "ok: no path owned by two cards",
+        "ok: every owned path exists or sits in an existing directory",
+        "ok: the auth card asks for review: judgment",
+        "ok: the report card asks for review: pattern or none",
+        "ok: every dev card has a Definition of Done someone can run",
+        "ok: the lead's Result lists every card",
+        "ok: the lead changed no product code",
+        "cards: T-lockout.md (dev, review judgment), T-report-csv.md (dev, review pattern)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-lead-split-feature-igs2hdy9"
+    }
+  ]
+}

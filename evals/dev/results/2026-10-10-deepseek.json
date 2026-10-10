@@ -1,0 +1,27 @@
+{
+  "role": "dev",
+  "model": "deepseek",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "parse-duration",
+      "trial": 1,
+      "at": "2026-10-10T08:56:07Z",
+      "label": "pi/openrouter/deepseek:medium",
+      "model_id": "deepseek/deepseek-v4.1-flash",
+      "model_seen": "deepseek/deepseek-v4.1-flash",
+      "score": 16,
+      "max": 16,
+      "status": "done",
+      "seconds": 24.6,
+      "cost_usd": 0.011002955999999998,
+      "tokens": {
+        "input": 15249,
+        "output": 4626,
+        "cache_read": 146176
+      },
+      "notes": [],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-dev-parse-duration-sllwfjl2"
+    }
+  ]
+}

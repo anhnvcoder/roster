@@ -1,0 +1,31 @@
+{
+  "role": "reviewer",
+  "model": "deepseek",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "planted-bugs",
+      "trial": 1,
+      "at": "2026-10-10T08:56:34Z",
+      "label": "pi/openrouter/deepseek:high",
+      "model_id": "deepseek/deepseek-v4.1-flash",
+      "model_seen": "deepseek/deepseek-v4.1-flash",
+      "score": 3,
+      "max": 3,
+      "status": "done",
+      "seconds": 26.0,
+      "cost_usd": 0.009690119999999998,
+      "tokens": {
+        "input": 15414,
+        "output": 3668,
+        "cache_read": 110720
+      },
+      "notes": [
+        "found: transfer is not atomic: src stays debited when InsufficientFunds is raised",
+        "found: history skips page 1: start = page * per_page with pages starting at 1",
+        "found: monthly_fee truncates instead of rounding half up (and goes through float)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-reviewer-planted-bugs-d0vy8l9f"
+    }
+  ]
+}
