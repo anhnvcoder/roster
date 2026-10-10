@@ -202,7 +202,9 @@ moved. A card back from `blocked` keeps its seat: it asked a question, nobody di
 and kept separate because Jev reads a question that bundles several judgments too literally. When
 a dev card ends `done`, roster sends the diff of its owned paths (plus new files) to that model
 and writes `review: judgment` or `review: pattern` with the highest probability and its risk
-(`review_on`) into the card, and onto the summary
+(`review_on`) into the card, and onto the summary. A project adds its own risks or drops one in
+its `.roster.json`, e.g. `"gate": {"questions": {"privacy": "Does this change expose personal
+data: …?", "facts": null}}`; check a new question with `roster eval gate` and labelled cards
 line. The gate obeys `allow_providers` like everything else: in a client project that only
 allows `claude-sub` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
 A probability inside `review.borderline` (0.35–0.65) is reviewed as judgment.

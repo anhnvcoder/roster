@@ -44,8 +44,10 @@ def owned_diff(root: Path, owns: list[str]) -> str:
 
 
 def ask(settings: dict, r: config.Resolved, state: str) -> tuple[float, str, dict]:
-    """The highest yes-probability over the gate's questions, which risk it is, and the response."""
-    questions = {name: {"type": "noul", "instructions": text} for name, text in settings["questions"].items()}
+    """The highest yes-probability over the gate's questions, which risk it is, and the response.
+    A project drops a question it has no use for by setting it to null in its .roster.json."""
+    questions = {name: {"type": "noul", "instructions": text}
+                 for name, text in settings["questions"].items() if text}
     resp = http_call.send(http_call.build_request(r, "", state, questions), os.environ, timeout=60)
     p, risk = max((resp["answers"][name]["noul"], name) for name in questions)
     return p, risk, resp

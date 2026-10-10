@@ -16,10 +16,12 @@ class FakeDecisions(BaseHTTPRequestHandler):
     or one per question name), remembering each state."""
     p = 0.02
     states: list = []
+    asked: list = []
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FakeDecisions.states.append(body["state"])
+        FakeDecisions.asked.append(list(body["questions"]))
         p = FakeDecisions.p
         answers = {q: {"type": "noul", "noul": p.get(q, 0.01) if isinstance(p, dict) else p} for q in body["questions"]}
         data = json.dumps({"answers": answers,
@@ -96,6 +98,15 @@ class GateTest(RunnerBase):
         _, out, _ = self.run_card("silent")
         self.assertNotIn("gate", out)
         self.assertEqual(FakeDecisions.states, [])
+
+    def test_a_project_adds_its_own_risks_and_drops_others(self):
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["gate"]["questions"].update({"money": None, "privacy": "Does it expose personal data?"})
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        FakeDecisions.p = {"privacy": 0.93}
+        _, out, _ = self.run_card("done")
+        self.assertEqual(FakeDecisions.asked[-1], ["auth", "privacy"])
+        self.assertIn("review judgment (jev 0.93 privacy)", out)
 
     def test_gate_command_and_no_change(self):
         cfg = config.load(self.w.project)
