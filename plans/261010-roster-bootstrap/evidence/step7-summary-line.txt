@@ -1,1 +1,0 @@
-T-1 dev claude/max/sonnet:medium → done · reply ok · owns ok · 18s · $0.10 · .roster/runs/r1/logs/T-1.log
