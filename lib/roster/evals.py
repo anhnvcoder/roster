@@ -325,10 +325,39 @@ def label(cfg: config.Config, card_path: Path, gate_label: str | None, tier: str
             raise ConfigError(f"tier '{tier}' is not in tiers")
         directory = local_dir(cfg, "staffing")
         (directory / "cards").mkdir(parents=True, exist_ok=True)
-        shutil.copy(card_path, directory / "cards" / f"{cid}.md")
+        (directory / "cards" / f"{cid}.md").write_text(before_work(card_path.read_text(encoding="utf-8")),
+                                                       encoding="utf-8")
         _set_label(directory, cid, tier)
         out(f"staffing case {cid}: {tier} → {directory}")
     return 0
+
+
+ROSTER_FIELDS = ("staffing", "tier_used", "review", "review_p")
+
+
+def before_work(text: str) -> str:
+    """A card as the staffing model saw it before any work: no fix-round findings, an empty
+    Result and Blockers, status todo, attempts 0, and none of the fields roster wrote, so a
+    labelled case is the decision as it was, not one made easier by what happened after."""
+    lines = text.split("\n")
+    end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    head = []
+    for line in lines[1:end]:
+        key = line.split(":", 1)[0]
+        if key in ROSTER_FIELDS:
+            continue
+        head.append("status: todo" if key == "status" else "attempts: 0" if key == "attempts" else line)
+    body, keep = [], True
+    for line in lines[end + 1:]:
+        if line.startswith("## "):
+            keep = not line.startswith("## Fix round")
+            if keep and line.strip() in ("## Result", card.BLOCKERS):
+                body += [line, ""]
+                keep = False
+                continue
+        if keep:
+            body.append(line)
+    return "\n".join(["---", *head, "---", *body]).rstrip("\n") + "\n"
 
 
 def _set_label(directory: Path, name: str, value) -> None:

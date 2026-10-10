@@ -54,7 +54,7 @@
   },
   "gate": {
     "model": "jev",
-    "question": "Does this change touch authentication or authorization, infrastructure or deployment, database schema or data migrations, money or payments, or deletion of data?",
+    "question": "Does this change touch authentication or authorization, infrastructure or deployment, database schema or data migrations, money or payments, or deletion of data, or does it write factual claims (facts, figures, claims about real products, people or companies) that will be published?",
     "threshold": 0.5
   },
   "staffing": {
