@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import unittest
 from pathlib import Path
@@ -28,9 +29,11 @@ class EngineTest(unittest.TestCase):
 
     def test_claude_on_subscription_removes_every_api_credential(self):
         cmd = self.build("claude", "max", "sonnet", "medium")
+        settings = cmd.argv[cmd.argv.index("--settings") + 1]
         self.assertEqual(cmd.argv, [
             "claude", "-p", "--model", "sonnet", "--effort", "medium",
-            "--permission-mode", "bypassPermissions", "--output-format", "stream-json", "--verbose",
+            "--permission-mode", "bypassPermissions", "--settings", settings,
+            "--output-format", "stream-json", "--verbose",
             "--append-system-prompt-file", str(PROMPT_FILE), f"Card: {CARD}"])
         self.assertEqual(cmd.env_unset, ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"])
         self.assertEqual(cmd.env_set, {})
@@ -41,6 +44,40 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(cmd.env_unset, ["ANTHROPIC_API_KEY"])
         self.assertEqual(cmd.env_set, {"ANTHROPIC_BASE_URL": "https://gw/claude",
                                        "ANTHROPIC_AUTH_TOKEN": "$GW_KEY"})
+
+    def settings_of(self, cmd):
+        return json.loads(cmd.argv[cmd.argv.index("--settings") + 1])
+
+    def test_claude_worker_is_sandboxed_and_cannot_touch_git_history(self):
+        settings = self.settings_of(self.build("claude", "max", "sonnet"))
+        self.assertEqual(settings["permissions"]["deny"], [
+            "Bash(git commit *)", "Bash(git push *)", "Bash(git reset *)", "Bash(git rebase *)"])
+        self.assertEqual(settings["sandbox"], {"enabled": True, "allowUnsandboxedCommands": False,
+                                               "failIfUnavailable": True,
+                                               "network": {"allowLocalBinding": True}})
+
+    def test_sandbox_can_be_turned_off_for_a_role_but_git_stays_denied(self):
+        data = config.deep_merge(self.data, {"profiles": {"default": {"overrides": {"dev": {"sandbox": False}}}}})
+        r = config.resolve(data, "dev")
+        cmd = engines.build(r, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE,
+                            last_message=LAST)
+        self.assertNotIn("sandbox", self.settings_of(cmd))
+        self.assertIn("permissions", self.settings_of(cmd))
+        self.assertTrue(config.resolve(data, "lead").sandbox)
+        codex = config.resolve(data, "dev", {"engine": "codex", "provider": "company-codex", "model": "sol"})
+        argv = engines.build(codex, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE,
+                             last_message=LAST).argv
+        self.assertNotIn("workspace-write", argv)
+
+    def test_budget_comes_from_the_profile(self):
+        self.assertNotIn("--max-budget-usd", self.build("claude", "max", "opus").argv)
+        data = config.deep_merge(self.data, {"profiles": {"default": {"max_budget_usd": 5,
+                                                                      "overrides": {"lead": {"max_budget_usd": 8}}}}})
+        for role, budget in (("dev", "5"), ("lead", "8")):
+            r = config.resolve(data, role)
+            argv = engines.build(r, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE,
+                                 last_message=LAST).argv
+            self.assertEqual(argv[argv.index("--max-budget-usd") + 1], budget)
 
     def test_claude_without_effort_passes_no_effort_flag(self):
         r = config.resolve(config.deep_merge(self.data, {"profile": "company"}), "dev")
@@ -53,8 +90,9 @@ class EngineTest(unittest.TestCase):
         cmd = self.build("codex", "company-codex", "sol")
         self.assertEqual(cmd.argv, [
             "codex", "exec", "-C", "/proj", "--skip-git-repo-check", "-m", "gpt-sol",
-            "-c", 'model_reasoning_effort="high"', "-c", 'model_provider="gw"',
-            "--json", "-o", str(LAST), "-"])
+            "-c", 'model_reasoning_effort="high"',
+            "-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true",
+            "-c", 'model_provider="gw"', "--json", "-o", str(LAST), "-"])
         self.assertEqual(cmd.stdin, f"ROLE PROMPT\n\nCard: {CARD}\n")
         self.assertEqual((cmd.env_set, cmd.env_unset), ({}, []))
 

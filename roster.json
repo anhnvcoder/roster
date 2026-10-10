@@ -44,6 +44,8 @@
   },
   "profiles": {
     "default": {
+      "sandbox": true,
+      "max_budget_usd": 5,
       "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
       "fallback": {
@@ -59,6 +61,8 @@
       }
     },
     "company": {
+      "sandbox": true,
+      "max_budget_usd": 5,
       "judgment": {"engine": "claude", "provider": "company", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "company", "model": "sonnet", "effort": "medium"},
       "overrides": {

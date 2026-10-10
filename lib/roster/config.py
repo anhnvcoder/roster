@@ -41,6 +41,8 @@ class Resolved:
     effort: str | None
     fallbacks: list["Resolved"] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    sandbox: bool = True
+    max_budget_usd: float | None = None
 
     @property
     def label(self) -> str:
@@ -202,6 +204,9 @@ def resolve(data: dict, role: str, override: dict | None = None, tags: list[str]
     if missing:
         raise ConfigError(f"role '{role}' in profile '{profile}' is missing {', '.join(missing)}")
     explicit = bool((override or {}).get("model"))
+    # limits for the role: its entry, else the profile, else sandbox on and no budget cap
+    limits = {"sandbox": entry.get("sandbox", entries.get("sandbox", True)),
+              "max_budget_usd": entry.get("max_budget_usd", entries.get("max_budget_usd"))}
     steps = [entry["model"], *entries.get("fallback", {}).get(entry["model"], [])]
     usable: list[Resolved] = []
     skipped: list[str] = []
@@ -222,7 +227,8 @@ def resolve(data: dict, role: str, override: dict | None = None, tags: list[str]
                 raise
             skipped.append(f"{name}: {exc}")
             continue
-        usable.append(Resolved(role, profile, engine, provider, cfg, model, model_id, entry.get("effort")))
+        usable.append(Resolved(role, profile, engine, provider, cfg, model, model_id, entry.get("effort"),
+                               **limits))
     if not usable:
         raise ConfigError(f"no usable model for role '{role}': {'; '.join(skipped)}; "
                           f"pass --model to choose one")

@@ -6,6 +6,7 @@ a reference, filled from the environment only when the process starts.
 """
 from __future__ import annotations
 
+import json
 import os
 import shlex
 from dataclasses import dataclass, field
@@ -17,6 +18,22 @@ from . import http_call
 # Always removed for claude workers: in `claude -p` an ANTHROPIC_API_KEY in the environment wins
 # over the subscription login, so a worker would silently bill an API key instead of Max.
 CLAUDE_AUTH_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
+
+# Workers never change git history. Deny rules hold even under bypassPermissions; they match
+# plain invocations only (`git -C x push` slips past), so the runner also checks HEAD itself.
+GIT_DENY = ["Bash(git commit *)", "Bash(git push *)", "Bash(git reset *)", "Bash(git rebase *)"]
+
+# Bash runs in Claude Code's sandbox: writes only inside the project (and temp), localhost still
+# reachable for local databases, and no escape hatch to run a command outside it.
+CLAUDE_SANDBOX = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUnavailable": True,
+                  "network": {"allowLocalBinding": True}}
+
+
+def claude_settings(r: Resolved) -> str:
+    settings: dict = {"permissions": {"deny": GIT_DENY}}
+    if r.sandbox:
+        settings["sandbox"] = CLAUDE_SANDBOX
+    return json.dumps(settings, separators=(",", ":"))
 
 
 @dataclass
@@ -44,8 +61,11 @@ def claude(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
     cmd = Command(["claude", "-p", "--model", r.model_id])
     if r.effort:
         cmd.argv += ["--effort", r.effort]
-    cmd.argv += ["--permission-mode", "bypassPermissions", "--output-format", "stream-json",
-                 "--verbose", "--append-system-prompt-file", str(prompt_file), card_message(card)]
+    if r.max_budget_usd:
+        cmd.argv += ["--max-budget-usd", str(r.max_budget_usd)]
+    cmd.argv += ["--permission-mode", "bypassPermissions", "--settings", claude_settings(r),
+                 "--output-format", "stream-json", "--verbose",
+                 "--append-system-prompt-file", str(prompt_file), card_message(card)]
     base_url = r.provider_cfg.get("base_url")
     if base_url:
         cmd.env_unset = ["ANTHROPIC_API_KEY"]
@@ -61,6 +81,9 @@ def codex(r: Resolved, *, project: Path, card: Path, prompt: str, prompt_file: P
     cmd = Command(["codex", "exec", "-C", str(project), "--skip-git-repo-check", "-m", r.model_id])
     if r.effort:
         cmd.argv += ["-c", f'model_reasoning_effort="{r.effort}"']
+    if r.sandbox:
+        # writes confined to the project; network left on so tests can reach local databases
+        cmd.argv += ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"]
     cmd.argv += ["-c", f'model_provider="{r.provider_cfg["codex_provider"]}"', "--json",
                  "-o", str(last_message), "-"]
     # codex exec has no system-prompt flag: the role prompt and the card line go in on stdin

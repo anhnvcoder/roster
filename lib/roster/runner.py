@@ -160,6 +160,18 @@ def show(job: Job, out=print) -> None:
         out(f"# warning: {job.card_id} has used its {MAX_ATTEMPTS - 1} fix rounds; a real run will refuse")
     if r.engine == "http":
         out("# note: engine http has no tools, so `run` only dry-runs it; use `roster ask`")
+    for note in limit_notes(r):
+        out(f"# note: {note}")
+
+
+def limit_notes(r: Resolved) -> list[str]:
+    """What the role's limits cannot do on its engine."""
+    notes = []
+    if r.engine == "pi":
+        notes.append("pi has no sandbox or permission system: this worker can write anywhere")
+    if r.max_budget_usd and r.engine not in ("claude", "http"):
+        notes.append(f"engine {r.engine} has no budget cap; max_budget_usd is not applied")
+    return notes
 
 
 def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
@@ -220,7 +232,7 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     paths.log.parent.mkdir(parents=True, exist_ok=True)
     card.set_fields(job.card_path, {"status": "doing", "attempts": attempts_of(job.meta) + 1,
                                     "updated": card.now_utc()})
-    before = snapshot(root)
+    before, head_before = snapshot(root), head_of(root)
     started = time.monotonic()
     r, cmd, hops, reason = job.resolved, job.cmd, [], None
     paths.log.write_text(f"# roster run {job.role} {card_rel} · {r.label} (profile {r.profile}) · "
@@ -237,6 +249,9 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
         if card.read(job.card_path)[0].get("status") in FINISHED:
             break
         segment = paths.log.read_bytes()[offset:].decode("utf-8", errors="replace")
+        if budget_reached(segment):  # another model would spend the same money: no fallback
+            reason = f"budget{f' ${r.max_budget_usd}' if r.max_budget_usd else ''} reached"
+            break
         reason = failure_reason(segment, read_output(r.engine, segment, paths.last_message).reply)
         if reason is None or not fallback:
             break
@@ -255,7 +270,7 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
             log.write(f"\n# fallback: {r.label} → {nxt.label} · reason: {reason}\n")
         r, (cmd, env) = nxt, plan
     seconds = time.monotonic() - started
-    after = snapshot(root)
+    after, head_after = snapshot(root), head_of(root)
 
     meta, _ = card.read(job.card_path)
     status = meta.get("status")
@@ -274,6 +289,11 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
         owns_note = f"OUTSIDE owns: {', '.join(outside)}"
     else:
         owns_note = "owns ok"
+    if before is not None and head_after != head_before:
+        card.add_blocker(job.card_path, f"roster: the worker changed git history "
+                                        f"(HEAD {head_before[:8] or 'none'} → {head_after[:8] or 'none'})")
+        status = "failed"
+        owns_note += " · HEAD MOVED"
     # a model does not know the time; the card gets the real one
     card.set_fields(job.card_path, {"status": status, "updated": card.now_utc()})
 
@@ -283,14 +303,24 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
                    seconds, output, hops)
 
 
+def head_of(root: Path) -> str:
+    """The commit HEAD points at ("" when there is none, or outside git)."""
+    proc = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=root,
+                          capture_output=True, text=True)
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
 def snapshot(root: Path) -> dict[str, str] | None:
-    """Content hash of every file git sees as changed or untracked, by path relative to `root`.
-    None outside a git work tree."""
+    """A fingerprint of every file git sees as changed or untracked (content hash), and of every
+    ignored file such as .env (size and mtime), by path relative to `root`. Ignored directories
+    (node_modules/, build output) are left out. None outside a git work tree."""
     try:
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=root, capture_output=True,
                              text=True, check=True).stdout.strip()
         raw = subprocess.run(["git", "status", "--porcelain", "-z", "-uall"], cwd=root,
                              capture_output=True, check=True).stdout
+        ignored = subprocess.run(["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+                                  "--directory"], cwd=root, capture_output=True, check=True).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
         return None
     entries = raw.split(b"\0")
@@ -308,6 +338,10 @@ def snapshot(root: Path) -> dict[str, str] | None:
         path = Path(top) / name
         key = os.path.relpath(path, root)
         result[key] = hashlib.sha1(path.read_bytes()).hexdigest() if path.is_file() else "-"
+    for name in ignored.decode().split("\0"):
+        if name and not name.endswith("/") and not name.startswith(".roster/"):
+            stat = (root / name).lstat()
+            result[name] = f"{stat.st_size}:{stat.st_mtime_ns}"
     return result
 
 
@@ -391,6 +425,10 @@ API_ERROR = re.compile(r"api error|internal server error|overloaded|service unav
                        r"\b5\d\d\b|connection (error|refused|reset)", re.I)
 REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help|assist|do|comply|"
                      r"provide|continue)|i won'?t (help|assist|do|provide)|sorry, (but )?i can)", re.I)
+
+
+def budget_reached(segment: str) -> bool:
+    return any(e.get("subtype") == "error_max_budget_usd" for e in _events(segment))
 
 
 def failure_reason(segment: str, reply: str) -> str | None:

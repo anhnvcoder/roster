@@ -5,7 +5,7 @@ with a fixed prompt in `roles/`. Who plays the role is config: an **engine** (th
 **provider** (where the call goes), a **model** and an **effort**. Changing who does a job means
 editing `roster.json`, not a prompt, and `roster eval` tells you who should.
 
-Python 3.11+, standard library only.
+Python 3.11+ (`bin/roster` refuses older versions), standard library only.
 
 ```bash
 ln -s ~/Dev/anhnv/tools/roster/bin/roster ~/.local/bin/roster
@@ -122,6 +122,24 @@ means "unsure", not "a bit".
 Blockers / Questions. Every worker gets `templates/worker-rules.md` after its role prompt.
 roster decides what code can: it sets `status`, `attempts` and `updated`, fails a card the worker
 left unfinished or that changed files outside `owns` (git), and refuses a fourth run of a card.
+
+## What a worker may do
+
+- **claude:** `bypassPermissions` (nobody is there to approve), but every worker gets deny rules
+  for `git commit/push/reset/rebase` (they hold in bypass mode) and, unless the profile or role
+  sets `"sandbox": false`, Claude Code's Bash sandbox: writes only inside the project and temp,
+  localhost still reachable for local databases, no retry outside the sandbox. The sandbox
+  covers shell commands only, not the Edit/Write tools; in a probe on 2026-10-10 it did not
+  block outbound HTTPS either.
+- **codex:** with sandbox on, `-s workspace-write` with network access (for local databases);
+  otherwise whatever `~/.codex/config.toml` says.
+- **pi:** has no sandbox or permission system; `doctor` and `--dry-run` say so.
+- **Every engine, checked by roster after the run:** files changed outside `owns` — tracked,
+  untracked and ignored files such as `.env` (ignored directories like `node_modules/` are not
+  watched) — and a moved HEAD (a commit, reset or checkout) fail the card.
+- **Budget:** `"max_budget_usd"` in the profile (default 5) or on a role becomes
+  `--max-budget-usd` for claude, an estimate that on Max measures quota rather than money.
+  Reaching it fails the card without falling back. codex and pi have no equivalent.
 
 ## Fallback and guarded models
 

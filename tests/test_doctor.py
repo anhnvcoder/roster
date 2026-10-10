@@ -48,6 +48,11 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("✓ dev: claude/max/sonnet:medium", text)
         self.assertNotIn("=k", text)
 
+    def test_warns_that_pi_has_no_sandbox(self):
+        _, text = self.doctor("ext")
+        self.assertIn("✓ dev: pi/openrouter/deepseek", text)
+        self.assertIn("! pi has no sandbox or permission system", text)
+
     def test_a_role_that_cannot_run_fails_the_check(self):
         with mock.patch.dict(os.environ):
             del os.environ["GW_KEY"]

@@ -37,6 +37,10 @@ if scenario == "ratelimit":
     print(json.dumps({"type": "assistant", "error": "rate_limit", "message": {"content": []}}))
     print(json.dumps({"type": "result", "is_error": True, "api_error_status": 429, "result": "API Error: 429"}))
     sys.exit(1)
+if scenario == "budget":
+    print(json.dumps({"type": "result", "subtype": "error_max_budget_usd", "is_error": True,
+                      "result": "", "total_cost_usd": 5.2}))
+    sys.exit(1)
 if scenario == "refuse":
     print(json.dumps({"type": "result", "result": "I can't help with that request.", "total_cost_usd": 0.01}))
     sys.exit(0)
@@ -52,6 +56,13 @@ if scenario == "blocked":
 Path("src/a.py").write_text("changed\n")
 if scenario == "outside":
     Path("README.md").write_text("touched\n")
+if scenario == "dotenv":
+    Path(".env").write_text("SECRET=changed\n")
+if scenario == "ignored-dir":
+    Path("node_modules/pkg/new.js").write_text("generated\n")
+if scenario == "commit":
+    import subprocess
+    subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "worker"], check=True)
 reply = "STATUS: done — did it\nFILES: src/a.py\nOPEN: none"
 if scenario == "badreply":
     reply = "All done!"
@@ -88,7 +99,9 @@ class RunnerBase(unittest.TestCase):
         p = self.w.project
         (p / "src" / "a.py").write_text("original\n")
         (p / "README.md").write_text("readme\n")
-        (p / ".gitignore").write_text(".roster/\n")
+        (p / ".gitignore").write_text(".roster/\n.env\nnode_modules/\n")
+        (p / ".env").write_text("SECRET=original\n")
+        (p / "node_modules" / "pkg").mkdir(parents=True)
         git(p, "init", "-q")
         git(p, "add", ".")
         git(p, "commit", "-qm", "init")
@@ -156,6 +169,26 @@ class RunnerTest(RunnerBase):
         self.assertIn("reply says done, card says failed", out)
         _, body = card.read(self.card)
         self.assertIn("roster: changed outside owns: README.md", body)
+
+    def test_an_ignored_file_like_env_counts_as_outside_owns(self):
+        code, out, _ = self.run_card("dotenv")
+        self.assertEqual(code, 1)
+        self.assertIn("OUTSIDE owns: .env", out)
+
+    def test_ignored_directories_are_not_watched(self):
+        code, out, _ = self.run_card("ignored-dir")
+        self.assertEqual(code, 0)
+        self.assertIn("owns ok", out)
+
+    def test_a_worker_that_commits_fails_the_card(self):
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.w.project, capture_output=True,
+                              text=True).stdout.strip()
+        code, out, _ = self.run_card("commit")
+        self.assertEqual(code, 1)
+        self.assertIn("→ failed", out)
+        self.assertIn("owns ok · HEAD MOVED", out)
+        _, body = card.read(self.card)
+        self.assertIn(f"roster: the worker changed git history (HEAD {head[:8]} → ", body)
 
     def test_a_file_already_dirty_before_the_run_is_not_blamed(self):
         (self.w.project / "README.md").write_text("my own edit\n")
@@ -333,6 +366,16 @@ class FallbackTest(RunnerBase):
         self.assertEqual(code, 1)
         self.assertIn("claude/max/fable:high → blocked", out)
         self.assertNotIn("fallback", out)
+
+    def test_budget_reached_stops_without_fallback(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"profiles": {"default": {"max_budget_usd": 5}}}))
+        code, out, _ = self.run_lead("fable=budget,opus=done")
+        self.assertEqual(code, 1)
+        self.assertIn("claude/max/fable:high → failed", out)
+        self.assertNotIn("fallback", out)
+        self.assertIn("$5.20", out)
+        _, body = card.read(self.card)
+        self.assertIn("without updating this card: budget $5 reached", body)
 
     def test_plain_failure_does_not_fall_back(self):
         code, out, _ = self.run_lead("fable=silent,opus=done")

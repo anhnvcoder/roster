@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import config, engines, http_call
+from . import config, engines, http_call, runner
 from .config import Config, ConfigError
 
 CLIS = ("claude", "codex", "pi")
@@ -108,6 +108,8 @@ def doctor(cfg: Config, out=print) -> int:
         problems += bool(issues)
         out(f"  {'✗' if issues else '✓'} {role}: {r.label}" + (f" — {', '.join(issues)}" if issues else ""))
         out("    " + engines.render(cmd).replace("\n", "\n    "))
+        for note in runner.limit_notes(r):
+            out(f"    ! {note}")
         if r.fallbacks:
             out(f"    fallback: {' → '.join(f.label for f in r.fallbacks)}")
         for note in r.skipped:
