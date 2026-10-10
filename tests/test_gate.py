@@ -12,14 +12,17 @@ from tests.test_runner import RunnerBase
 
 
 class FakeDecisions(BaseHTTPRequestHandler):
-    """POST /decisions: answers the gate's yes/no question with `p`, remembering each state."""
+    """POST /decisions: answers each of the gate's yes/no questions with `p` (one number for all,
+    or one per question name), remembering each state."""
     p = 0.02
     states: list = []
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FakeDecisions.states.append(body["state"])
-        data = json.dumps({"answers": {"answer": {"type": "noul", "noul": FakeDecisions.p}},
+        p = FakeDecisions.p
+        answers = {q: {"type": "noul", "noul": p.get(q, 0.01) if isinstance(p, dict) else p} for q in body["questions"]}
+        data = json.dumps({"answers": answers,
                            "model": body["model"], "usage": {"input_tokens": 300, "output_tokens": 20}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -48,7 +51,7 @@ class GateTest(RunnerBase):
         self.settings = {
             "providers": {"decide": {"api": "decisions", "base_url": f"http://127.0.0.1:{self.server.server_address[1]}",
                                      "key_env": "OR_KEY", "models": {"jev": "typesafe/jev-x"}}},
-            "gate": {"model": "jev", "question": "Does it touch auth?", "threshold": 0.5}}
+            "gate": {"model": "jev", "questions": {"auth": "Does it touch auth?", "money": "Does it touch money?"}, "threshold": 0.5}}
         self.write_settings()
         env = mock.patch.dict(os.environ, {"OR_KEY": "or-secret"})
         env.start()
@@ -60,14 +63,15 @@ class GateTest(RunnerBase):
     def test_a_low_risk_change_gets_a_pattern_review(self):
         code, out, _ = self.run_card("done")
         self.assertEqual(code, 0)
-        self.assertTrue(out.rstrip().endswith("· review pattern (jev 0.02)"), out)
+        self.assertTrue(out.rstrip().endswith("· review pattern (jev 0.02 money)"), out)
         self.assertEqual((self.meta()["review"], self.meta()["review_p"]), ("pattern", "0.02"))
         self.assertIn("-original\n+changed", FakeDecisions.states[0])
 
     def test_a_risky_change_gets_a_judgment_review(self):
-        FakeDecisions.p = 0.97
+        FakeDecisions.p = {"auth": 0.97, "money": 0.1}
         _, out, _ = self.run_card("done")
-        self.assertIn("review judgment (jev 0.97)", out)
+        self.assertIn("review judgment (jev 0.97 auth)", out)
+        self.assertEqual(card.read(self.card)[0]["review_on"], "auth")
         self.assertEqual(self.meta()["review"], "judgment")
 
     def test_new_untracked_files_are_part_of_the_diff(self):
@@ -100,7 +104,7 @@ class GateTest(RunnerBase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(["gate", str(self.card)]), 0)
-        self.assertEqual(out.getvalue(), "review pattern (jev 0.02)\n")
+        self.assertEqual(out.getvalue(), "review pattern (jev 0.02 money)\n")
         self.assertEqual(card.read(self.card)[0]["review"], "pattern")
 
     def test_no_gate_in_config_means_no_gate(self):
@@ -119,7 +123,8 @@ class KeywordDecisions(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         p = 0.9 if any(k in body["state"] for k in ("auth", "payment", "DROP")) else 0.1
-        data = json.dumps({"answers": {"answer": {"type": "noul", "noul": p}}, "model": body["model"],
+        answers = {q: {"type": "noul", "noul": p} for q in body["questions"]}
+        data = json.dumps({"answers": answers, "model": body["model"],
                            "usage": {"input_tokens": 100, "output_tokens": 20, "cost": 0.00001}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -153,7 +158,7 @@ class GateEvalTest(unittest.TestCase):
         (base / "roster.json").write_text(json.dumps({
             "providers": {"decide": {"api": "decisions", "base_url": f"http://127.0.0.1:{server.server_address[1]}",
                                      "key_env": "OR_KEY", "models": {"jev": "typesafe/jev-x"}}},
-            "gate": {"model": "jev", "question": "risky?", "threshold": 0.5}}))
+            "gate": {"model": "jev", "questions": {"risky": "risky?"}, "threshold": 0.5}}))
         for patch in (mock.patch.object(evals, "GATE_DIR", base / "gate"),
                       mock.patch.object(evals, "RESULTS_ROOT", base / "results"),
                       mock.patch.object(config, "GLOBAL_CONFIG", base / "roster.json"),

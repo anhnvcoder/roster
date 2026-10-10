@@ -39,8 +39,9 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
             found.append((meta["review"], "gate"))
         else:
             borderline = low <= p <= high
+            on = f" {meta['review_on']}" if meta.get("review_on") else ""
             found.append(("judgment" if borderline else meta["review"],
-                          f"gate {p:.2f}" + (" is borderline" if borderline else "")))
+                          f"gate {p:.2f}{on}" + (" is borderline" if borderline else "")))
     lead = LEAD_DECISION.search(body)
     if lead:
         found.append((lead.group(1).lower(), "card"))

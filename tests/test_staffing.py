@@ -11,7 +11,8 @@ from tests.test_runner import RunnerBase
 
 
 class FakeStaffing(BaseHTTPRequestHandler):
-    """Picks a tier from words in the card: EXPERT → expert, MIGRATION → senior, else junior."""
+    """Picks a tier from words in the card: EXPERT → expert, MIGRATION → senior, else junior; with
+    SPLIT in the card, junior when the tiers come in order and mid when they come reversed."""
     seen: list = []
 
     def do_POST(self):
@@ -19,8 +20,11 @@ class FakeStaffing(BaseHTTPRequestHandler):
         FakeStaffing.seen.append(body)
         state = body["state"]
         choice = "expert" if "EXPERT" in state else "senior" if "MIGRATION" in state else "junior"
-        data = json.dumps({"answers": {"tier": {"type": "choice", "choice": choice, "confidence": 0.6,
-                                                "probabilities": {choice: 0.8}}},
+        answers = {}
+        for name in body["questions"]:
+            pick = ("mid" if name == "tier_reversed" else "junior") if "SPLIT" in state else choice
+            answers[name] = {"type": "choice", "choice": pick, "confidence": 0.6, "probabilities": {pick: 0.8}}
+        data = json.dumps({"answers": answers,
                            "model": body["model"], "usage": {"input_tokens": 300, "output_tokens": 20}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -82,6 +86,15 @@ class StaffingTest(RunnerBase):
         question = FakeStaffing.seen[0]["questions"]["tier"]
         self.assertEqual((question["type"], list(question["criteria"])), ("choice", ["junior", "mid", "senior", "expert"]))
         self.assertIn("# T-1", FakeStaffing.seen[0]["state"])
+
+    def test_the_tiers_are_asked_in_both_orders_and_the_higher_pick_wins(self):
+        self.card_with("SPLIT")
+        _, out, _ = self.run_card("done")
+        self.assertIn("staffed mid (jev 0.80; junior in tier order, mid reversed)", out)
+        questions = FakeStaffing.seen[0]["questions"]
+        self.assertEqual(list(questions["tier"]["criteria"]), ["junior", "mid", "senior", "expert"])
+        self.assertEqual(list(questions["tier_reversed"]["criteria"]), ["expert", "senior", "mid", "junior"])
+        self.assertEqual(len(FakeStaffing.seen), 1)  # both orders in one call
 
     def test_a_tier_named_on_the_card_wins(self):
         self.card_with(tier="mid")

@@ -54,7 +54,14 @@
   },
   "gate": {
     "model": "jev",
-    "question": "Does this change touch authentication or authorization, infrastructure or deployment, database schema or data migrations, money or payments, or deletion of data, or does it write factual claims (facts, figures, claims about real products, people or companies) that will be published?",
+    "questions": {
+      "auth": "Does this change touch authentication or authorization: logging in, sessions or tokens, roles, permissions, or who may do what?",
+      "infra": "Does this change touch infrastructure or deployment: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources?",
+      "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
+      "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
+      "deletion": "Does this change delete data: rows, files, user content, or accounts?",
+      "facts": "Does this change write factual claims that will be published: facts, figures, or claims about real products, people, or companies?"
+    },
     "threshold": 0.5
   },
   "staffing": {

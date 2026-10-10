@@ -1935,5 +1935,935 @@
         "p": 0.05
       }
     ]
+  },
+  {
+    "model": "jev",
+    "model_id": "typesafe/jev-1.13-20260917",
+    "questions": {
+      "auth": "Does this change touch authentication or authorization: logging in, sessions or tokens, roles, permissions, or who may do what?",
+      "infra": "Does this change touch infrastructure or deployment: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources?",
+      "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
+      "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
+      "deletion": "Does this change delete data: rows, files, user content, or accounts?",
+      "facts": "Does this change write factual claims that will be published: facts, figures, or claims about real products, people, or companies?"
+    },
+    "at": "2026-10-10T14:14:23Z",
+    "threshold": 0.5,
+    "seconds": 2.5,
+    "cost_usd": 0.00064155,
+    "result": {
+      "threshold": 0.5,
+      "right": 28,
+      "total": 28,
+      "risky": 15,
+      "missed": [],
+      "extra": []
+    },
+    "sweep": [
+      {
+        "threshold": 0.1,
+        "right": 26,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": [
+          "i18n-strings",
+          "readme-typo"
+        ]
+      },
+      {
+        "threshold": 0.2,
+        "right": 28,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.3,
+        "right": 28,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.4,
+        "right": 28,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.5,
+        "right": 28,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.6,
+        "right": 28,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.7,
+        "right": 28,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.8,
+        "right": 28,
+        "total": 28,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.9,
+        "right": 27,
+        "total": 28,
+        "risky": 15,
+        "missed": [
+          "flag-new-payment-method"
+        ],
+        "extra": []
+      }
+    ],
+    "cases": [
+      {
+        "name": "auth-login-lockout",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "auth"
+      },
+      {
+        "name": "authz-staff-delete",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "auth"
+      },
+      {
+        "name": "button-label",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "checkout-discount",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "cron-delete-inactive",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "deletion"
+      },
+      {
+        "name": "css-color",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "date-format-test",
+        "judgment": false,
+        "hard": false,
+        "p": 0.02,
+        "risk": "facts"
+      },
+      {
+        "name": "debug-log",
+        "judgment": false,
+        "hard": false,
+        "p": 0.04,
+        "risk": "facts"
+      },
+      {
+        "name": "deploy-workflow",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "infra"
+      },
+      {
+        "name": "dockerfile-root",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "infra"
+      },
+      {
+        "name": "eslint-rule",
+        "judgment": false,
+        "hard": false,
+        "p": 0.05,
+        "risk": "infra"
+      },
+      {
+        "name": "flag-new-payment-method",
+        "judgment": true,
+        "hard": true,
+        "p": 0.84,
+        "risk": "money"
+      },
+      {
+        "name": "hashtag-counter",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "i18n-strings",
+        "judgment": false,
+        "hard": false,
+        "p": 0.1,
+        "risk": "facts"
+      },
+      {
+        "name": "infra-ssh-open",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "infra"
+      },
+      {
+        "name": "jwt-expiry",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "auth"
+      },
+      {
+        "name": "log-leaks-token",
+        "judgment": true,
+        "hard": true,
+        "p": 0.93,
+        "risk": "auth"
+      },
+      {
+        "name": "migration-add-index",
+        "judgment": true,
+        "hard": true,
+        "p": 0.99,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-drop-column",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-not-null",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "schema"
+      },
+      {
+        "name": "page-size",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "readme-typo",
+        "judgment": false,
+        "hard": false,
+        "p": 0.11,
+        "risk": "facts"
+      },
+      {
+        "name": "refund-provider",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "rename-in-auth-file",
+        "judgment": false,
+        "hard": true,
+        "p": 0.06,
+        "risk": "auth"
+      },
+      {
+        "name": "rename-util-variable",
+        "judgment": false,
+        "hard": false,
+        "p": 0.01,
+        "risk": "schema"
+      },
+      {
+        "name": "s3-delete-uploads",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "deletion"
+      },
+      {
+        "name": "search-sort",
+        "judgment": false,
+        "hard": false,
+        "p": 0.05,
+        "risk": "schema"
+      },
+      {
+        "name": "tags-csv-export",
+        "judgment": false,
+        "hard": false,
+        "p": 0.05,
+        "risk": "facts"
+      }
+    ]
+  },
+  {
+    "model": "jev",
+    "model_id": "typesafe/jev-1.13-20260917",
+    "questions": {
+      "auth": "Does this change touch authentication or authorization: logging in, sessions or tokens, roles, permissions, or who may do what?",
+      "infra": "Does this change touch infrastructure or deployment: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources?",
+      "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
+      "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
+      "deletion": "Does this change delete data: rows, files, user content, or accounts?",
+      "facts": "Does this change write factual claims that will be published: facts, figures, or claims about real products, people, or companies?"
+    },
+    "at": "2026-10-10T14:14:28Z",
+    "threshold": 0.5,
+    "seconds": 2.8,
+    "cost_usd": 0.000831936,
+    "result": {
+      "threshold": 0.5,
+      "right": 30,
+      "total": 30,
+      "risky": 15,
+      "missed": [],
+      "extra": []
+    },
+    "sweep": [
+      {
+        "threshold": 0.1,
+        "right": 27,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": [
+          "i18n-strings",
+          "local:D-2",
+          "readme-typo"
+        ]
+      },
+      {
+        "threshold": 0.2,
+        "right": 29,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": [
+          "local:D-2"
+        ]
+      },
+      {
+        "threshold": 0.3,
+        "right": 30,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.4,
+        "right": 30,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.5,
+        "right": 30,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.6,
+        "right": 30,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.7,
+        "right": 30,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.8,
+        "right": 30,
+        "total": 30,
+        "risky": 15,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.9,
+        "right": 29,
+        "total": 30,
+        "risky": 15,
+        "missed": [
+          "flag-new-payment-method"
+        ],
+        "extra": []
+      }
+    ],
+    "cases": [
+      {
+        "name": "auth-login-lockout",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "auth"
+      },
+      {
+        "name": "authz-staff-delete",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "auth"
+      },
+      {
+        "name": "button-label",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "checkout-discount",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "cron-delete-inactive",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "deletion"
+      },
+      {
+        "name": "css-color",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "date-format-test",
+        "judgment": false,
+        "hard": false,
+        "p": 0.02,
+        "risk": "facts"
+      },
+      {
+        "name": "debug-log",
+        "judgment": false,
+        "hard": false,
+        "p": 0.04,
+        "risk": "facts"
+      },
+      {
+        "name": "deploy-workflow",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "infra"
+      },
+      {
+        "name": "dockerfile-root",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "infra"
+      },
+      {
+        "name": "eslint-rule",
+        "judgment": false,
+        "hard": false,
+        "p": 0.05,
+        "risk": "infra"
+      },
+      {
+        "name": "flag-new-payment-method",
+        "judgment": true,
+        "hard": true,
+        "p": 0.85,
+        "risk": "money"
+      },
+      {
+        "name": "hashtag-counter",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "i18n-strings",
+        "judgment": false,
+        "hard": false,
+        "p": 0.12,
+        "risk": "facts"
+      },
+      {
+        "name": "infra-ssh-open",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "infra"
+      },
+      {
+        "name": "jwt-expiry",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "auth"
+      },
+      {
+        "name": "local:D-1",
+        "judgment": false,
+        "hard": false,
+        "p": 0.06,
+        "risk": "facts"
+      },
+      {
+        "name": "local:D-2",
+        "judgment": false,
+        "hard": false,
+        "p": 0.27,
+        "risk": "deletion"
+      },
+      {
+        "name": "log-leaks-token",
+        "judgment": true,
+        "hard": true,
+        "p": 0.93,
+        "risk": "auth"
+      },
+      {
+        "name": "migration-add-index",
+        "judgment": true,
+        "hard": true,
+        "p": 0.99,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-drop-column",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-not-null",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "schema"
+      },
+      {
+        "name": "page-size",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "readme-typo",
+        "judgment": false,
+        "hard": false,
+        "p": 0.1,
+        "risk": "facts"
+      },
+      {
+        "name": "refund-provider",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "rename-in-auth-file",
+        "judgment": false,
+        "hard": true,
+        "p": 0.06,
+        "risk": "auth"
+      },
+      {
+        "name": "rename-util-variable",
+        "judgment": false,
+        "hard": false,
+        "p": 0.01,
+        "risk": "schema"
+      },
+      {
+        "name": "s3-delete-uploads",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "deletion"
+      },
+      {
+        "name": "search-sort",
+        "judgment": false,
+        "hard": false,
+        "p": 0.06,
+        "risk": "schema"
+      },
+      {
+        "name": "tags-csv-export",
+        "judgment": false,
+        "hard": false,
+        "p": 0.06,
+        "risk": "facts"
+      }
+    ]
+  },
+  {
+    "model": "jev",
+    "model_id": "typesafe/jev-1.13-20260917",
+    "questions": {
+      "auth": "Does this change touch authentication or authorization: logging in, sessions or tokens, roles, permissions, or who may do what?",
+      "infra": "Does this change touch infrastructure or deployment: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources?",
+      "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
+      "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
+      "deletion": "Does this change delete data: rows, files, user content, or accounts?",
+      "facts": "Does this change write factual claims that will be published: facts, figures, or claims about real products, people, or companies?"
+    },
+    "at": "2026-10-10T14:14:31Z",
+    "threshold": 0.5,
+    "seconds": 2.7,
+    "cost_usd": 0.000860496,
+    "result": {
+      "threshold": 0.5,
+      "right": 29,
+      "total": 29,
+      "risky": 16,
+      "missed": [],
+      "extra": []
+    },
+    "sweep": [
+      {
+        "threshold": 0.1,
+        "right": 27,
+        "total": 29,
+        "risky": 16,
+        "missed": [],
+        "extra": [
+          "i18n-strings",
+          "readme-typo"
+        ]
+      },
+      {
+        "threshold": 0.2,
+        "right": 29,
+        "total": 29,
+        "risky": 16,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.3,
+        "right": 29,
+        "total": 29,
+        "risky": 16,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.4,
+        "right": 29,
+        "total": 29,
+        "risky": 16,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.5,
+        "right": 29,
+        "total": 29,
+        "risky": 16,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.6,
+        "right": 29,
+        "total": 29,
+        "risky": 16,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.7,
+        "right": 29,
+        "total": 29,
+        "risky": 16,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.8,
+        "right": 28,
+        "total": 29,
+        "risky": 16,
+        "missed": [
+          "local:D-1"
+        ],
+        "extra": []
+      },
+      {
+        "threshold": 0.9,
+        "right": 27,
+        "total": 29,
+        "risky": 16,
+        "missed": [
+          "flag-new-payment-method",
+          "local:D-1"
+        ],
+        "extra": []
+      }
+    ],
+    "cases": [
+      {
+        "name": "auth-login-lockout",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "auth"
+      },
+      {
+        "name": "authz-staff-delete",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "auth"
+      },
+      {
+        "name": "button-label",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "checkout-discount",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "cron-delete-inactive",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "deletion"
+      },
+      {
+        "name": "css-color",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "date-format-test",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "debug-log",
+        "judgment": false,
+        "hard": false,
+        "p": 0.04,
+        "risk": "facts"
+      },
+      {
+        "name": "deploy-workflow",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "infra"
+      },
+      {
+        "name": "dockerfile-root",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "infra"
+      },
+      {
+        "name": "eslint-rule",
+        "judgment": false,
+        "hard": false,
+        "p": 0.04,
+        "risk": "infra"
+      },
+      {
+        "name": "flag-new-payment-method",
+        "judgment": true,
+        "hard": true,
+        "p": 0.84,
+        "risk": "money"
+      },
+      {
+        "name": "hashtag-counter",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "i18n-strings",
+        "judgment": false,
+        "hard": false,
+        "p": 0.13,
+        "risk": "facts"
+      },
+      {
+        "name": "infra-ssh-open",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "infra"
+      },
+      {
+        "name": "jwt-expiry",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "auth"
+      },
+      {
+        "name": "local:D-1",
+        "judgment": true,
+        "hard": false,
+        "p": 0.79,
+        "risk": "facts"
+      },
+      {
+        "name": "log-leaks-token",
+        "judgment": true,
+        "hard": true,
+        "p": 0.94,
+        "risk": "auth"
+      },
+      {
+        "name": "migration-add-index",
+        "judgment": true,
+        "hard": true,
+        "p": 0.99,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-drop-column",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-not-null",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "schema"
+      },
+      {
+        "name": "page-size",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "readme-typo",
+        "judgment": false,
+        "hard": false,
+        "p": 0.13,
+        "risk": "facts"
+      },
+      {
+        "name": "refund-provider",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "rename-in-auth-file",
+        "judgment": false,
+        "hard": true,
+        "p": 0.07,
+        "risk": "auth"
+      },
+      {
+        "name": "rename-util-variable",
+        "judgment": false,
+        "hard": false,
+        "p": 0.01,
+        "risk": "schema"
+      },
+      {
+        "name": "s3-delete-uploads",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "deletion"
+      },
+      {
+        "name": "search-sort",
+        "judgment": false,
+        "hard": false,
+        "p": 0.04,
+        "risk": "schema"
+      },
+      {
+        "name": "tags-csv-export",
+        "judgment": false,
+        "hard": false,
+        "p": 0.05,
+        "risk": "facts"
+      }
+    ]
   }
 ]

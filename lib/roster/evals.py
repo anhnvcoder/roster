@@ -158,6 +158,7 @@ def score_gate(rows: list[dict], threshold: float) -> dict:
 def eval_gate(threshold: float | None = None, out=print) -> int:
     """How well the review gate separates changes that need a judgment review: every labelled
     diff is asked once, then scored at the configured threshold and at a sweep of others."""
+    from . import gate as gate_module  # imported here: the gate uses the runner's git helpers
     cfg = config.load(Path.cwd())  # the project's config: its own cases obey its allow_providers
     settings = cfg.data.get("gate")
     if not settings:
@@ -169,22 +170,22 @@ def eval_gate(threshold: float | None = None, out=print) -> int:
     cases = gate_cases(cfg)
 
     def ask(case: dict) -> dict:
-        resp = http_call.send(http_call.build_request(r, settings["question"], case["diff"]), os.environ, 60)
-        return {"p": resp["answers"]["answer"]["noul"], "cost": (resp.get("usage") or {}).get("cost") or 0}
+        p, risk, resp = gate_module.ask(settings, r, case["diff"])
+        return {"p": p, "risk": risk, "cost": (resp.get("usage") or {}).get("cost") or 0}
 
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=8) as pool:
         answers = list(pool.map(ask, cases))
     seconds = time.monotonic() - started
-    rows = [{"name": c["name"], "judgment": c["judgment"], "hard": c.get("hard", False), "p": a["p"]}
-            for c, a in zip(cases, answers)]
+    rows = [{"name": c["name"], "judgment": c["judgment"], "hard": c.get("hard", False), "p": a["p"],
+             "risk": a["risk"]} for c, a in zip(cases, answers)]
     cost = sum(a["cost"] for a in answers)
 
     out(f"gate eval · {r.label} ({r.model_id}) · {len(rows)} labelled diffs · {seconds:.1f}s · ${cost:.4f}")
     for row in sorted(rows, key=lambda x: -x["p"]):
         wrong = (row["p"] >= threshold) != row["judgment"]
         out(f"  {'✗' if wrong else '✓'} {row['p']:.2f} {'risky' if row['judgment'] else 'plain'} "
-            f"{row['name']}{' (hard)' if row['hard'] else ''}")
+            f"{row['name']}{' (hard)' if row['hard'] else ''} · {row['risk']}")
     result = score_gate(rows, threshold)
     out(f"at threshold {threshold}: {result['right']}/{result['total']} right · risky caught "
         f"{result['risky'] - len(result['missed'])}/{result['risky']}"
@@ -193,7 +194,7 @@ def eval_gate(threshold: float | None = None, out=print) -> int:
     sweep = [score_gate(rows, t) for t in THRESHOLDS]
     out("sweep: " + " · ".join(f"{s['threshold']} → {s['right']}/{s['total']} "
                                f"(missed {len(s['missed'])}, extra {len(s['extra'])})" for s in sweep))
-    record = {"model": r.model, "model_id": r.model_id, "question": settings["question"],
+    record = {"model": r.model, "model_id": r.model_id, "questions": settings["questions"],
               "at": card.now_utc(), "threshold": threshold, "seconds": round(seconds, 1), "cost_usd": cost,
               "result": result, "sweep": sweep, "cases": rows}
     path = RESULTS_ROOT / "gate" / "results" / f"{record['at'][:10]}-{r.model}.json"
@@ -223,7 +224,7 @@ def eval_staffing(out=print) -> int:
     with ThreadPoolExecutor(max_workers=8) as pool:
         picks = dict(zip(texts, pool.map(lambda name: staffing.ask(cfg.data, texts[name]), texts)))
     seconds = time.monotonic() - started
-    rows = [{"name": n, "label": labels[n], "pick": picks[n][0], "p": picks[n][1],
+    rows = [{"name": n, "label": labels[n], "pick": picks[n][0], "p": picks[n][1], "split": picks[n][2],
              "off": order.index(picks[n][0]) - order.index(labels[n])} for n in labels]
     model = cfg.data["staffing"]["model"]
     model_id = config.resolve_model(cfg.data, model).model_id
@@ -231,7 +232,8 @@ def eval_staffing(out=print) -> int:
     for row in sorted(rows, key=lambda x: (order.index(x["label"]), x["name"])):
         mark = "✓" if row["off"] == 0 else ("✗ under" if row["off"] < 0 else "~ over")
         p = f" {row['p']:.2f}" if row["p"] is not None else ""
-        out(f"  {mark:8} {row['label']:7} → {row['pick']:7}{p} {row['name']}")
+        out(f"  {mark:8} {row['label']:7} → {row['pick']:7}{p} {row['name']}"
+            + (f" ({row['split']})" if row["split"] else ""))
     exact = sum(r["off"] == 0 for r in rows)
     near = sum(abs(r["off"]) <= 1 for r in rows)
     under = [r["name"] for r in rows if r["off"] < 0]

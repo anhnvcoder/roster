@@ -147,7 +147,7 @@ created and keeps `.roster/runs`.
 
 ## Decisions (Jev)
 
-Jev (`typesafe/jev-1.13`) writes no text: it answers typed questions about a piece of state with
+Jev (`typesafe/jev-1.13`, pinned to the build `typesafe/jev-1.13-20260917`) writes no text: it answers typed questions about a piece of state with
 calibrated probabilities, through OpenRouter's `POST /api/alpha/decisions`. It sits on its own
 provider, `openrouter-decisions` (`api: decisions`), with the same OpenRouter key. The prompt is
 a yes/no question and stdin is the state it judges:
@@ -184,7 +184,9 @@ what differs, as `claude-api` does (every seat on the paid key). A profile witho
 
 For the roles in `staffing.roles` (dev, tester), each card gets a seat before it runs: the
 card's own `tier:` if it names one, otherwise the tier a decisions model (Jev) picks from the
-card, using the descriptions in `staffing.choices`. `staffing.floor` raises the minimum by tag
+card, using the descriptions in `staffing.choices` (asked twice in one call, the second time with
+the tiers in reverse order, since Jev leans towards the option listed first; when the two
+differ the higher tier wins and the summary says so). `staffing.floor` raises the minimum by tag
 (`security` → `senior`), guarded models stay guarded, and a seat the project's
 `allow_providers` forbids falls back to the role's default. `--engine/--provider/--model` skip
 staffing. The pick is written to the card (`staffing:`, `tier_used:`) and the summary line.
@@ -195,9 +197,12 @@ moved. A card back from `blocked` keeps its seat: it asked a question, nobody di
 
 ## Review gate
 
-`"gate"` in `roster.json` names a decisions model and a yes/no question. When a dev card ends
-`done`, roster sends the diff of its owned paths (plus new files) to that model and writes
-`review: judgment` or `review: pattern` with the probability into the card, and onto the summary
+`"gate"` in `roster.json` names a decisions model and one yes/no question per risk
+(`questions`: auth, infra, schema, money, deletion, published facts), asked together in one call
+and kept separate because Jev reads a question that bundles several judgments too literally. When
+a dev card ends `done`, roster sends the diff of its owned paths (plus new files) to that model
+and writes `review: judgment` or `review: pattern` with the highest probability and its risk
+(`review_on`) into the card, and onto the summary
 line. The gate obeys `allow_providers` like everything else: in a client project that only
 allows `claude-sub` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
 A probability inside `review.borderline` (0.35–0.65) is reviewed as judgment.

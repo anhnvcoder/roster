@@ -1,9 +1,11 @@
 """The review gate: after a dev card is done, a decisions model (Jev) reads the diff of the
 card's owned paths and says whether the change needs a judgment review.
 
-It answers one yes/no question with a probability, so the depth of a review is set by what the
-change actually touches, not by what the lead guessed before it was written. The answer goes
-into the card's frontmatter (`review`, `review_p`); when the gate cannot run (provider not in
+It answers one yes/no question per risk (`gate.questions`, all in one call: Jev reads a
+question that bundles several judgments too literally), and the highest probability decides, so
+the depth of a review is set by what the change actually touches, not by what the lead guessed
+before it was written. The answer goes into the card's frontmatter (`review`, `review_p`, and
+`review_on`, the risk that scored highest); when the gate cannot run (provider not in
 allow_providers, no key, no diff) the card keeps the lead's decision and the reason is reported.
 """
 from __future__ import annotations
@@ -41,6 +43,14 @@ def owned_diff(root: Path, owns: list[str]) -> str:
     return state
 
 
+def ask(settings: dict, r: config.Resolved, state: str) -> tuple[float, str, dict]:
+    """The highest yes-probability over the gate's questions, which risk it is, and the response."""
+    questions = {name: {"type": "noul", "instructions": text} for name, text in settings["questions"].items()}
+    resp = http_call.send(http_call.build_request(r, "", state, questions), os.environ, timeout=60)
+    p, risk = max((resp["answers"][name]["noul"], name) for name in questions)
+    return p, risk, resp
+
+
 def gate(cfg: config.Config, card_path: Path) -> str | None:
     """Ask the gate about a card's change, record the answer in the card, return a short note
     (None when no gate is configured)."""
@@ -57,14 +67,12 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
         return f"gate skipped: {exc}"
     if not os.environ.get(r.provider_cfg["key_env"]):
         return f"gate skipped: ${r.provider_cfg['key_env']} is not set"
-    req = http_call.build_request(r, settings["question"], state)
     try:
-        resp = http_call.send(req, os.environ, timeout=60)
-        p = resp["answers"]["answer"]["noul"]
+        p, risk, _ = ask(settings, r, state)
     except (http_call.HttpError, KeyError, TypeError) as exc:
         return f"gate failed: {exc}"
     review = "judgment" if p >= settings.get("threshold", 0.5) else "pattern"
-    card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}"})
+    card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}", "review_on": risk})
     low, high = config.section(cfg.data, "review").get("borderline", [0.5, 0.5])
     flag = ", borderline: reviewed as judgment" if low <= p <= high else ""
-    return f"review {review} ({settings['model']} {p:.2f}{flag})"
+    return f"review {review} ({settings['model']} {p:.2f} {risk}{flag})"

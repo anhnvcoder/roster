@@ -46,12 +46,13 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         name, note = meta["tier_used"], f"tier {meta['tier_used']} again (the last run stopped blocked)"
     else:
         try:
-            name, p = ask(data, card_text)
+            name, p, split = ask(data, card_text)
         except ConfigError as exc:
             return None, f"staffing skipped: {exc}"
         except (http_call.HttpError, KeyError, TypeError) as exc:
             return None, f"staffing failed: {exc}"
-        note = f"staffed {name} ({settings['model']}" + (f" {p:.2f})" if p is not None else ")")
+        note = (f"staffed {name} ({settings['model']}" + (f" {p:.2f}" if p is not None else "")
+                + (f"; {split}" if split else "") + ")")
     tags = meta.get("tags") or []
     for tag in [tags] if isinstance(tags, str) else tags:
         floor = settings.get("floor", {}).get(tag)
@@ -68,15 +69,28 @@ def _attempts(meta: dict) -> int:
         return 0
 
 
-def ask(data: dict, card_text: str) -> tuple[str, float | None]:
-    """One call to the staffing model: the tier it picks for this card, and its probability."""
+def ask(data: dict, card_text: str) -> tuple[str, float | None, str]:
+    """One call to the staffing model: the tier it picks for this card, its probability, and a
+    note when the two orders disagreed ('' otherwise).
+
+    Jev leans towards the option listed first, so the same question is asked a second time with
+    the tiers in reverse order, in the same call; when the answers differ, the higher tier wins
+    (a seat too low costs a fix round)."""
     settings, tiers = data["staffing"], config.section(data, "tiers")
     r = config.resolve_model(data, settings["model"])
     if not os.environ.get(r.provider_cfg["key_env"]):
         raise ConfigError(f"${r.provider_cfg['key_env']} is not set")
     # a tier with no description is never picked, only reached by escalation (Fable after Opus)
-    questions = {"tier": {"type": "choice", "instructions": settings["question"],
-                          "criteria": {t: settings["choices"][t] for t in tiers if t in settings["choices"]}}}
+    criteria = {t: settings["choices"][t] for t in tiers if t in settings["choices"]}
+    questions = {"tier": {"type": "choice", "instructions": settings["question"], "criteria": criteria},
+                 "tier_reversed": {"type": "choice", "instructions": settings["question"],
+                                   "criteria": dict(reversed(criteria.items()))}}
     req = http_call.build_request(r, "", card_text[:MAX_CARD_CHARS], questions)
-    answer = http_call.send(req, os.environ, timeout=60)["answers"]["tier"]
-    return answer["choice"], (answer.get("probabilities") or {}).get(answer["choice"])
+    answers = http_call.send(req, os.environ, timeout=60)["answers"]
+    first, second = answers["tier"], answers["tier_reversed"]
+    order = list(tiers)
+    pick = max((first, second), key=lambda a: order.index(a["choice"]))
+    p = (pick.get("probabilities") or {}).get(pick["choice"])
+    if first["choice"] == second["choice"]:
+        return pick["choice"], p, ""
+    return pick["choice"], p, f"{first['choice']} in tier order, {second['choice']} reversed"
