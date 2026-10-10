@@ -19,6 +19,9 @@ from . import http_call
 # over the subscription login, so a worker would silently bill an API key instead of the plan.
 CLAUDE_AUTH_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
 
+# Set in every worker's environment; `roster run` and `roster review` refuse to run under it.
+WORKER_MARK = "ROSTER_WORKER"
+
 # Workers never change git history. Deny rules hold even under bypassPermissions; they match
 # plain invocations only (`git -C x push` slips past), so the runner also checks HEAD itself.
 GIT_DENY = ["Bash(git commit *)", "Bash(git push *)", "Bash(git reset *)", "Bash(git rebase *)"]
@@ -123,6 +126,9 @@ def child_env(cmd: Command) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k not in cmd.env_unset}
     for name, value in cmd.env_set.items():
         env[name] = os.environ[value[1:]] if value.startswith("$") else value
+    # a worker reads the project's CLAUDE.local.md, and with it the main session's guide; this
+    # mark lets roster refuse to start workers from inside one
+    env[WORKER_MARK] = "1"
     return env
 
 

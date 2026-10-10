@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
-from . import config, doctor, evals, gate, http_call, project, review, runner, status
+from . import config, doctor, engines, evals, gate, http_call, project, review, runner, status
 from .card import CardError
 from .config import ConfigError
 
@@ -82,6 +83,10 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.cmd in ("run", "review") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
+        print(f"roster: `roster {args.cmd}` is for the main session, not a worker; if your card needs "
+              f"another card's work, stop `blocked` and say so", file=sys.stderr)
+        return 2
     try:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))

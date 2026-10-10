@@ -222,6 +222,9 @@ nhau bằng `after:`. File sinh ra trong lúc chạy (cache, log, coverage) ph�
 - **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh
   con treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng
   worker.
+- **Worker không gọi worker:** worker đọc `CLAUDE.md`/`CLAUDE.local.md` của project, nên thấy cả
+  `session.md`. Roster đánh dấu tiến trình worker (`ROSTER_WORKER`) và từ chối `roster run`/`review`
+  gọi từ bên trong; đầu `session.md` cũng dặn worker bỏ qua file đó.
 - **Luật của project thắng:** worker coi CLAUDE.md, AGENTS.md và các file luật chúng trỏ tới là chỉ
   thị cao hơn prompt vai, và dừng `blocked` nếu card đòi điều luật cấm.
 - **Ngân sách:** provider có thể đặt `max_budget_usd`; hiện không đặt, vì cắt ngang lúc đang chạy

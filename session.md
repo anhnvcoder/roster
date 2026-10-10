@@ -3,6 +3,10 @@
 Include this file from a CLAUDE.md with `@~/Dev/anhnv/tools/roster/session.md` when a project
 uses roster. You orchestrate; roster workers do the roles (lead, advisor, dev, reviewer, tester).
 
+**If you were started on a task card ("Card: <path>"), you are a roster worker: this file is not
+for you.** Follow your role prompt and your card, and never run `roster run` or `roster review`
+(roster refuses them inside a worker).
+
 ## When to use roster
 
 Only when the user asks for it: "dùng roster", "use roster", "roster cho …", or a run already

@@ -27,7 +27,8 @@ scenario = os.environ["FAKE_SCENARIO"]
 if "=" in scenario:  # per model, e.g. "fable=gone,opus=done"
     scenario = dict(part.split("=") for part in scenario.split(","))[model]
 print(json.dumps({"type": "system", "subtype": "init", "model": "claude-" + model,
-                  "api_key_seen": "ANTHROPIC_API_KEY" in os.environ}))
+                  "api_key_seen": "ANTHROPIC_API_KEY" in os.environ,
+                  "worker_mark": os.environ.get("ROSTER_WORKER")}))
 if scenario == "silent":
     sys.exit(0)
 if scenario == "gone":  # what claude -p printed for an unknown model (captured 2026-10-10)
@@ -200,6 +201,15 @@ class RunnerTest(RunnerBase):
             os.kill(child, 0)
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
         self.assertIn("# roster: stopped the worker, still running 1s after it finished the card", log)
+
+    def test_a_worker_is_marked_and_cannot_start_workers(self):
+        self.run_card("done")
+        log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
+        self.assertIn('"worker_mark": "1"', log)
+        with mock.patch.dict(os.environ, {"ROSTER_WORKER": "1"}):
+            code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("`roster run` is for the main session, not a worker", err)
 
     def test_a_blocked_run_is_not_a_fix_round(self):
         code, _, _ = self.run_card("blocked")
