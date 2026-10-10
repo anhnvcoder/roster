@@ -226,7 +226,8 @@ def eval_staffing(out=print) -> int:
     rows = [{"name": n, "label": labels[n], "pick": picks[n][0], "p": picks[n][1],
              "off": order.index(picks[n][0]) - order.index(labels[n])} for n in labels]
     model = cfg.data["staffing"]["model"]
-    out(f"staffing eval · {model} · {len(rows)} labelled cards · {seconds:.1f}s")
+    model_id = config.resolve_model(cfg.data, model).model_id
+    out(f"staffing eval · {model} ({model_id}) · {len(rows)} labelled cards · {seconds:.1f}s")
     for row in sorted(rows, key=lambda x: (order.index(x["label"]), x["name"])):
         mark = "✓" if row["off"] == 0 else ("✗ under" if row["off"] < 0 else "~ over")
         p = f" {row['p']:.2f}" if row["p"] is not None else ""
@@ -237,7 +238,7 @@ def eval_staffing(out=print) -> int:
     over = [r["name"] for r in rows if r["off"] > 0]
     out(f"exact {exact}/{len(rows)} · within one tier {near}/{len(rows)} · under-staffed {len(under)}"
         + (f" ({', '.join(under)})" if under else "") + f" · over-staffed {len(over)}")
-    record = {"model": model, "at": card.now_utc(), "seconds": round(seconds, 1), "exact": exact,
+    record = {"model": model, "model_id": model_id, "at": card.now_utc(), "seconds": round(seconds, 1), "exact": exact,
               "within_one": near, "under": under, "over": over, "cases": rows,
               "choices": cfg.data["staffing"]["choices"]}
     path = RESULTS_ROOT / "staffing" / "results" / f"{record['at'][:10]}-{model}.json"
