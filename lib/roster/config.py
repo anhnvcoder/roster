@@ -39,19 +39,18 @@ class Resolved:
     model: str
     model_id: str
     effort: str | None
-    fallbacks: list[str] = field(default_factory=list)
+    fallbacks: list["Resolved"] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
 
     @property
     def label(self) -> str:
         return f"{self.engine}/{self.provider}/{self.model}" + (f":{self.effort}" if self.effort else "")
 
     def next_fallback(self) -> "Resolved | None":
-        """The same engine, provider and effort on the next model of the fallback chain."""
+        """The next step of the fallback chain, carrying the steps after it."""
         if not self.fallbacks:
             return None
-        alias, rest = self.fallbacks[0], self.fallbacks[1:]
-        return replace(self, model=alias, model_id=model_id_for(self.provider, self.provider_cfg, alias),
-                       fallbacks=rest)
+        return replace(self.fallbacks[0], fallbacks=self.fallbacks[1:], skipped=[])
 
 
 def deep_merge(base: dict, over: dict) -> dict:
@@ -184,9 +183,11 @@ def guarded(data: dict, model: str, role: str, tags: list[str]) -> bool:
 def resolve(data: dict, role: str, override: dict | None = None, tags: list[str] = ()) -> Resolved:
     """The role's profile entry, then its per-role override, then `override` (CLI flags).
 
-    The model then goes through the profile's fallback chain: a guarded model is skipped unless
-    the command line named it (`--model`), and what is left after the first model is kept in
-    `fallbacks` for `run` to try when the first one cannot work."""
+    Then the profile's fallback chain for that model: each step is a model alias on the same
+    engine and provider, or `engine/provider/model` to move to another harness or gateway, with
+    the same effort. A guarded model is skipped unless `--model` named it. A later step that this
+    project cannot use (provider not allowed, invalid combination) is skipped with the reason in
+    `skipped`; the first usable step runs and the rest are kept in `fallbacks`."""
     roles = data.get("roles", {})
     if role not in roles:
         raise ConfigError(f"role '{role}' is not in roles; known: {', '.join(sorted(roles))}")
@@ -200,22 +201,34 @@ def resolve(data: dict, role: str, override: dict | None = None, tags: list[str]
     missing = [k for k in ("engine", "provider", "model") if not entry.get(k)]
     if missing:
         raise ConfigError(f"role '{role}' in profile '{profile}' is missing {', '.join(missing)}")
-    cfg = provider_cfg(data, entry["provider"])
-    check_engine(entry["engine"], entry["provider"], cfg)
-    check_allowed(data, entry["provider"])
-    first = entry["model"]
-    chain = [first, *entries.get("fallback", {}).get(first, [])]
     explicit = bool((override or {}).get("model"))
-    usable = [m for i, m in enumerate(chain)
-              if (i == 0 and explicit) or not guarded(data, m, role, list(tags))]
+    steps = [entry["model"], *entries.get("fallback", {}).get(entry["model"], [])]
+    usable: list[Resolved] = []
+    skipped: list[str] = []
+    for i, step in enumerate(steps):
+        parts = step.split("/")
+        engine, provider, model = parts if len(parts) == 3 else (entry["engine"], entry["provider"], step)
+        name = f"{engine}/{provider}/{model}"
+        if guarded(data, model, role, list(tags)) and not (i == 0 and explicit):
+            skipped.append(f"{name}: guarded for role '{role}'" + (f" / tags {list(tags)}" if tags else ""))
+            continue
+        try:
+            cfg = provider_cfg(data, provider)
+            check_engine(engine, provider, cfg)
+            check_allowed(data, provider)
+            model_id = model_id_for(provider, cfg, model)
+        except ConfigError as exc:
+            if i == 0:
+                raise
+            skipped.append(f"{name}: {exc}")
+            continue
+        usable.append(Resolved(role, profile, engine, provider, cfg, model, model_id, entry.get("effort")))
     if not usable:
-        raise ConfigError(f"model '{first}' is guarded for role '{role}'"
-                          + (f" / tags {list(tags)}" if tags else "")
-                          + " and has no unguarded fallback; pass --model to choose one")
-    for alias in usable:
-        model_id_for(entry["provider"], cfg, alias)
-    return Resolved(role, profile, entry["engine"], entry["provider"], cfg, usable[0],
-                    model_id_for(entry["provider"], cfg, usable[0]), entry.get("effort"), usable[1:])
+        raise ConfigError(f"no usable model for role '{role}': {'; '.join(skipped)}; "
+                          f"pass --model to choose one")
+    first = usable[0]
+    first.fallbacks, first.skipped = usable[1:], skipped
+    return first
 
 
 def resolve_model(data: dict, spec: str, effort: str | None = None) -> Resolved:

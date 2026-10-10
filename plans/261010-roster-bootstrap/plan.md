@@ -347,5 +347,31 @@ và Opus ở vai lead thì cần một case khó hơn (codebase lớn hơn, depe
 phải hỏi) và `--trials 3`. File thô: `evals/<role>/results/2026-10-10-<model>.json`.
 
 ## Trạng thái cuối phiên 2026-10-10
-DoD bản đầu: xong cả 9 mục. Jev đã nối xong (decisions API). Còn chờ anh: company reviewer giữ sol hay đổi sang opus.
+DoD bản đầu: xong cả 9 mục. Jev đã nối xong (decisions API). Fallback chéo provider đã xong (xem Bổ sung 2). Không còn câu hỏi nào chờ anh.
 (`ANTHROPIC_API_KEY`: anh đã bỏ khỏi shell.) Việc nên làm tiếp: case eval lead khó hơn + 3 trial (ghi ở later.md).
+
+
+## Bổ sung 2 (2026-10-10): fallback chéo engine/provider theo hạn mức
+
+Anh hỏi company có linh hoạt được không (gateway có claude lẫn codex, mỗi model một hạn mức), và
+chọn qua AskUserQuestion:
+- **Hết Max → sang company ở cuối chuỗi**, nhưng chỉ khi `allow_providers` của project cho phép.
+  default: `fable → opus → sonnet → claude/company/opus → codex/company-codex/sol`;
+  `opus → sonnet → claude/company/opus → codex/company-codex/sol`;
+  `sonnet → claude/company/sonnet → codex/company-codex/astra`.
+- **company xoay claude ↔ codex**: lead `opus → codex sol → sonnet`; reviewer `codex sol →
+  claude opus → codex astra`; dev/tester `sonnet → codex astra → claude opus`.
+
+Cơ chế: một bước fallback là alias (cùng engine/provider) hoặc `engine/provider/model`. Bước đầu
+lỗi config thì vẫn báo lỗi; các bước sau mà project không dùng được (không có trong allow_providers,
+tổ hợp sai, alias sai) thì bị bỏ qua và ghi vào `skipped`. Khi chạy, bước nào thiếu key/CLI cũng bị bỏ
+qua và ghi log. 402 / payment required / `deactivated_workspace` được tính là "rate limit or quota".
+`init` nêu tên các provider mà chỉ fallback mới dùng, để anh tự thêm vào allow_providers.
+Đã thay câu hỏi "company reviewer = sol hay opus": reviewer vẫn là sol, opus nằm trong chuỗi fallback.
+
+Kiểm thật (2026-10-10): **gateway công ty đang trả `402 Payment Required`, code
+`deactivated_workspace`** cho cả `claude -p` (claude-opus-5-5) lẫn `codex exec` (gpt-6-astra,
+gpt-5.6-sol). Vì vậy chưa xác nhận được `astra = gpt-6-astra` (nguồn: `model` trong
+~/.codex/config.toml; `/models` của gateway chỉ liệt kê gpt-5.6-sol). Mẫu output 402 đã được đưa
+vào test. Khi gateway mở lại: chạy `roster doctor --profile company`, hoặc một card nhỏ với
+`--profile company`.

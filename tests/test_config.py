@@ -211,6 +211,10 @@ class ConfigTest(unittest.TestCase):
             config.resolve_model(data, "gpt-9")
 
 
+def chain(r):
+    return [r.label] + [f.label for f in r.fallbacks]
+
+
 class GuardAndFallbackTest(unittest.TestCase):
     def setUp(self):
         self.w = World()
@@ -218,25 +222,25 @@ class GuardAndFallbackTest(unittest.TestCase):
         self.data = self.w.load(profile="fable").data
 
     def test_fable_profile_puts_only_the_lead_on_fable(self):
-        lead = config.resolve(self.data, "lead")
-        self.assertEqual((lead.label, lead.fallbacks), ("claude/max/fable:high", ["opus", "sonnet"]))
+        self.assertEqual(chain(config.resolve(self.data, "lead")),
+                         ["claude/max/fable:high", "claude/max/opus:high", "claude/max/sonnet:high"])
         self.assertEqual(config.resolve(self.data, "reviewer").label, "claude/max/opus:high")
         self.assertEqual(config.resolve(self.data, "dev").label, "claude/max/sonnet:medium")
 
     def test_security_card_is_not_routed_to_fable(self):
         lead = config.resolve(self.data, "lead", tags=["security"])
-        self.assertEqual((lead.model, lead.fallbacks), ("opus", ["sonnet"]))
+        self.assertEqual(chain(lead), ["claude/max/opus:high", "claude/max/sonnet:high"])
+        self.assertEqual(lead.skipped, ["claude/max/fable: guarded for role 'lead' / tags ['security']"])
 
     def test_guarded_role_skips_fable_from_the_profile(self):
         data = config.deep_merge(self.data, {"profile": "default", "profiles": {"default": {
             "judgment": {"model": "fable"}}}})
-        reviewer = config.resolve(data, "reviewer")
-        self.assertEqual((reviewer.model, reviewer.fallbacks), ("opus", ["sonnet"]))
+        self.assertEqual(chain(config.resolve(data, "reviewer")), ["claude/max/opus:high", "claude/max/sonnet:high"])
         self.assertEqual(config.resolve(data, "lead").model, "fable")
 
     def test_explicit_model_flag_overrides_the_guard(self):
         reviewer = config.resolve(self.data, "reviewer", {"model": "fable"})
-        self.assertEqual((reviewer.model, reviewer.fallbacks), ("fable", ["opus", "sonnet"]))
+        self.assertEqual(chain(reviewer), ["claude/max/fable:high", "claude/max/opus:high", "claude/max/sonnet:high"])
         lead = config.resolve(self.data, "lead", {"model": "fable"}, tags=["security"])
         self.assertEqual(lead.model, "fable")
 
@@ -246,16 +250,36 @@ class GuardAndFallbackTest(unittest.TestCase):
             config.resolve(data, "reviewer")
 
     def test_next_fallback_walks_the_chain(self):
-        lead = config.resolve(self.data, "lead")
-        second = lead.next_fallback()
-        self.assertEqual((second.label, second.model_id, second.fallbacks), ("claude/max/opus:high", "opus", ["sonnet"]))
-        self.assertEqual(second.next_fallback().next_fallback(), None)
+        second = config.resolve(self.data, "lead").next_fallback()
+        self.assertEqual((second.label, second.model_id), ("claude/max/opus:high", "opus"))
+        self.assertEqual([f.label for f in second.fallbacks], ["claude/max/sonnet:high"])
+        self.assertIsNone(second.next_fallback().next_fallback())
 
-    def test_fallback_model_must_exist_on_the_provider(self):
-        w = World({"profiles": {"default": {"fallback": {"fable": ["opus", "gpt-9"]}}}})
+    def test_a_step_can_move_to_another_engine_and_provider(self):
+        w = World({"profiles": {"default": {"fallback": {
+            "opus": ["sonnet", "claude/company/opus", "codex/company-codex/sol"]}}}})
         self.addCleanup(w.close)
-        with self.assertRaisesRegex(ConfigError, "model 'gpt-9' is not in provider 'max'"):
-            config.resolve(w.load(profile="fable").data, "lead")
+        lead = config.resolve(w.load().data, "lead")
+        self.assertEqual(chain(lead), ["claude/max/opus:high", "claude/max/sonnet:high",
+                                       "claude/company/opus:high", "codex/company-codex/sol:high"])
+        self.assertEqual(lead.fallbacks[1].model_id, "claude-opus-x")
+
+    def test_steps_this_project_cannot_use_are_skipped_with_the_reason(self):
+        w = World({"allow_providers": ["max"], "profiles": {"default": {"fallback": {
+            "opus": ["sonnet", "claude/company/opus", "claude/company-codex/sol", "gpt-9"]}}}})
+        self.addCleanup(w.close)
+        lead = config.resolve(w.load().data, "lead")
+        self.assertEqual(chain(lead), ["claude/max/opus:high", "claude/max/sonnet:high"])
+        self.assertEqual(len(lead.skipped), 3)
+        self.assertIn("claude/company/opus: provider 'company' is not in allow_providers", lead.skipped[0])
+        self.assertIn("engine claude needs a provider with api=anthropic", lead.skipped[1])
+        self.assertIn("model 'gpt-9' is not in provider 'max'", lead.skipped[2])
+
+    def test_the_first_step_still_fails_loudly(self):
+        w = World({"allow_providers": ["company"]})
+        self.addCleanup(w.close)
+        with self.assertRaisesRegex(ConfigError, "'max' is not in allow_providers"):
+            config.resolve(w.load().data, "lead")
 
 
 class ShippedConfigTest(unittest.TestCase):

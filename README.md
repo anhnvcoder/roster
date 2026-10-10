@@ -125,10 +125,23 @@ left unfinished or that changed files outside `owns` (git), and refuses a fourth
 
 ## Fallback and guarded models
 
-A profile can map a model to the ones to try when it cannot work:
-`"fallback": {"fable": ["opus", "sonnet"]}`. When a worker leaves its card unfinished because
-the model is unavailable, rate-limited or out of quota, erroring, or refusing, the next model runs
-the same card in the same attempt; each hop is logged and shown in the summary line.
+A profile maps a model to what to try when it cannot work. A step is an alias on the same engine
+and provider, or `engine/provider/model` to move to another harness or gateway (same effort):
+
+```json
+"fallback": {
+  "opus":   ["sonnet", "claude/company/opus", "codex/company-codex/sol"],
+  "sonnet": ["claude/company/sonnet", "codex/company-codex/astra"]
+}
+```
+
+When a worker leaves its card unfinished because the model is unavailable, rate-limited or out
+of quota (429, 402 / payment required), erroring, or refusing, the next step runs the same card in
+the same attempt — a fallback is not a fix round. Each hop is logged and shown in the summary.
+A step this project cannot use (provider not in `allow_providers`, key not set, CLI missing) is
+skipped and logged, so a client project initialised with `allow_providers: ["max"]` never spills
+onto the company gateway; `init` names the providers fallback could use so you can allow them.
+`--dry-run` and `doctor` show each role's chain.
 
 `model_guards` keeps a model off roles and card tags: `"fable": {"roles": ["reviewer"], "tags":
 ["security"]}` means Fable never reviews and never takes a `security` card unless `--model fable`

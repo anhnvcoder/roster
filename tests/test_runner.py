@@ -263,6 +263,15 @@ class FailureReasonTest(unittest.TestCase):
         self.assertEqual(self.reason({"type": "message_end", "message": {"role": "assistant",
                          "stopReason": "error", "errorMessage": "429 Rate limit exceeded"}}), "rate limit or quota")
 
+    def test_company_gateway_out_of_quota_as_captured(self):
+        # claude -p and codex exec against the company gateway on 2026-10-10
+        claude = json.dumps({"type": "result", "is_error": True, "api_error_status": 402,
+                             "terminal_reason": "api_error", "result": "API Error: 402 Payment Required"})
+        self.assertEqual(runner.failure_reason(claude, ""), "rate limit or quota")
+        codex = json.dumps({"type": "turn.failed", "error": {"message": 'unexpected status 402 Payment '
+                            'Required: {"detail":"{\\n  \\"error\\": {\\"code\\": \\"deactivated_workspace\\"}}"}'}})
+        self.assertEqual(runner.failure_reason(codex, ""), "rate limit or quota")
+
     def test_api_error(self):
         self.assertEqual(self.reason({"type": "result", "is_error": True, "api_error_status": 529,
                                       "result": "API Error: 529 overloaded"}), "api error")
@@ -337,9 +346,19 @@ class FallbackTest(RunnerBase):
         self.assertIn("T-1 lead claude/max/opus:high → done", out)
         self.assertNotIn("--model fable", self.log())
 
+    def test_a_step_that_cannot_start_is_skipped_and_logged(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"profiles": {"default": {"fallback": {
+            "fable": ["claude/company/opus", "opus"]}}}}))
+        with mock.patch.dict(os.environ):
+            os.environ.pop("GW_KEY", None)
+            code, out, err = self.run_lead("fable=gone,opus=done")
+        self.assertEqual(code, 0, err)
+        self.assertIn("claude/max/opus:high → done · fallback fable→opus (model unavailable)", out)
+        self.assertIn("# fallback skipped: claude/company/opus:high · $GW_KEY not set", self.log())
+
     def test_dry_run_shows_the_chain(self):
         _, out, _ = self.run_lead("done", "--dry-run")
-        self.assertIn("# fallback if it cannot work: opus → sonnet", out)
+        self.assertIn("# fallback if it cannot work: claude/max/opus:high → claude/max/sonnet:high", out)
 
 
 if __name__ == "__main__":

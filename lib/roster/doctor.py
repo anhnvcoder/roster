@@ -108,4 +108,8 @@ def doctor(cfg: Config, out=print) -> int:
         problems += bool(issues)
         out(f"  {'✗' if issues else '✓'} {role}: {r.label}" + (f" — {', '.join(issues)}" if issues else ""))
         out("    " + engines.render(cmd).replace("\n", "\n    "))
+        if r.fallbacks:
+            out(f"    fallback: {' → '.join(f.label for f in r.fallbacks)}")
+        for note in r.skipped:
+            out(f"    fallback skipped: {note}")
     return 1 if problems else 0

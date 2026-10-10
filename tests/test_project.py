@@ -78,6 +78,15 @@ class ProjectTest(unittest.TestCase):
         self.assertIn("# Role: dev", body)
         self.assertIn("# Rules for every roster worker", body)
 
+    def test_init_names_providers_only_fallback_would_use(self):
+        data = json.loads(self.w.global_path.read_text())
+        data["profiles"]["default"]["fallback"] = {"opus": ["claude/company/opus"]}
+        self.w.global_path.write_text(json.dumps(data))
+        code, out, _ = self.roster("init")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads((self.root / ".roster.json").read_text())["allow_providers"], ["max"])
+        self.assertIn("note: fallback could also use company; add them to allow_providers", out)
+
     def test_init_with_profile_allows_exactly_the_providers_it_uses(self):
         code, out, _ = self.roster("init", "--profile", "company")
         self.assertEqual(code, 0)

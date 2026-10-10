@@ -56,17 +56,23 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
     else:
         data = config.load(cwd, profile).data
         data.pop("allow_providers", None)
-        used = set()
+        used, spill = set(), set()
         for role in data.get("roles", {}):
             try:
-                used.add(config.resolve(data, role).provider)
+                r = config.resolve(data, role)
             except ConfigError as exc:
                 out(f"note: {role} does not resolve yet ({exc})")
+                continue
+            used.add(r.provider)
+            spill |= {f.provider for f in r.fallbacks}
         project_file.write_text(json.dumps({"profile": data["profile"],
                                             "allow_providers": sorted(used)}, indent=2) + "\n",
                                 encoding="utf-8")
         manifest["files"].append(config.PROJECT_FILE)
         out(f"wrote {config.PROJECT_FILE}: profile {data['profile']}, allow_providers {sorted(used)}")
+        if spill - used:
+            out(f"note: fallback could also use {', '.join(sorted(spill - used))}; add them to "
+                f"allow_providers if this project's code may go there")
     _mkdirs(cwd, MANIFEST.parent, manifest)
     _write_manifest(cwd, manifest)
     code = build(cwd, out)

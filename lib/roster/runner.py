@@ -151,7 +151,9 @@ def show(job: Job, out=print) -> None:
     out(f"# {job.card_id} {job.role} → {r.label} (profile {r.profile}) · log {rel(job.paths.log, job.root)}")
     out(engines.render(job.cmd))
     if r.fallbacks:
-        out(f"# fallback if it cannot work: {' → '.join(r.fallbacks)}")
+        out(f"# fallback if it cannot work: {' → '.join(f.label for f in r.fallbacks)}")
+    for note in r.skipped:
+        out(f"# fallback skipped: {note}")
     for name in engines.missing_keys(job.cmd):
         out(f"# warning: ${name} is not set")
     if job.exhausted:
@@ -176,6 +178,22 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
 
 
 FINISHED = ("done", "blocked", "failed")
+
+
+def launch_plan(job: Job, r: Resolved) -> tuple[engines.Command, dict] | str:
+    """The command and environment for a fallback step, or why it cannot start here."""
+    if r.engine == "http":
+        return "engine http has no tools"
+    cmd = engines.build(r, project=job.root, card=rel(job.card_path, job.root), prompt=job.prompt,
+                        prompt_file=rel(job.paths.prompt_file, job.root),
+                        last_message=rel(job.paths.last_message, job.root))
+    missing = engines.missing_keys(cmd)
+    if missing:
+        return f"{', '.join('$' + m for m in missing)} not set"
+    env = engines.child_env(cmd)
+    if not shutil.which(cmd.argv[0], path=env.get("PATH")):
+        return f"'{cmd.argv[0]}' is not on PATH"
+    return cmd, env
 
 
 def execute(job: Job, fallback: bool = True) -> Outcome:
@@ -220,17 +238,22 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
             break
         segment = paths.log.read_bytes()[offset:].decode("utf-8", errors="replace")
         reason = failure_reason(segment, read_output(r.engine, segment, paths.last_message).reply)
-        nxt = r.next_fallback() if fallback else None
-        if reason is None or nxt is None:
+        if reason is None or not fallback:
+            break
+        nxt, plan = r.next_fallback(), None
+        while nxt is not None:
+            plan = launch_plan(job, nxt)
+            if not isinstance(plan, str):
+                break
+            with open(paths.log, "a", encoding="utf-8") as log:
+                log.write(f"\n# fallback skipped: {nxt.label} · {plan}\n")
+            nxt = nxt.next_fallback()
+        if nxt is None:
             break
         hops.append((r, nxt, reason))
         with open(paths.log, "a", encoding="utf-8") as log:
             log.write(f"\n# fallback: {r.label} → {nxt.label} · reason: {reason}\n")
-        r = nxt
-        cmd = engines.build(r, project=root, card=card_rel, prompt=job.prompt,
-                            prompt_file=rel(paths.prompt_file, root),
-                            last_message=rel(paths.last_message, root))
-        env = engines.child_env(cmd)
+        r, (cmd, env) = nxt, plan
     seconds = time.monotonic() - started
     after = snapshot(root)
 
@@ -362,7 +385,8 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
 MODEL_GONE = re.compile(r"unrecognized_model|model_not_found|unknown model|issue with the selected model|"
                         r"model\W[^\n]{0,60}(not found|does not exist|not available|unavailable|"
                         r"not supported|no access)", re.I)
-RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\b", re.I)
+RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\b|\b402\b|"
+                        r"payment required|insufficient (credits|funds|balance)|deactivated_workspace", re.I)
 API_ERROR = re.compile(r"api error|internal server error|overloaded|service unavailable|bad gateway|"
                        r"\b5\d\d\b|connection (error|refused|reset)", re.I)
 REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help|assist|do|comply|"
@@ -381,7 +405,7 @@ def failure_reason(segment: str, reply: str) -> str | None:
             return "refusal"
         if error == "model_not_found" or status == 404:
             return "model unavailable"
-        if error in ("rate_limit", "billing_error") or status == 429:
+        if error in ("rate_limit", "billing_error") or status in (402, 429):
             return "rate limit or quota"
         if event.get("is_error") or (isinstance(status, int) and status >= 500):
             errors.append(str(event.get("result") or error or status))

@@ -22,7 +22,7 @@
       "base_url": "https://gateway.example.com/codex/v1",
       "key_env": "CODEX_API_KEY",
       "codex_provider": "gw",
-      "models": {"sol": "gpt-5.6-sol"}
+      "models": {"sol": "gpt-5.6-sol", "astra": "gpt-6-astra"}
     },
     "openrouter": {
       "api": "openai",
@@ -46,7 +46,11 @@
     "default": {
       "judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
       "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
-      "fallback": {"fable": ["opus", "sonnet"]}
+      "fallback": {
+        "fable": ["opus", "sonnet", "claude/company/opus", "codex/company-codex/sol"],
+        "opus": ["sonnet", "claude/company/opus", "codex/company-codex/sol"],
+        "sonnet": ["claude/company/sonnet", "codex/company-codex/astra"]
+      }
     },
     "fable": {
       "extends": "default",
@@ -59,6 +63,11 @@
       "pattern": {"engine": "claude", "provider": "company", "model": "sonnet", "effort": "medium"},
       "overrides": {
         "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
+      },
+      "fallback": {
+        "opus": ["codex/company-codex/sol", "sonnet"],
+        "sol": ["claude/company/opus", "astra"],
+        "sonnet": ["codex/company-codex/astra", "opus"]
       }
     },
     "ext": {
