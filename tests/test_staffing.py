@@ -135,6 +135,20 @@ class StaffingTest(RunnerBase):
         self.assertEqual(card.read(self.card)[0]["tier_used"], "senior")
         self.assertEqual(len(FakeStaffing.seen), 1)  # Jev picked once; the fix rounds did not ask again
 
+    def test_a_tier_without_a_description_is_reached_only_by_escalation(self):
+        tiers = self.settings["tiers"]
+        self.settings["tiers"] = {"junior": tiers["junior"], "mid": tiers["mid"], "senior": tiers["senior"],
+                                  "staff": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
+                                  "expert": tiers["expert"]}
+        self.settings["staffing"]["choices"].pop("expert")
+        self.settings["staffing"]["choices"]["staff"] = "long"
+        self.write_settings()
+        self.pick()
+        self.assertEqual(list(FakeStaffing.seen[0]["questions"]["tier"]["criteria"]), ["junior", "mid", "senior", "staff"])
+        self.card.write_text(self.card.read_text().replace("attempts: 0", "attempts: 1")
+                             .replace("owns:", "tier_used: staff\nowns:"))
+        self.assertEqual(self.pick(), ("expert", "escalated staff → expert (fix round 1)"))
+
     def test_the_top_seat_stays_the_top(self):
         self.card.write_text(self.card.read_text().replace("attempts: 0", "attempts: 1")
                              .replace("owns:", "tier_used: expert\nowns:"))

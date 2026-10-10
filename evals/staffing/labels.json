@@ -15,8 +15,8 @@
   "s-split-name-migration": "senior",
   "s-staff-role": "senior",
   "s-oversell-race": "senior",
-  "e-duplicate-payouts": "expert",
-  "e-multi-tenant": "expert",
-  "e-event-sourcing": "expert",
-  "e-p99-latency": "expert"
+  "e-duplicate-payouts": "staff",
+  "e-multi-tenant": "staff",
+  "e-event-sourcing": "staff",
+  "e-p99-latency": "staff"
 }

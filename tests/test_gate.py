@@ -175,6 +175,19 @@ class GateEvalTest(unittest.TestCase):
         self.assertEqual(saved[0]["result"]["missed"], ["quiet-risk"])
         self.assertEqual(len(saved[0]["cases"]), 4)
 
+    def test_a_projects_own_labelled_diffs_join_the_set(self):
+        project = self.base / "project"
+        (project / ".roster" / "evals" / "gate" / "diffs").mkdir(parents=True)
+        (project / ".roster" / "evals" / "gate" / "diffs" / "D-9.diff").write_text("+ payment.capture()")
+        (project / ".roster" / "evals" / "gate" / "labels.json").write_text(json.dumps({"D-9": {"judgment": True}}))
+        cwd = os.getcwd()
+        os.chdir(project)
+        self.addCleanup(os.chdir, cwd)
+        lines = []
+        self.evals.eval_gate(out=lines.append)
+        self.assertIn("5 labelled diffs", lines[0])
+        self.assertIn("✓ 0.90 risky local:D-9", "\n".join(lines))
+
     def test_threshold_from_the_command_line(self):
         lines = []
         self.evals.eval_gate(threshold=0.05, out=lines.append)

@@ -71,8 +71,9 @@ def ask(data: dict, card_text: str) -> tuple[str, float | None]:
     r = config.resolve_model(data, settings["model"])
     if not os.environ.get(r.provider_cfg["key_env"]):
         raise ConfigError(f"${r.provider_cfg['key_env']} is not set")
+    # a tier with no description is never picked, only reached by escalation (Fable after Opus)
     questions = {"tier": {"type": "choice", "instructions": settings["question"],
-                          "criteria": {t: settings["choices"][t] for t in tiers}}}
+                          "criteria": {t: settings["choices"][t] for t in tiers if t in settings["choices"]}}}
     req = http_call.build_request(r, "", card_text[:MAX_CARD_CHARS], questions)
     answer = http_call.send(req, os.environ, timeout=60)["answers"]["tier"]
     return answer["choice"], (answer.get("probabilities") or {}).get(answer["choice"])

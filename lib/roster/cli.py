@@ -38,6 +38,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--level", choices=["judgment", "pattern"], help="review at this level regardless of the card")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
 
+    p = sub.add_parser("label", help="keep a real card as a labelled case in this project's eval sets")
+    p.add_argument("card", type=Path)
+    p.add_argument("--gate", choices=["risky", "plain"], help="its diff needed a judgment review (risky) or not")
+    p.add_argument("--tier", help="the tier the card really needed")
+
     p = sub.add_parser("status", help="every card of a run on one line: who, how seated, status, time, cost")
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
 
@@ -78,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile)
             return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run)
+        if args.cmd == "label":
+            return evals.label(config.load(Path.cwd()), args.card, args.gate, args.tier)
         if args.cmd == "status":
             return status.status(config.load(Path.cwd()), args.run)
         if args.cmd == "review":

@@ -127,11 +127,24 @@ GATE_DIR = EVALS_DIR / "gate"
 THRESHOLDS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 
 
-def gate_cases() -> list[dict]:
-    """evals/gate: diffs/<name>.diff, labelled in labels.json (judgment, hard, why)."""
-    labels = json.loads((GATE_DIR / "labels.json").read_text(encoding="utf-8"))
-    return [{"name": name, **label, "diff": (GATE_DIR / "diffs" / f"{name}.diff").read_text(encoding="utf-8")}
-            for name, label in sorted(labels.items())]
+def _labelled(directory: Path, prefix: str = "") -> dict:
+    path = directory / "labels.json"
+    labels = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    return {f"{prefix}{name}": (directory, name, label) for name, label in labels.items()}
+
+
+def local_dir(cfg: config.Config, kind: str) -> Path:
+    """Cases labelled in a project stay in that project: .roster/evals/<kind>/."""
+    return cfg.project_root / ".roster" / "evals" / kind
+
+
+def gate_cases(cfg: config.Config | None = None) -> list[dict]:
+    """evals/gate (diffs/<name>.diff, labels.json), plus the project's own labelled diffs."""
+    found = _labelled(GATE_DIR)
+    if cfg is not None:
+        found.update(_labelled(local_dir(cfg, "gate"), "local:"))
+    return [{"name": key, **label, "diff": (directory / "diffs" / f"{name}.diff").read_text(encoding="utf-8")}
+            for key, (directory, name, label) in sorted(found.items())]
 
 
 def score_gate(rows: list[dict], threshold: float) -> dict:
@@ -145,7 +158,7 @@ def score_gate(rows: list[dict], threshold: float) -> dict:
 def eval_gate(threshold: float | None = None, out=print) -> int:
     """How well the review gate separates changes that need a judgment review: every labelled
     diff is asked once, then scored at the configured threshold and at a sweep of others."""
-    cfg = config.load(GATE_DIR)
+    cfg = config.load(Path.cwd())  # the project's config: its own cases obey its allow_providers
     settings = cfg.data.get("gate")
     if not settings:
         raise ConfigError("no `gate` in config")
@@ -153,7 +166,7 @@ def eval_gate(threshold: float | None = None, out=print) -> int:
     if not os.environ.get(r.provider_cfg["key_env"]):
         raise ConfigError(f"environment variable {r.provider_cfg['key_env']} is not set")
     threshold = settings.get("threshold", 0.5) if threshold is None else threshold
-    cases = gate_cases()
+    cases = gate_cases(cfg)
 
     def ask(case: dict) -> dict:
         resp = http_call.send(http_call.build_request(r, settings["question"], case["diff"]), os.environ, 60)
@@ -198,12 +211,14 @@ def eval_staffing(out=print) -> int:
     """How well the staffing model seats cards: every labelled card is asked once and the tier it
     picks is compared with the label. Under-staffing (a lower tier than the label) is the costly
     mistake; over-staffing only spends more."""
-    cfg = config.load(STAFFING_DIR)
+    cfg = config.load(Path.cwd())  # the project's config: its own cases obey its allow_providers
     if not cfg.data.get("staffing"):
         raise ConfigError("no `staffing` in config")
     order = staffing.tier_order(cfg.data)
-    labels = json.loads((STAFFING_DIR / "labels.json").read_text(encoding="utf-8"))
-    texts = {name: (STAFFING_DIR / "cards" / f"{name}.md").read_text(encoding="utf-8") for name in labels}
+    found = {**_labelled(STAFFING_DIR), **_labelled(local_dir(cfg, "staffing"), "local:")}
+    labels = {key: label for key, (_, _, label) in found.items()}
+    texts = {key: (directory / "cards" / f"{name}.md").read_text(encoding="utf-8")
+             for key, (directory, name, _) in found.items()}
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=8) as pool:
         picks = dict(zip(texts, pool.map(lambda name: staffing.ask(cfg.data, texts[name]), texts)))
@@ -285,3 +300,39 @@ def eval_judge(out=print) -> int:
     path.write_text(json.dumps(runs + [record], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     out(f"results → {path}")
     return 0
+
+
+def label(cfg: config.Config, card_path: Path, gate_label: str | None, tier: str | None, out=print) -> int:
+    """Keep a real card as a labelled case in the project's own eval set: its diff for the gate
+    (risky or plain), its text for staffing (the tier it needed)."""
+    from . import gate as gate_module
+    card_path = card_path.resolve()
+    meta, _ = card.read(card_path)
+    cid = str(meta.get("id") or card_path.stem)
+    if not (gate_label or tier):
+        raise ConfigError("give --gate risky|plain and/or --tier <tier>")
+    if gate_label:
+        diff = gate_module.owned_diff(cfg.project_root, meta.get("owns") or [])
+        if not diff.strip():
+            raise ConfigError(f"{cid} has no uncommitted change under its owned paths to label")
+        directory = local_dir(cfg, "gate")
+        (directory / "diffs").mkdir(parents=True, exist_ok=True)
+        (directory / "diffs" / f"{cid}.diff").write_text(diff, encoding="utf-8")
+        _set_label(directory, cid, {"judgment": gate_label == "risky", "why": f"labelled from {card_path.name}"})
+        out(f"gate case {cid}: {gate_label} → {directory}")
+    if tier:
+        if tier not in config.section(cfg.data, "tiers"):
+            raise ConfigError(f"tier '{tier}' is not in tiers")
+        directory = local_dir(cfg, "staffing")
+        (directory / "cards").mkdir(parents=True, exist_ok=True)
+        shutil.copy(card_path, directory / "cards" / f"{cid}.md")
+        _set_label(directory, cid, tier)
+        out(f"staffing case {cid}: {tier} → {directory}")
+    return 0
+
+
+def _set_label(directory: Path, name: str, value) -> None:
+    path = directory / "labels.json"
+    labels = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    labels[name] = value
+    path.write_text(json.dumps(labels, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
