@@ -167,13 +167,24 @@ class DoctorTest(unittest.TestCase):
         self.assertLessEqual(len(lines), 20)
         self.assertTrue(lines[0].startswith("roster doctor · profile default · "))
         self.assertIn("Tools     ✓ claude 1.0 · ✓ codex 1.0 · ✓ pi 1.0", text)
-        self.assertIn("Logins    ✓ claude max · – codex api key (codex-sub needs ChatGPT)", text)
+        self.assertIn("Logins    ✓ claude max · ANTHROPIC_* in shell, kept from workers", text)  # no codex login in use
         self.assertIn("  max            ✓ claude login", text)
         self.assertIn("  company        ✗ not served: sonnet", text)
         self.assertIn("Seats (profile default, on claude/max unless named)\n"
                       "  lead      opus high\n  dev       sonnet medium\n  reviewer  opus high", text)
         self.assertIn("✓ ready", text)
         self.assertNotIn("env -u", text)  # worker commands only with --verbose
+
+    def test_the_summary_leaves_out_what_the_project_may_not_use(self):
+        data = config.deep_merge(self.w.load().data, {
+            "allow_providers": ["max", "sub"],
+            "providers": {"sub": {"api": "openai", "codex_provider": "openai", "models": {"sol": "gpt-sol"}}}})
+        lines = []
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        text = "\n".join(lines)
+        self.assertIn("Logins    ✓ claude max · ✗ codex api key, not ChatGPT", text)  # sub needs that login
+        self.assertIn("  not allowed here: company, company-codex, openrouter", text)
+        self.assertNotIn("  company ", text)
 
     def test_the_summary_lists_what_cannot_run(self):
         with mock.patch.dict(os.environ):

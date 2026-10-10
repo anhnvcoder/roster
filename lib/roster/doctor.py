@@ -243,8 +243,12 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
     have = {name: bool(shutil.which(name)) for name in CLIS}
     out("Tools     " + " · ".join(f"✓ {n} {_version(n)}" if have[n] else f"– {n} not installed" for n in CLIS))
 
+    allowed = data.get("allow_providers")
+    usable = {n: p for n, p in data.get("providers", {}).items() if allowed is None or n in allowed}
+    # a login is checked only when a provider this project may use works through it
+    needs = {"codex" if p.get("codex_provider") else "claude" for p in usable.values() if not p.get("base_url")}
     logins = []
-    if have["claude"]:
+    if have["claude"] and "claude" in needs:
         env = {k: v for k, v in os.environ.items() if k not in engines.CLAUDE_AUTH_VARS}
         try:
             status = json.loads(_run(["claude", "auth", "status", "--json"], env)[1])
@@ -252,24 +256,22 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
             logins.append(f"{'✓' if ok else '✗'} claude {status.get('subscriptionType') or status.get('authMethod')}")
         except json.JSONDecodeError:
             logins.append("✗ claude: auth status failed")
-    if have["codex"]:
+    if have["codex"] and "codex" in needs:
         login = runner.codex_login()
-        logins.append("✓ codex ChatGPT" if login == "chatgpt" else f"– codex {login} (codex-sub needs ChatGPT)")
-    if any(os.environ.get(n) for n in engines.CLAUDE_AUTH_VARS):
+        logins.append("✓ codex ChatGPT" if login == "chatgpt" else f"✗ codex {login}, not ChatGPT")
+    if "claude" in needs and any(os.environ.get(n) for n in engines.CLAUDE_AUTH_VARS):
         logins.append("ANTHROPIC_* in shell, kept from workers")
-    out("Logins    " + " · ".join(logins))
+    if logins:
+        out("Logins    " + " · ".join(logins))
 
     seat_text, seats = compact_seats(data)
     used = {r.provider for _, r in seats} | {f.provider for _, r in seats for f in r.fallbacks}
-    allowed = data.get("allow_providers")
     declared = config.codex_providers()
     out("Providers")
-    width = max(len(n) for n in data.get("providers", {}))
-    for name, p in data.get("providers", {}).items():
+    width = max([len(n) for n in usable] or [0])
+    for name, p in usable.items():
         mark = "✗" if name in used else "–"
-        if allowed is not None and name not in allowed:
-            line = "– not allowed here"
-        elif not p.get("base_url"):
+        if not p.get("base_url"):
             if p.get("codex_provider"):
                 line = "✓ ChatGPT login" if runner.codex_login() == "chatgpt" else f"{mark} codex is not logged in with ChatGPT"
             else:
@@ -289,6 +291,9 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
         if p.get("codex_provider") and p["codex_provider"] not in declared and line.startswith("✓"):
             line = f"✗ codex provider '{p['codex_provider']}' not in {config.codex_config_path()}"
         out(f"  {name:{width}}  {line}")
+    blocked = [n for n in data.get("providers", {}) if n not in usable]
+    if blocked:
+        out(f"  not allowed here: {', '.join(blocked)}")
 
     jev = []
     for key, label in (("gate", "gate"), ("staffing", "staffing")):
