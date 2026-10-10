@@ -7,3 +7,4 @@
 - Mỗi card chạy trong một git worktree riêng.
 - Dashboard / board trạng thái.
 - Codex: dùng env `OPENAI_BASE_URL` (cách Paseo làm) thay cho `model_providers` trong config.toml.
+- Case eval lead khó hơn (cả fable và opus đều 9/9 ở case hiện tại — chạm trần) và chạy `--trials 3`.

@@ -325,4 +325,23 @@ Assumed:
   Muốn company reviewer = opus thì chỉ cần sửa 1 dòng.
 - Chỉ flag `--model` trên dòng lệnh mới tính là override rõ ràng; override trong file config không tính.
 
-Status bổ sung: [x] config+guard · [x] fallback · [x] eval lead + results · [ ] chạy eval fable vs opus
+Status bổ sung: [x] config+guard · [x] fallback · [x] eval lead + results · [x] chạy eval fable vs opus
+
+### Kết quả eval fable vs opus (2026-10-10, mỗi ô 1 trial, Max, effort high)
+
+| Vai | Model (thật) | Điểm | Thời gian | Chi phí ước tính | Token out | Cache read |
+|---|---|---|---|---|---|---|
+| lead | claude-fable-5-1 | 9/9 | 97s | $0.84 | 5.2k | 173k |
+| lead | claude-opus-5-5 | 9/9 | 66s | $0.36 | 6.2k | 162k |
+| reviewer | claude-fable-5-1 | 3/3 | 76s | $0.73 | 3.8k | 137k |
+| reviewer | claude-opus-5-5 | 3/3 | 33s | $0.24 | 2.4k | 126k |
+
+Đọc: điểm bằng nhau; Fable chậm hơn 1.5–2.3× và tốn hơn 2.3–3× (`total_cost_usd` là ước tính phía
+client; trên Max thứ thật sự bị trừ là quota). Cả hai reviewer có thêm 1 phát hiện P2 hợp lệ ngoài 3 bug cài sẵn.
+Chưa kết luận được: 1 trial/ô, và case lead quá dễ (cả hai 9/9, chạm trần). Muốn phân biệt Fable
+và Opus ở vai lead thì cần một case khó hơn (codebase lớn hơn, dependency giữa các card, yêu cầu mơ hồ
+phải hỏi) và `--trials 3`. File thô: `evals/<role>/results/2026-10-10-<model>.json`.
+
+## Trạng thái cuối phiên 2026-10-10
+DoD bản đầu: xong cả 9 mục. Còn chờ anh: ID Jev; nguồn gốc `ANTHROPIC_API_KEY` trong shell;
+company reviewer giữ sol hay đổi sang opus. Việc nên làm tiếp: case eval lead khó hơn + 3 trial (ghi ở later.md).

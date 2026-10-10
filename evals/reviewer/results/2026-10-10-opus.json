@@ -1,0 +1,32 @@
+{
+  "role": "reviewer",
+  "model": "opus",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "planted-bugs",
+      "trial": 1,
+      "at": "2026-10-10T07:31:21Z",
+      "label": "claude/max/opus:high",
+      "model_id": "opus",
+      "model_seen": "claude-opus-5-5",
+      "score": 3,
+      "max": 3,
+      "status": "done",
+      "seconds": 33.0,
+      "cost_usd": 0.243819,
+      "tokens": {
+        "input": 10,
+        "output": 2427,
+        "cache_read": 125675,
+        "cache_write": 21263
+      },
+      "notes": [
+        "found: transfer is not atomic: src stays debited when InsufficientFunds is raised",
+        "found: history skips page 1: start = page * per_page with pages starting at 1",
+        "found: monthly_fee truncates instead of rounding half up (and goes through float)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-reviewer-planted-bugs-t7cznwra"
+    }
+  ]
+}

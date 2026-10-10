@@ -1,0 +1,32 @@
+{
+  "role": "reviewer",
+  "model": "fable",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "planted-bugs",
+      "trial": 1,
+      "at": "2026-10-10T07:32:02Z",
+      "label": "claude/max/fable:high",
+      "model_id": "fable",
+      "model_seen": "claude-fable-5-1",
+      "score": 3,
+      "max": 3,
+      "status": "done",
+      "seconds": 76.4,
+      "cost_usd": 0.734781,
+      "tokens": {
+        "input": 130,
+        "output": 3791,
+        "cache_read": 137004,
+        "cache_write": 25484
+      },
+      "notes": [
+        "found: transfer is not atomic: src stays debited when InsufficientFunds is raised",
+        "found: history skips page 1: start = page * per_page with pages starting at 1",
+        "found: monthly_fee truncates instead of rounding half up (and goes through float)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-reviewer-planted-bugs-ywah3odq"
+    }
+  ]
+}
