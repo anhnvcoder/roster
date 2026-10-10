@@ -106,11 +106,17 @@ def profile_entries(data: dict, name: str, seen: tuple = ()) -> dict:
     return deep_merge(base, {k: v for k, v in own.items() if k != "extends"})
 
 
-def section(data: dict, key: str) -> dict:
-    """A top-level section (`tiers`, `review`) with the current profile's own version of it
-    merged on top, so a profile can move every seat to another provider."""
+def chain(data: dict) -> list[str]:
+    """`profile` names one profile, or a list: the main one, then backups (see `resolve`)."""
+    profile = data.get("profile") or ""
+    return [profile] if isinstance(profile, str) else list(profile) or [""]
+
+
+def section(data: dict, key: str, profile: str | None = None) -> dict:
+    """A top-level section (`tiers`, `review`) with a profile's own version of it (the main
+    profile's unless named) merged on top: a profile holds its own seats."""
     try:
-        own = profile_entries(data, data.get("profile") or "").get(key, {})
+        own = profile_entries(data, profile or chain(data)[0]).get(key, {})
     except ConfigError:
         own = {}
     return deep_merge(data.get(key, {}), own)
@@ -193,9 +199,30 @@ def guarded(data: dict, model: str, role: str, tags: list[str]) -> bool:
 
 
 def resolve(data: dict, role: str, override: dict | None = None, tags: list[str] = (),
-            tier: dict | None = None) -> Resolved:
-    """The role's profile entry, then its per-role override, then the card's `tier` (staffing),
-    then `override` (CLI flags).
+            seat: tuple[str, str] | None = None) -> Resolved:
+    """Who works `role` under the main profile, with the backup profiles of `chain` added at
+    the end of its fallback chain: when the main subscription cannot work (quota, rate limit,
+    model or API down), the same role on the same seat runs on the next thing you have, staffed
+    the way that profile staffs it. `override` (CLI flags) applies to the main profile only; a
+    backup this project cannot use is skipped with the reason."""
+    main, *backups = chain(data)
+    first = _resolve_in(data, main, role, override, tags, seat)
+    for name in backups:
+        try:
+            backup = _resolve_in(data, name, role, None, tags, seat)
+        except ConfigError as exc:
+            first.skipped.append(f"profile {name}: {exc}")
+            continue
+        first.fallbacks += [replace(backup, fallbacks=[], skipped=[]), *backup.fallbacks]
+        first.skipped += backup.skipped
+    return first
+
+
+def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags: list[str],
+                seat: tuple[str, str] | None) -> Resolved:
+    """The role's entry in `profile`, then its per-role override, then the seat (`("tiers",
+    "senior")` from staffing, `("review", "judgment")` from a review) if the profile has it,
+    then `override`.
 
     Then the profile's fallback chain for that model: each step is a model alias on the same
     engine and provider, or `engine/provider/model` to move to another harness or gateway, with
@@ -206,19 +233,19 @@ def resolve(data: dict, role: str, override: dict | None = None, tags: list[str]
     if role not in roles:
         raise ConfigError(f"role '{role}' is not in roles; known: {', '.join(sorted(roles))}")
     role_class = roles[role]
-    profile = data.get("profile") or ""
     entries = profile_entries(data, profile)
     if role_class not in entries:
         raise ConfigError(f"profile '{profile}' has no '{role_class}' entry (role '{role}')")
     entry = deep_merge(entries[role_class], entries.get("overrides", {}).get(role, {}))
-    entry = deep_merge(entry, tier or {})
+    entry = deep_merge(entry, section(data, seat[0], profile).get(seat[1], {}) if seat else {})
     entry = deep_merge(entry, {k: v for k, v in (override or {}).items() if v is not None})
     missing = [k for k in ("engine", "provider", "model") if not entry.get(k)]
     if missing:
         raise ConfigError(f"role '{role}' in profile '{profile}' is missing {', '.join(missing)}")
     explicit = bool((override or {}).get("model"))
-    # the role's entry, else the profile, else on; the budget cap belongs to each step's provider
-    sandbox = entry.get("sandbox", entries.get("sandbox", True))
+    # the role's entry, else the profile, else the project, else on; the budget cap belongs to
+    # each step's provider
+    sandbox = entry.get("sandbox", entries.get("sandbox", data.get("sandbox", True)))
     steps = [entry["model"], *entries.get("fallback", {}).get(entry["model"], [])]
     usable: list[Resolved] = []
     skipped: list[str] = []
@@ -269,4 +296,4 @@ def resolve_model(data: dict, spec: str, effort: str | None = None) -> Resolved:
     model_id = model_id_for(name, cfg, alias)
     check_engine("http", name, cfg)
     check_allowed(data, name)
-    return Resolved("ask", data.get("profile") or "", "http", name, cfg, alias, model_id, effort)
+    return Resolved("ask", chain(data)[0], "http", name, cfg, alias, model_id, effort)

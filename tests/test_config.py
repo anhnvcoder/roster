@@ -282,6 +282,55 @@ class GuardAndFallbackTest(unittest.TestCase):
             config.resolve(w.load().data, "lead")
 
 
+class ChainTest(unittest.TestCase):
+    """`profile` as a list: what you have, main first; backups run when the main one cannot."""
+
+    def world(self, project: dict) -> World:
+        w = World(project)
+        self.addCleanup(w.close)
+        return w
+
+    def test_backup_profiles_join_the_end_of_the_fallback_chain(self):
+        data = self.world({"profile": ["fable", "company"]}).load().data
+        lead = config.resolve(data, "lead")
+        self.assertEqual(chain(lead), ["claude/max/fable:high", "claude/max/opus:high",
+                                       "claude/max/sonnet:high", "claude/company/opus"])
+        self.assertEqual([f.profile for f in lead.fallbacks], ["fable", "fable", "company"])
+        self.assertEqual(chain(config.resolve(data, "reviewer"))[-1], "codex/company-codex/sol")
+
+    def test_a_backup_this_project_cannot_use_is_skipped(self):
+        data = self.world({"profile": ["default", "company"], "allow_providers": ["max"]}).load().data
+        lead = config.resolve(data, "lead")
+        self.assertEqual(chain(lead), ["claude/max/opus:high"])
+        self.assertIn("profile company: provider 'company' is not in allow_providers", lead.skipped[0])
+
+    def test_flags_apply_to_the_main_profile_only(self):
+        data = self.world({"profile": ["default", "company"]}).load().data
+        self.assertEqual(chain(config.resolve(data, "dev", {"effort": "low"})),
+                         ["claude/max/sonnet:low", "claude/company/sonnet"])
+
+    def test_each_profile_seats_the_role_its_own_way(self):
+        data = self.world({"profile": ["default", "company"], "profiles": {
+            "default": {"tiers": {"junior": {"model": "sonnet", "effort": "low"},
+                                  "senior": {"model": "opus", "effort": "xhigh"}}},
+            "company": {"tiers": {"senior": {"model": "opus", "effort": "high"}}}}}).load().data
+        self.assertEqual(chain(config.resolve(data, "dev", seat=("tiers", "senior"))),
+                         ["claude/max/opus:xhigh", "claude/company/opus:high"])
+        # a seat the backup does not have: the backup's own default for the role
+        self.assertEqual(chain(config.resolve(data, "dev", seat=("tiers", "junior"))),
+                         ["claude/max/sonnet:low", "claude/company/sonnet"])
+
+    def test_a_profile_flag_replaces_the_whole_chain(self):
+        data = self.world({"profile": ["default", "company"]}).load(profile="company").data
+        self.assertEqual(config.chain(data), ["company"])
+        self.assertEqual(chain(config.resolve(data, "lead")), ["claude/company/opus"])
+
+    def test_a_project_can_set_sandbox_for_every_profile(self):
+        data = self.world({"profile": ["default", "company"], "sandbox": False}).load().data
+        dev = config.resolve(data, "dev")
+        self.assertEqual((dev.sandbox, dev.fallbacks[0].sandbox), (False, False))
+
+
 class SectionTest(unittest.TestCase):
     def test_a_profile_overrides_top_level_tiers_and_review_seats(self):
         data = {"profile": "api",
@@ -307,9 +356,16 @@ class ShippedConfigTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"CODEX_HOME": tmp}):
                 data = config.read_json(config.GLOBAL_CONFIG)
                 for profile in data["profiles"]:
+                    one = config.deep_merge(data, {"profile": profile})
                     for role in data["roles"]:
                         with self.subTest(profile=profile, role=role):
-                            config.resolve(config.deep_merge(data, {"profile": profile}), role)
+                            config.resolve(one, role)
+                    seats = [(r, ("tiers", t)) for r in data["staffing"]["roles"] for t in config.section(one, "tiers")]
+                    seats += [("reviewer", ("review", k)) for k in ("judgment", "pattern")]
+                    seats += [("advisor", ("review", "plan"))]
+                    for role, seat in seats:
+                        with self.subTest(profile=profile, role=role, seat=seat):
+                            config.resolve(one, role, seat=seat)
 
 
 if __name__ == "__main__":

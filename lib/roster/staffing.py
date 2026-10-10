@@ -25,7 +25,7 @@ def tier_order(data: dict) -> list[str]:
 def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | None) -> tuple[str | None, str]:
     """The tier for this card and a note saying how it was chosen ("" when staffing is off)."""
     settings, tiers = data.get("staffing"), config.section(data, "tiers")
-    if not settings or role not in settings.get("roles", []):
+    if not settings or role not in settings.get("roles", []) or not tiers:
         return None, ""
     if any((override or {}).get(k) for k in ("engine", "provider", "model")):
         return None, ""

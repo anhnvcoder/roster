@@ -506,6 +506,54 @@ class FallbackTest(RunnerBase):
         _, out, _ = self.run_lead("done", "--dry-run")
         self.assertIn("# fallback if it cannot work: claude/max/opus:high → claude/max/sonnet:high", out)
 
+    def test_out_of_quota_on_the_main_profile_moves_to_the_backup(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"profile": ["fable", "company"]}))
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"GW_KEY": "k", "FAKE_SCENARIO":
+                                          "fable=ratelimit,opus=ratelimit,sonnet=ratelimit,claude-opus-x=done"}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["run", "lead", str(self.card)])
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertIn("claude/company/opus → done", out.getvalue())
+        self.assertIn("fallback max/sonnet→company/opus (rate limit or quota)", out.getvalue())
+        self.assertEqual(self.meta()["attempts"], "1")
+
+
+class CodexLoginTest(unittest.TestCase):
+    """A codex worker on a subscription must not quietly bill the API key codex holds."""
+
+    def setUp(self):
+        runner.codex_login.cache_clear()
+        self.addCleanup(runner.codex_login.cache_clear)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def fake_codex(self, status: str):
+        fake = Path(self.tmp.name) / "codex"
+        fake.write_text(f"#!/bin/sh\necho '{status}' >&2\n")
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        return mock.patch.dict(os.environ, {"PATH": f"{self.tmp.name}{os.pathsep}{os.environ['PATH']}"})
+
+    def worker(self, base_url=None):
+        cfg = {"api": "openai", "codex_provider": "openai", **({"base_url": base_url} if base_url else {})}
+        return config.Resolved("dev", "codex-pro", "codex", "sub", cfg, "sol", "gpt-sol", "high")
+
+    def test_codex_logged_in_with_chatgpt_runs(self):
+        with self.fake_codex("Logged in using ChatGPT"):
+            self.assertEqual(runner.codex_login(), "chatgpt")
+            self.assertIsNone(runner.login_problem(self.worker()))
+
+    def test_codex_logged_in_with_an_api_key_is_refused(self):
+        with self.fake_codex("Logged in using an API key - sk-abc***xyz"):
+            problem = runner.login_problem(self.worker())
+        self.assertEqual(problem, "codex is logged in with an API key, not ChatGPT (`codex login`)")
+        self.assertNotIn("sk-", problem)
+
+    def test_a_gateway_with_its_own_key_needs_no_login(self):
+        with self.fake_codex("Not logged in"):
+            self.assertIsNone(runner.login_problem(self.worker("https://gw/codex")))
+            self.assertIn("logged in with nothing", runner.login_problem(self.worker()))
+
 
 if __name__ == "__main__":
     unittest.main()

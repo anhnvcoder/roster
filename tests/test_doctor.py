@@ -3,7 +3,7 @@ import os
 import unittest
 from unittest import mock
 
-from roster import config, doctor, http_call
+from roster import config, doctor, http_call, runner
 from tests.test_config import World
 
 
@@ -43,6 +43,7 @@ class DoctorTest(unittest.TestCase):
                                         lambda cfg, env: ["claude-opus-x", "gpt-sol"]),
                       mock.patch.object(http_call, "model_served",
                                         lambda cfg, env, model_id: model_id == "deepseek/v4"),
+                      mock.patch.object(runner, "codex_login", lambda: "api key"),
                       mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "GW_KEY": "k", "OR_KEY": "k"})):
             patch.start()
             self.addCleanup(patch.stop)
@@ -55,7 +56,7 @@ class DoctorTest(unittest.TestCase):
     def test_reports_login_keys_models_and_profile(self):
         code, text = self.doctor()
         self.assertEqual(code, 0, text)
-        self.assertIn("✓ claude.ai · subscription max", text)
+        self.assertIn("✓ claude: claude.ai · subscription max", text)
         self.assertIn("! ANTHROPIC_API_KEY is set in this shell", text)
         self.assertIn("✓ model opus = claude-opus-x", text)
         self.assertIn("✗ not listed by the provider: model sonnet = claude-sonnet-x", text)
@@ -131,6 +132,27 @@ class DoctorTest(unittest.TestCase):
         with mock.patch.object(doctor, "_live_run", fake_live_run):
             doctor.live(config.Config(data, self.w.project, None), lambda line: None)
         self.assertIn("fable", seen)  # only a staffing seat and a review seat use fable here
+
+    def test_shows_the_backups_and_marks_their_steps(self):
+        data = config.deep_merge(self.w.load().data, {"profile": ["default", "company"]})
+        lines = []
+        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        text = "\n".join(lines)
+        self.assertIn("Profile default, then company when it cannot work (global roster.json)", text)
+        self.assertIn("fallback: claude/company/opus [company]", text)
+
+    def test_a_codex_subscription_needs_a_chatgpt_login(self):
+        data = config.deep_merge(self.w.load().data, {
+            "providers": {"sub": {"api": "openai", "codex_provider": "openai", "models": {"sol": "gpt-sol"}}},
+            "profile": "cx", "profiles": {"cx": {"judgment": {"engine": "codex", "provider": "sub", "model": "sol"},
+                                                 "pattern": {"engine": "codex", "provider": "sub", "model": "sol"}}}})
+        lines = []
+        code = doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        text = "\n".join(lines)
+        self.assertEqual(code, 1)
+        self.assertIn("- codex: api key (not a ChatGPT subscription)", text)
+        self.assertIn("sub · api openai\n    subscription login of engine codex", text)
+        self.assertIn("✗ dev: codex/sub/sol — codex is logged in with an API key, not ChatGPT", text)
 
     def test_a_role_that_cannot_run_fails_the_check(self):
         with mock.patch.dict(os.environ):

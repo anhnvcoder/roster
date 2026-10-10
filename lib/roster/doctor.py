@@ -104,10 +104,10 @@ def live(cfg: Config, out=print) -> int:
     seated = [(role, None) for role in data.get("roles", {})]
     staffed = (data.get("staffing") or {}).get("roles") or []
     if staffed:  # every seat a card can be staffed on
-        seated += [(staffed[0], entry) for entry in config.section(data, "tiers").values()]
+        seated += [(staffed[0], ("tiers", name)) for name in config.section(data, "tiers")]
     review = config.section(data, "review")  # every seat a review can run on
-    seated += [("reviewer", review[k]) for k in ("judgment", "pattern") if k in review]
-    seated += [("advisor", review["plan"])] if "plan" in review and "advisor" in data.get("roles", {}) else []
+    seated += [("reviewer", ("review", k)) for k in ("judgment", "pattern") if k in review]
+    seated += [("advisor", ("review", "plan"))] if "plan" in review and "advisor" in data.get("roles", {}) else []
     targets: dict[str, config.Resolved] = {}
     for role, seat in seated:
         try:
@@ -135,21 +135,25 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
         version = _run([name, "--version"])[1].splitlines()[0] if have[name] else ""
         out(f"  {'✓' if have[name] else '✗'} {name} {version or 'not on PATH'}")
 
-    out("Claude login (what a claude-max worker gets)")
+    out("Subscription logins (what a worker on a provider without base_url gets)")
     if have["claude"]:
         env = {k: v for k, v in os.environ.items() if k not in engines.CLAUDE_AUTH_VARS}
         code, text = _run(["claude", "auth", "status", "--json"], env)
         try:
             status = json.loads(text)
             ok = status.get("authMethod") == "claude.ai"
-            out(f"  {'✓' if ok else '✗'} {status.get('authMethod')} · "
+            out(f"  {'✓' if ok else '✗'} claude: {status.get('authMethod')} · "
                 f"subscription {status.get('subscriptionType', '-')}")
         except json.JSONDecodeError:
             out(f"  ✗ claude auth status failed: {text[:200]}")
     for name in engines.CLAUDE_AUTH_VARS:
         if os.environ.get(name):
             out(f"  ! {name} is set in this shell; a plain `claude -p` would use it instead of the "
-                f"subscription. roster removes it from max workers.")
+                f"subscription. roster removes it from subscription workers.")
+    if have["codex"]:
+        login = runner.codex_login()
+        out(f"  {'✓' if login == 'chatgpt' else '-'} codex: "
+            + ("ChatGPT" if login == "chatgpt" else f"{login} (not a ChatGPT subscription)"))
 
     out("Providers")
     allowed = data.get("allow_providers")
@@ -158,7 +162,7 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
         flag = "" if allowed is None or name in allowed else " (not in allow_providers)"
         out(f"  {name} · api {p.get('api')}{flag}")
         if not p.get("base_url"):
-            out("    CLI login (only engine claude can use it)")
+            out(f"    subscription login of engine {'codex' if p.get('codex_provider') else 'claude'}")
         else:
             key = p.get("key_env")
             if not os.environ.get(key or ""):
@@ -210,14 +214,16 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
         seats = ", ".join(f"{name}={t.get('engine')}/{t.get('provider')}/{t.get('model')}"
                           + (" (not allowed: falls back to the role default)" if name in blocked else "")
                           for name, t in tiers.items())
+        head = f"Staffing for {', '.join(settings.get('roles', []))}:"
         try:
             config.resolve_model(data, settings["model"])
-            out(f"Staffing for {', '.join(settings.get('roles', []))}: {'!' if blocked else '✓'} "
-                f"{settings['model']} picks a tier · {seats}")
+            out(f"{head} {'!' if blocked else '✓'} {settings['model']} picks a tier · {seats}" if tiers
+                else f"{head} off — profile {config.chain(data)[0]} has no tiers")
         except ConfigError as exc:
-            out(f"Staffing for {', '.join(settings.get('roles', []))}: skipped — {exc}")
+            out(f"{head} skipped — {exc}")
 
-    out(f"Profile {data.get('profile')}"
+    main, *backups = config.chain(data)
+    out(f"Profile {main}" + (f", then {', '.join(backups)} when it cannot work" if backups else "")
         + (f" (from {cfg.project_file})" if cfg.project_file else " (global roster.json)"))
     for role in data.get("roles", {}):
         try:
@@ -231,13 +237,16 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
         issues = [f"${k} not set" for k in engines.missing_keys(cmd)]
         if r.engine != "http" and not have[r.engine]:
             issues.append(f"{r.engine} not on PATH")
+        elif runner.login_problem(r):
+            issues.append(runner.login_problem(r))
         problems += bool(issues)
         out(f"  {'✗' if issues else '✓'} {role}: {r.label}" + (f" — {', '.join(issues)}" if issues else ""))
         out("    " + engines.render(cmd).replace("\n", "\n    "))
         for note in runner.limit_notes(r):
             out(f"    ! {note}")
         if r.fallbacks:
-            out(f"    fallback: {' → '.join(f.label for f in r.fallbacks)}")
+            out("    fallback: " + " → ".join(f.label + (f" [{f.profile}]" if f.profile != r.profile else "")
+                                          for f in r.fallbacks))
         for note in r.skipped:
             out(f"    fallback skipped: {note}")
     if live_calls:

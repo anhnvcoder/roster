@@ -7,6 +7,7 @@ the card is the result.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -156,8 +157,8 @@ def hop(a: Resolved, b: Resolved) -> str:
 
 
 def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = None,
-            staff: bool = True, seat: tuple[str, dict] | None = None) -> Job:
-    """Resolve who works the card. `seat` (a name and an engine/provider/model/effort entry)
+            staff: bool = True, seat: tuple[str, str] | None = None) -> Job:
+    """Resolve who works the card. `seat` (a section and a seat name, `("review", "judgment")`)
     seats the worker directly; otherwise, with `staff`, the card's tier (named or picked by the
     staffing model) does. A seat this project cannot use falls back to the role's default."""
     card_path = card_path.resolve()
@@ -169,15 +170,15 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     tags = [tags] if isinstance(tags, str) else tags
     r, note, seated = None, "", None
     if seat:
-        tier, entry = seat
+        where, tier = seat
     elif staff:
         tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override)
-        entry = config.section(cfg.data, "tiers").get(tier) if tier else None
+        where = "tiers"
     else:
-        tier = entry = None
+        where = tier = None
     if tier:
         try:
-            r = config.resolve(cfg.data, role, override, tags, entry)
+            r = config.resolve(cfg.data, role, override, tags, (where, tier))
             seated = tier if not seat else None
         except ConfigError as exc:
             note += f" · {'seat' if seat else 'tier'} {tier} unavailable here ({exc}); using the role's default"
@@ -222,7 +223,7 @@ def limit_notes(r: Resolved) -> list[str]:
 
 
 def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
-        dry_run: bool = False, out=print, seat: tuple[str, dict] | None = None, note: str = "") -> int:
+        dry_run: bool = False, out=print, seat: tuple[str, str] | None = None, note: str = "") -> int:
     job = prepare(cfg, role, card_path, override, seat=seat)
     if note:
         job.staffing = f"{note} · {job.staffing}" if job.staffing else note
@@ -246,6 +247,28 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
 FINISHED = ("done", "blocked", "failed")
 
 
+@functools.cache
+def codex_login() -> str:
+    """How codex is logged in: `chatgpt`, `api key` or `none` (never the key itself)."""
+    try:
+        proc = subprocess.run(["codex", "login", "status"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return "none"
+    text = proc.stdout + proc.stderr
+    return "chatgpt" if "ChatGPT" in text else "api key" if "API key" in text else "none"
+
+
+def login_problem(r: Resolved) -> str | None:
+    """A codex worker on a subscription (a provider without base_url) needs codex logged in with
+    ChatGPT: logged in with an API key, it would quietly bill that key instead."""
+    if r.engine != "codex" or r.provider_cfg.get("base_url"):
+        return None
+    login = codex_login()
+    if login == "chatgpt":
+        return None
+    return f"codex is logged in with {'an API key' if login == 'api key' else 'nothing'}, not ChatGPT (`codex login`)"
+
+
 def launch_plan(job: Job, r: Resolved) -> tuple[engines.Command, dict] | str:
     """The command and environment for a fallback step, or why it cannot start here."""
     if r.engine == "http":
@@ -259,7 +282,7 @@ def launch_plan(job: Job, r: Resolved) -> tuple[engines.Command, dict] | str:
     env = engines.child_env(cmd)
     if not shutil.which(cmd.argv[0], path=env.get("PATH")):
         return f"'{cmd.argv[0]}' is not on PATH"
-    return cmd, env
+    return login_problem(r) or (cmd, env)
 
 
 def execute(job: Job, fallback: bool = True) -> Outcome:
@@ -278,6 +301,9 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     env = engines.child_env(job.cmd)
     if not shutil.which(job.cmd.argv[0], path=env.get("PATH")):
         raise ConfigError(f"'{job.cmd.argv[0]}' is not on PATH")
+    problem = login_problem(job.resolved)
+    if problem:
+        raise ConfigError(problem)
 
     paths, root = job.paths, job.root
     card_rel = rel(job.card_path, root)

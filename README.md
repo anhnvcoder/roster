@@ -39,13 +39,13 @@ you ask, e.g. "dùng API") < flags.
 
 | Engine | Runs | Valid with |
 |---|---|---|
-| `claude` | `claude -p` | `claude-max` (your Claude Max subscription login), or any provider with `api: anthropic` |
-| `codex` | `codex exec` | a provider with `api: openai` and a `codex_provider` declared in `~/.codex/config.toml` |
+| `claude` | `claude -p` | `claude-sub` (the Claude subscription login), or any provider with `api: anthropic` |
+| `codex` | `codex exec` | a provider with `api: openai` and a `codex_provider`: `openai` (built in, the ChatGPT login of `codex-sub`) or one declared in `~/.codex/config.toml` |
 | `pi` | `pi -p` | a provider with `pi_provider` |
 | `http` | one API call | any provider with `base_url` and `key_env`; `api` anthropic, openai or decisions (`ask`; `run` only dry-runs it) |
 
 Keys are never stored: a provider names the environment variable that holds its key
-(`key_env`), and only the worker process gets it. For `claude-max`, roster removes
+(`key_env`), and only the worker process gets it. For `claude-sub`, roster removes
 `ANTHROPIC_API_KEY`/`AUTH_TOKEN`/`BASE_URL` from the worker, because in `claude -p` an API key in
 the environment wins over the subscription.
 
@@ -83,7 +83,7 @@ For one run: `roster run reviewer card.md --engine codex --provider company-code
 For good, in a profile:
 
 ```json
-"profiles": { "default": { "overrides": {
+"profiles": { "claude-max": { "overrides": {
   "reviewer": { "engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high" }
 } } }
 ```
@@ -91,15 +91,41 @@ For good, in a profile:
 Run `roster eval reviewer --engine codex --provider company-codex --model sol` first and compare
 with the current holder.
 
-## Providers here
+## What you have: providers and profiles
 
-| Provider | What | Used |
+A provider is a way in (a login or a key); a profile is how the roles are staffed with one plan.
+Changing plans is the `"profile"` line in `roster.json`; projects follow it unless their
+`.roster.json` pins one.
+
+| Provider | What |
+|---|---|
+| `claude-sub` | the Claude subscription login of `claude` (Pro, Max 5x or Max 20x) |
+| `codex-sub` | the ChatGPT subscription login of `codex` (Plus or Pro); refused while codex is logged in with an API key, which it would bill instead |
+| `anthropic-api` | the paid Anthropic API key, in `ANTHROPIC_PAID_KEY` (not `ANTHROPIC_API_KEY`, which would take over plain `claude`) |
+| `company-claude`, `company-codex` | the company gateway |
+| `openrouter` | cheap models through pi (DeepSeek, Kimi, GLM) |
+| `openrouter-decisions` | Jev (staffing, review gate, eval judge) |
+
+| Profile | For | Seats |
 |---|---|---|
-| `claude-max` | the Claude Max subscription (`claude` login) | by default |
-| `anthropic-api` | the paid Anthropic API key, in `ANTHROPIC_PAID_KEY` (not `ANTHROPIC_API_KEY`, which would take over plain `claude`) | only when asked: `--provider anthropic-api`, or `--profile api` |
-| `company-claude`, `company-codex` | the company gateway | `--profile company`, and as fallback where a project allows it |
-| `openrouter` | cheap models through pi (DeepSeek, Kimi, GLM) | `--profile ext`, evals |
-| `openrouter-decisions` | Jev (staffing, review gate, eval judge) | wherever allowed |
+| `claude-max` | Claude Max 5x or 20x (the default here) | Opus judges, Sonnet builds; Haiku to Fable by tier |
+| `claude-pro` | Claude Pro | one notch cheaper where cards are many: Sonnet up to senior, Opus for staff and expert, no Fable |
+| `codex-pro` | ChatGPT Pro | Sol judges and builds; Luna for junior, Astra for expert |
+| `codex-plus` | ChatGPT Plus | codex-pro without Astra |
+| `openrouter` | OpenRouter only | GLM judges, Kimi builds, DeepSeek for junior work and pattern reviews; pi has no sandbox |
+| `api` | the paid key, only when asked | claude-max's seats on `anthropic-api` |
+| `company` | the company gateway | Claude through the gateway, Sol (codex) reviews |
+
+Holding more than one, list them in order: `"profile": ["claude-max", "codex-plus"]` works on
+Max and, when a worker there cannot work (quota, rate limit, model or API down), gives the same
+card to the same role on the same seat in the next profile, staffed that profile's way. The
+plan size (5x or 20x) changes how soon that happens, not who sits where. A backup the project's
+`allow_providers` forbids is skipped. `--profile` and `run.json` replace the whole list.
+
+The seats of claude-pro, codex-pro, codex-plus and openrouter are starting points: check them
+with `roster doctor --live` and `roster eval` before trusting them. Jev needs
+`OPENROUTER_API_KEY`; without it cards are not staffed (they run on the role's default seat) and
+the review gate is skipped.
 
 ## Turn it on for a project
 
@@ -113,15 +139,16 @@ roster init      # writes .roster.json and the in-session agents, then prints wh
 2. Let the main session know roster: `echo '@~/Dev/anhnv/tools/roster/session.md' >> CLAUDE.local.md`
    and allow the external import when Claude Code asks.
 3. Decide what may leave the machine. `.roster.json` starts with `allow_providers` set to what the
-   profile's roles use (`claude-max`); add `openrouter-decisions` for Jev (staffing and the review
+   profile's roles use (`claude-sub`) and pins no profile, so the project follows `roster.json`
+   (`roster init --profile P` pins one); add `openrouter-decisions` for Jev (staffing and the review
    gate send card texts and diffs), `anthropic-api` to be able to ask for the paid key, the
    company gateway if the client allows it. `run` and `ask` refuse anything else.
 4. `roster doctor` (`--live` calls every model once), then open a new Claude Code session and give
    the intent: "Dùng roster cho …".
 
-Project tweaks go in `.roster.json`, e.g. `"profiles": {"default": {"sandbox": false}}` when the
-project's tooling must read files the sandbox blocks. In-session agents are generated only for
-roles on the subscription (`claude-max`). `roster remove` deletes exactly what `init` and `build`
+Project tweaks go in `.roster.json`, e.g. `"sandbox": false` when the project's tooling must read
+files the sandbox blocks. In-session agents are generated only for roles on the Claude
+subscription (`claude-sub`). `roster remove` deletes exactly what `init` and `build`
 created and keeps `.roster/runs`.
 
 ## Decisions (Jev)
@@ -143,7 +170,7 @@ means "unsure", not "a bit".
 ## Tiers and staffing
 
 `tiers` are seats, in order; each names who sits in it (engine, provider, model, effort). The
-defaults follow Anthropic's guidance (raise effort before changing model; Fable only when Opus at
+claude-max seats follow Anthropic's guidance (raise effort before changing model; Fable only when Opus at
 high effort is not enough):
 
 | Seat | Who | Picked by Jev? |
@@ -156,9 +183,10 @@ high effort is not enough):
 
 Changing who sits in a seat is one line, e.g. junior work on DeepSeek:
 `"junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}`.
-A seat with no description in `staffing.choices` is never picked, only reached by escalation. A
-profile can override `tiers` (and `review`), as the `api` profile does to move every seat onto
-the paid API key.
+A seat with no description in `staffing.choices` is never picked, only reached by escalation.
+Each profile holds its own `tiers` and `review` seats; one that `extends` another states only
+what differs, as `api` (every seat on the paid key) and `claude-pro` do. A profile without
+`tiers` does not staff cards.
 
 For the roles in `staffing.roles` (dev, tester), each card gets a seat before it runs: the
 card's own `tier:` if it names one, otherwise the tier a decisions model (Jev) picks from the
@@ -177,7 +205,7 @@ moved.
 `done`, roster sends the diff of its owned paths (plus new files) to that model and writes
 `review: judgment` or `review: pattern` with the probability into the card, and onto the summary
 line. The gate obeys `allow_providers` like everything else: in a client project that only
-allows `claude-max` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
+allows `claude-sub` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
 A probability inside `review.borderline` (0.35–0.65) is reviewed as judgment.
 `roster eval gate` measures it on the labelled diffs in `evals/gate/` (risky or plain), at the
 configured threshold and at a sweep of others, and saves the run to `evals/gate/results/`.
@@ -185,8 +213,8 @@ configured threshold and at a sweep of others, and saves the run to `evals/gate/
 ## Reviews
 
 `roster review <dev card>` writes `<id>-review.md` beside the card (role reviewer, scoped to the
-dev card's owned paths, carrying its tags) and runs it on a seat from `review`: `judgment` (Opus
-high) or `pattern` (Sonnet high). The level comes from the card: a `security` tag, then the gate,
+dev card's owned paths, carrying its tags) and runs it on a seat from the profile's `review`:
+`judgment` (Opus high on claude-max) or `pattern` (Sonnet high). The level comes from the card: a `security` tag, then the gate,
 then the lead's `review:` line, else judgment; `review: none` skips unless `--level` is given.
 `roster review <lead card>` runs the advisor on the `plan` seat (Opus high): it critiques the
 lead card and the cards it wrote before any dev card runs.
@@ -202,8 +230,8 @@ left unfinished or that changed files outside `owns` (git), and refuses a fourth
 ## What a worker may do
 
 - **claude:** `bypassPermissions` (nobody is there to approve), but every worker gets deny rules
-  for `git commit/push/reset/rebase` (they hold in bypass mode) and, unless the profile or role
-  sets `"sandbox": false`, Claude Code's Bash sandbox: writes only inside the project and temp,
+  for `git commit/push/reset/rebase` (they hold in bypass mode) and, unless the project, profile
+  or role sets `"sandbox": false`, Claude Code's Bash sandbox: writes only inside the project and temp,
   localhost still reachable for local databases, no retry outside the sandbox. The sandbox
   covers shell commands only, not the Edit/Write tools; in a probe on 2026-10-10 it did not
   block outbound HTTPS either.
@@ -239,8 +267,9 @@ and provider, or `engine/provider/model` to move to another harness or gateway (
 When a worker leaves its card unfinished because the model is unavailable, rate-limited or out
 of quota (429, 402 / payment required), erroring, or refusing, the next step runs the same card in
 the same attempt — a fallback is not a fix round. Each hop is logged and shown in the summary.
+The backup profiles of a `"profile"` list come after the main profile's own steps.
 A step this project cannot use (provider not in `allow_providers`, key not set, CLI missing) is
-skipped and logged, so a client project initialised with `allow_providers: ["claude-max"]` never spills
+skipped and logged, so a client project initialised with `allow_providers: ["claude-sub"]` never spills
 onto the company gateway; `init` names the providers fallback could use so you can allow them.
 `--dry-run` and `doctor` show each role's chain.
 

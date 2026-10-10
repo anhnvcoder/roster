@@ -45,7 +45,7 @@ class ProjectTest(unittest.TestCase):
         code, out, err = self.roster("init")
         self.assertEqual(code, 0, err)
         self.assertEqual(json.loads((self.root / ".roster.json").read_text()),
-                         {"profile": "default", "allow_providers": ["max"]})
+                         {"allow_providers": ["max"]})  # the profile follows roster.json
         agents = sorted(p.name for p in (self.root / ".claude" / "agents").iterdir())
         self.assertEqual(agents, ["roster-dev.md", "roster-lead.md", "roster-reviewer.md"])
         self.assertEqual((self.root / "CLAUDE.md").read_text(), "mine\n")

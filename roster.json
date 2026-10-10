@@ -1,5 +1,5 @@
 {
-  "profile": "default",
+  "profile": "claude-max",
   "roles": {
     "lead": "judgment",
     "reviewer": "judgment",
@@ -8,7 +8,7 @@
     "tester": "pattern"
   },
   "providers": {
-    "claude-max": {
+    "claude-sub": {
       "api": "anthropic",
       "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
@@ -18,6 +18,11 @@
       "key_env": "ANTHROPIC_PAID_KEY",
       "auth": "x-api-key",
       "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+    },
+    "codex-sub": {
+      "api": "openai",
+      "codex_provider": "openai",
+      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "luna": "gpt-6-luna", "terra": "gpt-5.6-terra"}
     },
     "company-claude": {
       "api": "anthropic",
@@ -37,7 +42,7 @@
       "base_url": "https://openrouter.ai/api/v1",
       "key_env": "OPENROUTER_API_KEY",
       "pi_provider": "openrouter",
-      "models": {"deepseek": "deepseek/deepseek-v4.1-flash", "kimi": "moonshotai/kimi-k2.7-code", "glm": "z-ai/glm-5.3"}
+      "models": {"deepseek": "deepseek/deepseek-v4.1-flash", "deepseek-pro": "deepseek/deepseek-v4-pro", "kimi": "moonshotai/kimi-k2.7-code", "glm": "z-ai/glm-5.3"}
     },
     "openrouter-decisions": {
       "api": "decisions",
@@ -52,13 +57,6 @@
     "question": "Does this change touch authentication or authorization, infrastructure or deployment, database schema or data migrations, money or payments, or deletion of data?",
     "threshold": 0.5
   },
-  "tiers": {
-    "junior": {"engine": "claude", "provider": "claude-max", "model": "haiku", "effort": "medium"},
-    "mid": {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "high"},
-    "senior": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "high"},
-    "staff": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "xhigh"},
-    "expert": {"engine": "claude", "provider": "claude-max", "model": "fable", "effort": "high"}
-  },
   "staffing": {
     "model": "jev",
     "roles": ["dev", "tester"],
@@ -71,48 +69,79 @@
     },
     "floor": {"security": "senior"}
   },
-  "review": {
-    "judgment": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "high"},
-    "pattern": {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "high"},
-    "plan": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "high"},
-    "borderline": [0.35, 0.65]
-  },
+  "review": {"borderline": [0.35, 0.65]},
   "model_guards": {
     "fable": {"roles": ["reviewer"], "tags": ["security"]}
   },
   "profiles": {
-    "default": {
-      "sandbox": true,
-      "judgment": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "high"},
-      "pattern": {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "high"},
-      "fallback": {
-        "fable": ["opus", "sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
-        "opus": ["sonnet", "claude/company-claude/opus", "codex/company-codex/sol"],
-        "sonnet": ["claude/company-claude/sonnet", "codex/company-codex/sol"],
-        "haiku": ["sonnet", "claude/company-claude/haiku"]
-      }
-    },
-    "fable": {
-      "extends": "default",
-      "overrides": {
-        "lead": {"engine": "claude", "provider": "claude-max", "model": "fable", "effort": "high"}
-      }
-    },
-    "company": {
-      "sandbox": true,
-      "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "high"},
-      "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "high"},
-      "overrides": {
-        "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
+    "claude-max": {
+      "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"},
+      "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "high"},
+      "tiers": {
+        "junior": {"engine": "claude", "provider": "claude-sub", "model": "haiku", "effort": "medium"},
+        "mid": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "high"},
+        "senior": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"},
+        "staff": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "xhigh"},
+        "expert": {"engine": "claude", "provider": "claude-sub", "model": "fable", "effort": "high"}
       },
-      "fallback": {
-        "opus": ["codex/company-codex/sol", "sonnet"],
-        "sol": ["claude/company-claude/opus", "astra"],
-        "sonnet": ["codex/company-codex/sol", "opus"]
-      }
+      "review": {
+        "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"},
+        "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "high"},
+        "plan": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"}
+      },
+      "fallback": {"fable": ["opus", "sonnet"], "opus": ["sonnet"], "haiku": ["sonnet"]}
+    },
+    "claude-pro": {
+      "extends": "claude-max",
+      "pattern": {"effort": "medium"},
+      "tiers": {
+        "mid": {"effort": "medium"},
+        "senior": {"model": "sonnet"},
+        "staff": {"effort": "high"},
+        "expert": {"model": "opus", "effort": "xhigh"}
+      },
+      "review": {"pattern": {"effort": "medium"}}
+    },
+    "codex-pro": {
+      "judgment": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
+      "pattern": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
+      "tiers": {
+        "junior": {"engine": "codex", "provider": "codex-sub", "model": "luna", "effort": "medium"},
+        "mid": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
+        "senior": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
+        "staff": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"},
+        "expert": {"engine": "codex", "provider": "codex-sub", "model": "astra", "effort": "high"}
+      },
+      "review": {
+        "judgment": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
+        "pattern": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
+        "plan": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"}
+      },
+      "fallback": {"astra": ["sol"], "sol": ["luna"]}
+    },
+    "codex-plus": {
+      "extends": "codex-pro",
+      "tiers": {"expert": {"model": "sol", "effort": "xhigh"}}
+    },
+    "openrouter": {
+      "judgment": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
+      "pattern": {"engine": "pi", "provider": "openrouter", "model": "kimi", "effort": "medium"},
+      "tiers": {
+        "junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"},
+        "mid": {"engine": "pi", "provider": "openrouter", "model": "kimi", "effort": "medium"},
+        "senior": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
+        "staff": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "xhigh"},
+        "expert": {"engine": "pi", "provider": "openrouter", "model": "deepseek-pro", "effort": "high"}
+      },
+      "review": {
+        "judgment": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
+        "pattern": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"},
+        "plan": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"}
+      },
+      "fallback": {"glm": ["kimi", "deepseek"], "kimi": ["deepseek"], "deepseek-pro": ["glm"]}
     },
     "api": {
-      "extends": "default",
+      "extends": "claude-max",
       "judgment": {"provider": "anthropic-api"},
       "pattern": {"provider": "anthropic-api"},
       "tiers": {
@@ -128,8 +157,26 @@
         "plan": {"provider": "anthropic-api"}
       }
     },
+    "company": {
+      "judgment": {"engine": "claude", "provider": "company-claude", "model": "opus", "effort": "high"},
+      "pattern": {"engine": "claude", "provider": "company-claude", "model": "sonnet", "effort": "high"},
+      "overrides": {
+        "reviewer": {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
+      },
+      "fallback": {
+        "opus": ["codex/company-codex/sol", "sonnet"],
+        "sol": ["claude/company-claude/opus", "astra"],
+        "sonnet": ["codex/company-codex/sol", "opus"]
+      }
+    },
+    "fable": {
+      "extends": "claude-max",
+      "overrides": {
+        "lead": {"engine": "claude", "provider": "claude-sub", "model": "fable", "effort": "high"}
+      }
+    },
     "ext": {
-      "extends": "default",
+      "extends": "claude-max",
       "overrides": {
         "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
       }

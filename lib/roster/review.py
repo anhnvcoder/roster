@@ -152,8 +152,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     if level == "none":
         out(f"{meta.get('id', dev_path.stem)}: {why}, so no review runs; pass --level to review anyway")
         return 0
-    seats = config.section(cfg.data, "review")
-    seat = (level, seats[level]) if level in seats else None
+    seat = ("review", level)
     target = dev_path.with_name(f"{dev_path.stem}-review.md")
     if dry_run:
         existed = target.is_file()
@@ -170,8 +169,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
 
 def _review_plan(cfg: Config, lead_path: Path, meta: dict, dry_run: bool, out, model: str | None = None) -> int:
     """The advisor critiques the lead's plan on the `plan` seat."""
-    seats = config.section(cfg.data, "review")
-    seat = ("plan", seats["plan"]) if "plan" in seats else None
+    seat = ("review", "plan")
     target = lead_path.with_name(f"{lead_path.stem}-review.md")
     existed = target.is_file()
     if dry_run and not existed:

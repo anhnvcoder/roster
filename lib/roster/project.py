@@ -65,11 +65,14 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
                 continue
             used.add(r.provider)
             spill |= {f.provider for f in r.fallbacks}
-        project_file.write_text(json.dumps({"profile": data["profile"],
-                                            "allow_providers": sorted(used)}, indent=2) + "\n",
+        # the profile is what you have (global roster.json) unless this project asks for its own
+        pinned = {"profile": profile} if profile else {}
+        project_file.write_text(json.dumps({**pinned, "allow_providers": sorted(used)}, indent=2) + "\n",
                                 encoding="utf-8")
         manifest["files"].append(config.PROJECT_FILE)
-        out(f"wrote {config.PROJECT_FILE}: profile {data['profile']}, allow_providers {sorted(used)}")
+        out(f"wrote {config.PROJECT_FILE}: "
+            + (f"profile {profile}" if profile else f"profile from roster.json ({', '.join(config.chain(data))})")
+            + f", allow_providers {sorted(used)}")
         if spill - used:
             out(f"note: fallback could also use {', '.join(sorted(spill - used))}; add them to "
                 f"allow_providers if this project's code may go there")

@@ -48,7 +48,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
 
     p = sub.add_parser("init", help="set up roster in this project (.roster.json, in-session agents)")
-    p.add_argument("--profile", help="profile to write into .roster.json")
+    p.add_argument("--profile", help="pin this project to a profile in .roster.json (default: follow roster.json)")
     sub.add_parser("build", help="regenerate .claude/agents/roster-*.md from roles/ and the profile")
     sub.add_parser("remove", help="remove everything init and build created")
 

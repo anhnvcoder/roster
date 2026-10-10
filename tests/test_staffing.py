@@ -167,6 +167,13 @@ class StaffingTest(RunnerBase):
         self.run_card("silent")
         self.assertEqual(len(FakeStaffing.seen), 2)  # nothing to escalate from, so Jev picks again
 
+    def test_a_profile_without_tiers_is_not_staffed(self):
+        del self.settings["tiers"]
+        self.write_settings()
+        code, out, _ = self.run_card("done")
+        self.assertIn("T-1 dev claude/max/sonnet:medium → done · reply ok", out)
+        self.assertEqual(FakeStaffing.seen, [])
+
     def test_no_staffing_in_config_changes_nothing(self):
         (self.w.project / ".roster.json").write_text("{}")
         code, out, _ = self.run_card("done")

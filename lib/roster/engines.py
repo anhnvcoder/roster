@@ -16,7 +16,7 @@ from .config import ConfigError, Resolved
 from . import http_call
 
 # Always removed for claude workers: in `claude -p` an ANTHROPIC_API_KEY in the environment wins
-# over the subscription login, so a worker would silently bill an API key instead of Max.
+# over the subscription login, so a worker would silently bill an API key instead of the plan.
 CLAUDE_AUTH_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
 
 # Workers never change git history. Deny rules hold even under bypassPermissions; they match
