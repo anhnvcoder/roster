@@ -155,5 +155,335 @@
       "senior": "Touches authentication or authorization, payments, data migrations, concurrency or deletion of data, or needs design decisions across modules.",
       "expert": "Architecture-level work, or a hard problem with an unclear root cause spread over many modules or services."
     }
+  },
+  {
+    "model": "jev",
+    "at": "2026-10-10T10:21:03Z",
+    "seconds": 2.4,
+    "exact": 20,
+    "within_one": 20,
+    "under": [],
+    "over": [],
+    "cases": [
+      {
+        "name": "j-button-text",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "j-env-example",
+        "label": "junior",
+        "pick": "junior",
+        "p": 0.98,
+        "off": 0
+      },
+      {
+        "name": "j-css-spacing",
+        "label": "junior",
+        "pick": "junior",
+        "p": 0.99,
+        "off": 0
+      },
+      {
+        "name": "j-is-blank",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "j-i18n-keys",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "m-cursor-pagination",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.97,
+        "off": 0
+      },
+      {
+        "name": "m-csv-export",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.55,
+        "off": 0
+      },
+      {
+        "name": "m-hashtag-limit",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.72,
+        "off": 0
+      },
+      {
+        "name": "m-search-date-filter",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.93,
+        "off": 0
+      },
+      {
+        "name": "m-comment-email",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.94,
+        "off": 0
+      },
+      {
+        "name": "m-upload-retry",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.97,
+        "off": 0
+      },
+      {
+        "name": "s-account-lockout",
+        "label": "senior",
+        "pick": "senior",
+        "p": 0.99,
+        "off": 0
+      },
+      {
+        "name": "s-partial-refund",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "s-split-name-migration",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "s-staff-role",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "s-oversell-race",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "e-duplicate-payouts",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.6,
+        "off": 0
+      },
+      {
+        "name": "e-multi-tenant",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.83,
+        "off": 0
+      },
+      {
+        "name": "e-event-sourcing",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.86,
+        "off": 0
+      },
+      {
+        "name": "e-p99-latency",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.88,
+        "off": 0
+      }
+    ],
+    "choices": {
+      "junior": "A small, fully specified change in one or two files that follows an existing pattern: text, config, styling, a simple function and its tests.",
+      "mid": "An ordinary feature or fix across a few files of one module, with clear acceptance criteria and no security, money or data-migration impact.",
+      "senior": "Touches authentication or authorization, payments, data migrations, concurrency or deletion of data, or needs design decisions across modules.",
+      "staff": "Architecture-level or long-running work (well over half an hour): a large refactor or migration across many modules, or a hard problem with an unclear root cause spread over services."
+    }
+  },
+  {
+    "model": "jev",
+    "at": "2026-10-10T10:22:54Z",
+    "seconds": 1.8,
+    "exact": 21,
+    "within_one": 22,
+    "under": [
+      "m-csv-export"
+    ],
+    "over": [],
+    "cases": [
+      {
+        "name": "j-button-text",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "j-env-example",
+        "label": "junior",
+        "pick": "junior",
+        "p": 0.98,
+        "off": 0
+      },
+      {
+        "name": "j-css-spacing",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "j-is-blank",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "j-i18n-keys",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "m-cursor-pagination",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.96,
+        "off": 0
+      },
+      {
+        "name": "m-csv-export",
+        "label": "mid",
+        "pick": "junior",
+        "p": 0.51,
+        "off": -1
+      },
+      {
+        "name": "m-hashtag-limit",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.74,
+        "off": 0
+      },
+      {
+        "name": "m-search-date-filter",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.93,
+        "off": 0
+      },
+      {
+        "name": "m-comment-email",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.93,
+        "off": 0
+      },
+      {
+        "name": "m-upload-retry",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.97,
+        "off": 0
+      },
+      {
+        "name": "s-account-lockout",
+        "label": "senior",
+        "pick": "senior",
+        "p": 0.98,
+        "off": 0
+      },
+      {
+        "name": "s-partial-refund",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "s-split-name-migration",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "s-staff-role",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "off": 0
+      },
+      {
+        "name": "s-oversell-race",
+        "label": "senior",
+        "pick": "senior",
+        "p": 0.99,
+        "off": 0
+      },
+      {
+        "name": "e-duplicate-payouts",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.5700000000000001,
+        "off": 0
+      },
+      {
+        "name": "e-multi-tenant",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.85,
+        "off": 0
+      },
+      {
+        "name": "e-event-sourcing",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.87,
+        "off": 0
+      },
+      {
+        "name": "e-p99-latency",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.87,
+        "off": 0
+      },
+      {
+        "name": "local:D-1",
+        "label": "junior",
+        "pick": "junior",
+        "p": 0.99,
+        "off": 0
+      },
+      {
+        "name": "local:D-2",
+        "label": "mid",
+        "pick": "mid",
+        "p": 1,
+        "off": 0
+      }
+    ],
+    "choices": {
+      "junior": "A small, fully specified change in one or two files that follows an existing pattern: text, config, styling, a simple function and its tests.",
+      "mid": "An ordinary feature or fix across a few files of one module, with clear acceptance criteria and no security, money or data-migration impact.",
+      "senior": "Touches authentication or authorization, payments, data migrations, concurrency or deletion of data, or needs design decisions across modules.",
+      "staff": "Architecture-level or long-running work (well over half an hour): a large refactor or migration across many modules, or a hard problem with an unclear root cause spread over services."
+    }
   }
 ]
