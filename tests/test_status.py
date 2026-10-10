@@ -30,7 +30,7 @@ class StatusTest(unittest.TestCase):
         started = datetime(2026, 10, 10, 9, 0, tzinfo=timezone.utc).timestamp()
         os.utime(self.run / "logs" / "D-1.log", (started, started + 90))  # finished 1.5 minutes later
         write_card(self.run / "cards" / "D-2.md", "D-2", "dev", "failed",
-                   blockers="- roster: changed outside owns: README.md\n")
+                   blockers="- Assumed: the port is free\n- roster: changed outside owns: README.md\n")
         (self.run / "logs" / "D-2.log").write_text(
             "# roster run dev .roster/runs/r1/cards/D-2.md · claude/max/fable:high (profile fable) · 2026-10-10T09:00:00Z\n"
             "# fallback: claude/max/fable:high → claude/max/opus:high · reason: rate limit or quota\n"

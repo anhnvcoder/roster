@@ -71,7 +71,9 @@ def card_line(run_dir: Path, path: Path) -> tuple[str, float, float | None]:
     parts.append(f"{minutes:.1f} min")
     parts.append(f"${cost:.2f}" if cost is not None else "$?")
     if meta.get("status") in ("blocked", "failed"):
-        first = next((ln[2:] for ln in card.section(body, card.BLOCKERS).splitlines() if ln.startswith("- ")), "")
+        # why roster failed the card comes first; otherwise the worker's first blocker
+        listed = [ln[2:] for ln in card.section(body, card.BLOCKERS).splitlines() if ln.startswith("- ")]
+        first = next((ln for ln in listed if ln.startswith("roster:")), listed[0] if listed else "")
         if first:
             parts.append(f"blocker: {first[:90]}")
     return " · ".join(parts), minutes, cost
