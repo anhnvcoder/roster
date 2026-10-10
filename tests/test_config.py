@@ -244,6 +244,17 @@ class GuardAndFallbackTest(unittest.TestCase):
         lead = config.resolve(self.data, "lead", {"model": "fable"}, tags=["security"])
         self.assertEqual(lead.model, "fable")
 
+    def test_a_guard_can_name_who_takes_the_seat_instead(self):
+        data = config.deep_merge(self.data, {"model_guards": {"fable": {"instead": {"model": "opus", "effort": "xhigh"}}}})
+        lead = config.resolve(config.deep_merge(data, {"profile": "fable"}), "lead", tags=["security"])
+        self.assertEqual(chain(lead), ["claude/max/opus:xhigh"])
+        self.assertIn("claude/max/fable: guarded for role 'lead' / tags ['security']; opus:xhigh instead", lead.skipped)
+        reviewer = config.resolve(config.deep_merge(data, {"profile": "all-fable"}), "reviewer")
+        self.assertEqual(reviewer.label, "claude/max/opus:xhigh")
+        self.assertEqual(config.resolve(config.deep_merge(data, {"profile": "fable"}), "lead").label,
+                         "claude/max/fable:high")  # no security tag: the seat stays Fable
+        self.assertEqual(config.resolve(data, "reviewer", {"model": "fable"}).label, "claude/max/fable:high")
+
     def test_guarded_without_fallback_says_how_to_override(self):
         data = self.w.load(profile="all-fable").data
         with self.assertRaisesRegex(ConfigError, "guarded for role 'reviewer'.*pass --model"):

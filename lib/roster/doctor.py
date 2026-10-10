@@ -124,6 +124,40 @@ def live(cfg: Config, out=print) -> int:
     return sum(line.startswith("  ✗") for line in lines)
 
 
+def seat_lines(data: dict) -> list[str]:
+    """Who works each seat under the main profile: the roles, the review seats and the staffing
+    tiers, with who takes the seat instead on a `security` card when that differs."""
+    roles = data.get("roles", {})
+
+    def who(role: str, seat: tuple[str, str] | None = None) -> str:
+        try:
+            r = config.resolve(data, role, seat=seat)
+        except ConfigError as exc:
+            return f"✗ {exc}"
+        text = r.label
+        try:
+            secure = config.resolve(data, role, tags=["security"], seat=seat)
+            text += f"  (security: {secure.label})" if secure.label != r.label else ""
+        except ConfigError:
+            pass
+        return text
+
+    staffed = (data.get("staffing") or {}).get("roles") or []
+    tiers = config.section(data, "tiers")
+    rows = [(role + (" (no tier)" if role in staffed and tiers else ""), who(role))
+            for role in roles if role not in ("reviewer", "advisor")]
+    review = config.section(data, "review")
+    if "advisor" in roles:
+        rows.append(("advisor (plan)", who("advisor", ("review", "plan") if "plan" in review else None)))
+    if "reviewer" in roles:
+        levels = [k for k in ("judgment", "pattern") if k in review]
+        rows += [(f"reviewer {k}", who("reviewer", ("review", k))) for k in levels] or [("reviewer", who("reviewer"))]
+    if staffed and tiers:
+        rows += [(f"{', '.join(staffed)} {name}", who(staffed[0], ("tiers", name))) for name in tiers]
+    width = max(len(name) for name, _ in rows)
+    return [f"  {name:{width}}  {text}" for name, text in rows]
+
+
 def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
     data = cfg.data
     problems = 0
@@ -223,6 +257,11 @@ def doctor(cfg: Config, out=print, live_calls: bool = False) -> int:
             out(f"{head} skipped — {exc}")
 
     main, *backups = config.chain(data)
+    staffed = (data.get("staffing") or {}).get("roles") or []
+    out(f"Seats (profile {main}" + (f"; {', '.join(staffed)} cards sit on the tier staffing picks"
+                                    if staffed and config.section(data, "tiers") else "") + ")")
+    for line in seat_lines(data):
+        out(line)
     out(f"Profile {main}" + (f", then {', '.join(backups)} when it cannot work" if backups else "")
         + (f" (from {cfg.project_file})" if cfg.project_file else " (global roster.json)"))
     for role in data.get("roles", {}):

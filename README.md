@@ -125,7 +125,8 @@ staffed (they run on the role's default seat) and the review gate is skipped.
 
 ```bash
 cd my-project
-roster init      # writes .roster.json and the in-session agents, then prints what is left:
+roster init      # writes .roster.json and the in-session agents, prints who works each seat (as
+                 # `roster doctor` does) and what is left:
 ```
 
 1. Keep roster's files out of git: `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`,
@@ -173,7 +174,7 @@ high effort is not enough):
 | mid | Sonnet 5.5, high | yes: ordinary features and fixes |
 | senior | Opus 5.5, high | yes: auth, payments, migrations, cross-module design |
 | staff | Opus 5.5, xhigh | yes: long-running or architecture-level work |
-| expert | Fable 5.1, high | no: reached only when a card escalates past staff |
+| expert | Fable 5.1, high | no: reached only when a card escalates past staff; a `security` card gets Opus xhigh |
 
 Changing who sits in a seat is one line, e.g. junior work on DeepSeek:
 `"junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}`.
@@ -222,7 +223,7 @@ dev card's owned paths, carrying its tags) and runs it on a seat from the profil
 one; with neither, judgment. `review: none` skips unless the gate or `--level` asks for a review.
 A second review of the same card moves the last verdict under "## Previous review" and the
 reviewer says which of those findings are resolved.
-`roster review <lead card>` runs the advisor on the `plan` seat (Opus high): it critiques the
+`roster review <lead card>` runs the advisor on the `plan` seat (Fable high; a plan tagged `security` gets Opus xhigh): it critiques the
 lead card and the cards it wrote before any dev card runs. Like `run`, `review` takes `--profile`,
 `--engine`, `--provider`, `--model` and `--effort` to name who reviews for that one command.
 
@@ -301,7 +302,8 @@ onto the company gateway; `init` names the providers fallback could use so you c
 
 `model_guards` keeps a model off roles and card tags: `"fable": {"roles": ["reviewer"], "tags":
 ["security"]}` means Fable never reviews and never takes a `security` card unless `--model fable`
-names it on the command line.
+names it on the command line. `"instead": {"model": "opus", "effort": "xhigh"}` names who takes
+such a seat (Opus xhigh where Fable would have sat); without it the next fallback step runs.
 
 ## Evals
 

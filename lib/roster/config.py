@@ -243,12 +243,19 @@ def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags
     if missing:
         raise ConfigError(f"role '{role}' in profile '{profile}' is missing {', '.join(missing)}")
     explicit = bool((override or {}).get("model"))
+    skipped: list[str] = []
+    instead = data.get("model_guards", {}).get(entry["model"], {}).get("instead")
+    if instead and not explicit and guarded(data, entry["model"], role, list(tags)):
+        # the seat goes to what the guard names (Opus xhigh for Fable), not just the next step
+        skipped.append(f"{entry['engine']}/{entry['provider']}/{entry['model']}: guarded for role '{role}'"
+                       + (f" / tags {list(tags)}" if tags else "")
+                       + f"; {instead.get('model', entry['model'])}:{instead.get('effort', entry.get('effort'))} instead")
+        entry = {**entry, **instead}
     # the role's entry, else the profile, else the project, else on; the budget cap belongs to
     # each step's provider
     sandbox = entry.get("sandbox", entries.get("sandbox", data.get("sandbox", True)))
     steps = [entry["model"], *entries.get("fallback", {}).get(entry["model"], [])]
     usable: list[Resolved] = []
-    skipped: list[str] = []
     for i, step in enumerate(steps):
         parts = step.split("/")
         engine, provider, model = parts if len(parts) == 3 else (entry["engine"], entry["provider"], step)

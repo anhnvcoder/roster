@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import config, runner
+from . import config, doctor, runner
 from .config import ConfigError
 
 MARKER = "<!-- generated — edit roles/ and rebuild -->"
@@ -88,6 +88,11 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
     _mkdirs(cwd, MANIFEST.parent, manifest)
     _write_manifest(cwd, manifest)
     code = build(cwd, out)
+    data = config.load(cwd).data
+    out(f"who works where (profile {config.chain(data)[0]}; change it in roster.json, or for this "
+        f"project in {config.PROJECT_FILE}):")
+    for line in doctor.seat_lines(data):
+        out(line)
     next_steps(cwd, out)
     return code
 

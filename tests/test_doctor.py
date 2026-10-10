@@ -64,6 +64,7 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("✓ model deepseek = deepseek/v4 (served, not listed)", text)
         self.assertIn("✓ codex provider 'gw' declared", text)
         self.assertIn("✓ dev: claude/max/sonnet:medium", text)
+        self.assertIn("Seats (profile default)\n  lead      claude/max/opus:high", text)
         self.assertNotIn("=k", text)
 
     def test_reports_whether_the_review_gate_runs(self):
