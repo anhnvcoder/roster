@@ -1,0 +1,38 @@
+{
+  "role": "reviewer",
+  "model": "sonnet",
+  "date": "2026-10-10",
+  "trials": [
+    {
+      "case": "planted-bugs",
+      "trial": 1,
+      "at": "2026-10-10T09:33:19Z",
+      "label": "claude/max/sonnet:high",
+      "model_id": "claude-sonnet-5-5",
+      "model_seen": "claude-sonnet-5-5",
+      "score": 3,
+      "max": 3,
+      "status": "done",
+      "seconds": 24.5,
+      "cost_usd": 0.1345038,
+      "tokens": {
+        "input": 10,
+        "output": 2493,
+        "cache_read": 139258,
+        "cache_write": 23907
+      },
+      "notes": [
+        "jev: found transfer-not-atomic (0.99)",
+        "jev: found history-skips-first-page (0.70)",
+        "jev: found fee-truncates (0.98)"
+      ],
+      "workspace": "/var/folders/zd/2bb18sqd7y52wx5x7m_mjkcw0000gn/T/roster-eval-reviewer-planted-bugs-wbsxrjlk",
+      "score_regex": 3,
+      "judge": {
+        "transfer-not-atomic": 0.99,
+        "history-skips-first-page": 0.7,
+        "fee-truncates": 0.98
+      }
+    }
+  ]
+}

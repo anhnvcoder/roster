@@ -20,7 +20,7 @@ python3 -m unittest      # from the repo root
 | `roster run <role> <card> [--dry-run]` | runs one card; one summary line on screen, full log in `.roster/runs/<run>/logs/<card>.log` |
 | `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (a second opinion on text; a decision from Jev) |
 | `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
-| `roster eval <role> [--model M] [--trials N]` (also `eval gate`, `eval staffing`) | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
+| `roster eval <role> [--model M] [--trials N]` (also `eval gate`, `eval staffing`, `eval judge`) | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
 | `roster gate <card>` | asks the review gate whether a card's change needs a judgment review |
 | `roster doctor [--profile P] [--live]` | what this machine can run and what each role resolves to; `--live` makes one tiny real call per engine/provider/model, since a gateway out of quota still lists its models |
 
@@ -219,4 +219,9 @@ roster eval reviewer --model fable --trials 3
 roster eval reviewer --model opus --trials 3
 ```
 
-Graders that match text (reviewer) under-count: read the card of any trial below full marks.
+A case with `judge.json` is also graded by Jev: one yes/no question per thing the work must
+contain (for the reviewer case, one per planted defect), asked about the card's Result in one
+call. Its score replaces the keyword grader's, which is kept in the results for comparison.
+`roster eval judge` measures the judge itself on `judge-samples.json` (reviews with known
+answers): on the first run Jev got 24/24 where the keyword grader got 17/24, failing on reviews
+that only name the keywords, paraphrase the defect, or misdiagnose it.

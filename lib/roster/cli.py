@@ -80,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
             return evals.eval_gate(args.threshold)
         if args.cmd == "eval" and args.role == "staffing":
             return evals.eval_staffing()
+        if args.cmd == "eval" and args.role == "judge":
+            return evals.eval_judge()
         if args.cmd == "eval":
             return evals.eval_role(args.role, args.case, args.trials, args.profile, override_of(args))
         if args.cmd == "gate":

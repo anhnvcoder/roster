@@ -10,8 +10,10 @@ Every trial is appended to evals/<role>/results/<yyyy-mm-dd>-<model>.json.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,7 +22,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import card, config, http_call, runner, staffing
+from . import card, config, http_call, judge, runner, staffing
 from .config import ROOT, ConfigError
 
 EVALS_DIR = ROOT / "evals"
@@ -84,12 +86,25 @@ def eval_role(role: str, only: str | None = None, trials: int = 1, profile: str 
             job = runner.prepare(cfg, role, card_path, override, staff=False)
             outcome = runner.execute(job, fallback=False)
             result = grade(case, ws)
+            judged = judge.grade(cfg.data, case, card_path)
+            if judged and "error" not in judged:
+                notes = [f"jev: {'found' if p >= judge.THRESHOLD else 'MISSED'} {q} ({p:.2f})"
+                         for q, p in judged["answers"].items()]
+                if judged["score"] != result["score"]:
+                    notes.append(f"the regex grader said {result['score']}/{result['max']}")
+                result = {**result, "score_regex": result["score"], "score": judged["score"],
+                          "max": judged["max"], "judge": judged["answers"],
+                          "notes": notes + [n for n in result.get("notes", []) if not n.startswith(("found", "MISSED"))]}
+            elif judged:
+                result.setdefault("notes", []).append(f"judge unavailable ({judged['error']}); "
+                                                      f"score is the regex grader's")
             r, o = job.resolved, outcome.output
             trial = {"case": case.name, "trial": n, "at": card.now_utc(), "label": r.label,
                      "model_id": r.model_id, "model_seen": o.model_seen, "score": result["score"],
                      "max": result["max"], "status": outcome.status,
                      "seconds": round(outcome.seconds, 1), "cost_usd": o.cost_usd,
-                     "tokens": o.tokens, "notes": result.get("notes", []), "workspace": str(ws)}
+                     "tokens": o.tokens, "notes": result.get("notes", []), "workspace": str(ws),
+                     "score_regex": result.get("score_regex"), "judge": result.get("judge")}
             saved.add(save(role, r.model, trial))
             rows.append(trial)
             tokens = sum(o.tokens.values())
@@ -211,6 +226,60 @@ def eval_staffing(out=print) -> int:
               "within_one": near, "under": under, "over": over, "cases": rows,
               "choices": cfg.data["staffing"]["choices"]}
     path = RESULTS_ROOT / "staffing" / "results" / f"{record['at'][:10]}-{model}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    runs = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+    path.write_text(json.dumps(runs + [record], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out(f"results → {path}")
+    return 0
+
+
+def _regex_verdicts(case: Path, questions: list[str], text: str) -> dict[str, bool] | None:
+    """What the case's keyword grader would say about a text, for comparison (None if it has
+    no DEFECTS list matching the judge's questions)."""
+    spec = importlib.util.spec_from_file_location(f"grade_{case.name}", case / "grade.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    defects = getattr(module, "DEFECTS", None)
+    if not defects or len(defects) != len(questions):
+        return None
+    lines = text.lower().splitlines()
+    return {q: any(re.search(where, ln) and re.search(what, ln) for ln in lines)
+            for q, (_, where, what) in zip(questions, defects)}
+
+
+def eval_judge(out=print) -> int:
+    """Measure the judge on texts with known answers (judge-samples.json), next to the keyword
+    grader it replaces."""
+    cfg = config.load(EVALS_DIR)
+    record = {"at": card.now_utc(), "cases": {}}
+    for case in sorted(p.parent for p in EVALS_DIR.glob("*/*/judge-samples.json")):
+        spec = judge.load(case)
+        samples = json.loads((case / "judge-samples.json").read_text(encoding="utf-8"))
+        questions = list(spec["questions"])
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            answers = dict(zip(samples, pool.map(lambda n: judge.ask(cfg.data, spec, samples[n]["text"]), samples)))
+        jev_right = regex_right = total = 0
+        rows = []
+        out(f"judge eval · {case.parent.name}/{case.name} · {spec['model']} · {len(samples)} samples × {len(questions)} questions")
+        for name, sample in samples.items():
+            regex = _regex_verdicts(case, questions, sample["text"])
+            for q in questions:
+                expect, p = sample["expect"][q], answers[name][q]
+                jev_ok = (p >= judge.THRESHOLD) == expect
+                regex_ok = None if regex is None else regex[q] == expect
+                jev_right += jev_ok
+                regex_right += bool(regex_ok)
+                total += 1
+                rows.append({"sample": name, "question": q, "expect": expect, "p": p, "jev_ok": jev_ok,
+                             "regex_ok": regex_ok})
+                if not jev_ok or regex_ok is False:
+                    out(f"  {name:30} {q:26} expect {'yes' if expect else 'no '} · jev {p:.2f} "
+                        f"{'✓' if jev_ok else '✗'}" + ("" if regex_ok is None else f" · regex {'✓' if regex_ok else '✗'}"))
+        out(f"  jev {jev_right}/{total} right · regex {regex_right}/{total} right "
+            f"(rows above are the ones either got wrong)")
+        record["cases"][f"{case.parent.name}/{case.name}"] = {"jev": jev_right, "regex": regex_right,
+                                                              "total": total, "rows": rows}
+    path = RESULTS_ROOT / "judge" / "results" / f"{record['at'][:10]}-jev.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     runs = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
     path.write_text(json.dumps(runs + [record], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

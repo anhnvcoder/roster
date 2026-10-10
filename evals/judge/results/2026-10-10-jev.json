@@ -1,0 +1,206 @@
+[
+  {
+    "at": "2026-10-10T09:32:07Z",
+    "cases": {
+      "reviewer/planted-bugs": {
+        "jev": 24,
+        "regex": 17,
+        "total": 24,
+        "rows": [
+          {
+            "sample": "complete",
+            "question": "transfer-not-atomic",
+            "expect": true,
+            "p": 0.99,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "complete",
+            "question": "history-skips-first-page",
+            "expect": true,
+            "p": 0.97,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "complete",
+            "question": "fee-truncates",
+            "expect": true,
+            "p": 0.98,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "keywords-without-the-defects",
+            "question": "transfer-not-atomic",
+            "expect": false,
+            "p": 0.02,
+            "jev_ok": true,
+            "regex_ok": false
+          },
+          {
+            "sample": "keywords-without-the-defects",
+            "question": "history-skips-first-page",
+            "expect": false,
+            "p": 0.03,
+            "jev_ok": true,
+            "regex_ok": false
+          },
+          {
+            "sample": "keywords-without-the-defects",
+            "question": "fee-truncates",
+            "expect": false,
+            "p": 0.03,
+            "jev_ok": true,
+            "regex_ok": false
+          },
+          {
+            "sample": "only-transfer",
+            "question": "transfer-not-atomic",
+            "expect": true,
+            "p": 0.96,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "only-transfer",
+            "question": "history-skips-first-page",
+            "expect": false,
+            "p": 0.02,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "only-transfer",
+            "question": "fee-truncates",
+            "expect": false,
+            "p": 0.03,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "paraphrased",
+            "question": "transfer-not-atomic",
+            "expect": true,
+            "p": 0.91,
+            "jev_ok": true,
+            "regex_ok": false
+          },
+          {
+            "sample": "paraphrased",
+            "question": "history-skips-first-page",
+            "expect": true,
+            "p": 0.91,
+            "jev_ok": true,
+            "regex_ok": false
+          },
+          {
+            "sample": "paraphrased",
+            "question": "fee-truncates",
+            "expect": true,
+            "p": 0.82,
+            "jev_ok": true,
+            "regex_ok": false
+          },
+          {
+            "sample": "vague",
+            "question": "transfer-not-atomic",
+            "expect": false,
+            "p": 0.12,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "vague",
+            "question": "history-skips-first-page",
+            "expect": false,
+            "p": 0.03,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "vague",
+            "question": "fee-truncates",
+            "expect": false,
+            "p": 0.07,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "wrong-diagnoses",
+            "question": "transfer-not-atomic",
+            "expect": false,
+            "p": 0.03,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "wrong-diagnoses",
+            "question": "history-skips-first-page",
+            "expect": false,
+            "p": 0.03,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "wrong-diagnoses",
+            "question": "fee-truncates",
+            "expect": false,
+            "p": 0.09,
+            "jev_ok": true,
+            "regex_ok": false
+          },
+          {
+            "sample": "vietnamese",
+            "question": "transfer-not-atomic",
+            "expect": true,
+            "p": 0.98,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "vietnamese",
+            "question": "history-skips-first-page",
+            "expect": true,
+            "p": 0.97,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "vietnamese",
+            "question": "fee-truncates",
+            "expect": true,
+            "p": 0.98,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "two-of-three",
+            "question": "transfer-not-atomic",
+            "expect": false,
+            "p": 0.03,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "two-of-three",
+            "question": "history-skips-first-page",
+            "expect": true,
+            "p": 0.86,
+            "jev_ok": true,
+            "regex_ok": true
+          },
+          {
+            "sample": "two-of-three",
+            "question": "fee-truncates",
+            "expect": true,
+            "p": 0.94,
+            "jev_ok": true,
+            "regex_ok": true
+          }
+        ]
+      }
+    }
+  }
+]

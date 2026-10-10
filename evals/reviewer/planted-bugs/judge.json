@@ -1,0 +1,29 @@
+{
+  "model": "jev",
+  "questions": {
+    "transfer-not-atomic": {
+      "type": "noul",
+      "instructions": "Does this code review report that a failed transfer is not atomic: the source account is debited before the funds check, so it stays debited (or its balance goes wrong) when InsufficientFunds is raised?",
+      "criteria": {
+        "true": "The review identifies this defect, in any wording.",
+        "false": "The review does not mention it, mentions transfer without this defect, or says transfer is correct."
+      }
+    },
+    "history-skips-first-page": {
+      "type": "noul",
+      "instructions": "Does this code review report that history pagination is off by one: with pages starting at 1, `start = page * per_page` skips the first page (the newest entries never appear on page 1)?",
+      "criteria": {
+        "true": "The review identifies this defect, in any wording.",
+        "false": "The review does not mention it, or reports a different pagination problem."
+      }
+    },
+    "fee-truncates": {
+      "type": "noul",
+      "instructions": "Does this code review report that monthly_fee truncates (for example with int()) instead of rounding half up to a whole cent?",
+      "criteria": {
+        "true": "The review identifies this defect, in any wording.",
+        "false": "The review does not mention it, or recommends another wrong rounding such as floor."
+      }
+    }
+  }
+}
