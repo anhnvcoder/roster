@@ -36,6 +36,7 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("review", help="review a dev card's change on the seat its risk calls for")
     p.add_argument("card", type=Path, help="the dev card")
     p.add_argument("--level", choices=["judgment", "pattern"], help="review at this level regardless of the card")
+    p.add_argument("--model", help="the reviewer's model, named outright (e.g. fable)")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
 
     p = sub.add_parser("label", help="keep a real card as a labelled case in this project's eval sets")
@@ -89,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             return status.status(config.load(Path.cwd()), args.run)
         if args.cmd == "review":
             return review.review(config.load(Path.cwd(), runner.run_profile(args.card)), args.card,
-                                 args.level, args.dry_run)
+                                 args.level, args.dry_run, model=args.model)
         if args.cmd == "init":
             return project.init(Path.cwd(), args.profile)
         if args.cmd == "build":

@@ -74,6 +74,11 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card), "--dry-run")
         self.assertIn("→ claude/max/opus:medium (profile cheap)", out)
 
+    def test_the_user_can_name_the_reviewer_model(self):
+        self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
+        _, out, _ = self.roster("review", str(self.card), "--model", "fable", "--dry-run")
+        self.assertIn("reviewer → claude/max/fable:high", out)  # named outright: the guard steps aside
+
     def test_dry_run_leaves_nothing_behind(self):
         code, out, _ = self.roster("review", str(self.card), "--dry-run")
         self.assertEqual(code, 0)

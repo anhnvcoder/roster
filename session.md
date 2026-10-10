@@ -46,7 +46,7 @@ Turn what the user says into config, and say back what you set:
 | "back to Max", "dùng Max", "bỏ API" | delete that `run.json` |
 | "use the company gateway", "dùng gateway công ty" | `{"profile": "company"}` in `run.json`, if the project's `allow_providers` allows it; otherwise say it does not |
 | "only this card on the API", "card này dùng API" | `--provider anthropic-api` on that one command, nothing written |
-| "review this with Fable", "dùng Fable review" | `--model fable` on that one `roster run`, or `--level` for `roster review`; Fable is still kept off security work |
+| "review this with Fable", "dùng Fable review" | `roster review <card> --model fable` for that one review; naming it outright lifts the guard, so do it only when the user named Fable |
 
 Never use the paid key, the gateway or another provider unless the user said so. `roster status`
 shows the run's profile; a `--profile` flag on one command overrides `run.json` for that command.
