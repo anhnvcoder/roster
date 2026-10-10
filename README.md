@@ -1,6 +1,6 @@
 # roster
 
-Fixed roles, swappable models. Each kind of work is a **role** (lead, dev, reviewer, tester)
+Fixed roles, swappable models. Each kind of work is a **role** (lead, advisor, dev, reviewer, tester)
 with a fixed prompt in `roles/`. Who plays the role is config: an **engine** (the harness), a
 **provider** (where the call goes), a **model** and an **effort**. Changing who does a job means
 editing `roster.json`, not a prompt, and `roster eval` tells you who should.
@@ -21,6 +21,9 @@ python3 -m unittest      # from the repo root
 | `roster ask <model[@provider]> "prompt" [< file]` | one HTTP call, no tools (a second opinion on text; a decision from Jev) |
 | `roster init [--profile P]` / `build` / `remove` | set a project up, regenerate its agents, take it all out again |
 | `roster eval <role> [--model M] [--trials N]` (also `eval gate`, `eval staffing`, `eval judge`) | runs the role's eval cases, prints score, time, cost, tokens; saves `evals/<role>/results/<date>-<model>.json` |
+| `roster review <card>` | a dev card: writes `<id>-review.md` and reviews the change on the seat its risk calls for; a lead card: the advisor critiques the plan |
+| `roster status [run]` | every card of a run on one line (who, seat, review, status, time, cost) and the totals |
+| `roster label <card> --gate risky\|plain --tier T` | keeps a real card as a labelled case in the project's own eval sets |
 | `roster gate <card>` | asks the review gate whether a card's change needs a judgment review |
 | `roster doctor [--profile P] [--live]` | what this machine can run and what each role resolves to; `--live` makes one tiny real call per engine/provider/model, since a gateway out of quota still lists its models |
 
@@ -86,6 +89,16 @@ For good, in a profile:
 Run `roster eval reviewer --engine codex --provider company-codex --model sol` first and compare
 with the current holder.
 
+## Providers here
+
+| Provider | What | Used |
+|---|---|---|
+| `claude-max` | the Claude Max subscription (`claude` login) | by default |
+| `anthropic-api` | the paid Anthropic API key, in `ANTHROPIC_PAID_KEY` (not `ANTHROPIC_API_KEY`, which would take over plain `claude`) | only when asked: `--provider anthropic-api`, or `--profile api` |
+| `company-claude`, `company-codex` | the company gateway | `--profile company`, and as fallback where a project allows it |
+| `openrouter` | cheap models through pi (DeepSeek, Kimi, GLM) | `--profile ext`, evals |
+| `openrouter-decisions` | Jev (staffing, review gate, eval judge) | wherever allowed |
+
 ## Turn it on for a project
 
 ```bash
@@ -118,17 +131,23 @@ means "unsure", not "a bit".
 
 ## Tiers and staffing
 
-`tiers` are seats, junior to expert; each names who sits in it (engine, provider, model,
-effort). Changing who does junior work is one line, e.g. from Haiku to DeepSeek:
+`tiers` are seats, in order; each names who sits in it (engine, provider, model, effort). The
+defaults follow Anthropic's guidance (raise effort before changing model; Fable only when Opus at
+high effort is not enough):
 
-```json
-"tiers": {
-  "junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"},
-  "mid":    {"engine": "claude", "provider": "claude-max", "model": "sonnet", "effort": "medium"},
-  "senior": {"engine": "claude", "provider": "claude-max", "model": "opus", "effort": "high"},
-  "expert": {"engine": "claude", "provider": "claude-max", "model": "fable", "effort": "high"}
-}
-```
+| Seat | Who | Picked by Jev? |
+|---|---|---|
+| junior | Haiku 5.5, medium | yes: small, fully specified changes |
+| mid | Sonnet 5.5, high | yes: ordinary features and fixes |
+| senior | Opus 5.5, high | yes: auth, payments, migrations, cross-module design |
+| staff | Opus 5.5, xhigh | yes: long-running or architecture-level work |
+| expert | Fable 5.1, high | no: reached only when a card escalates past staff |
+
+Changing who sits in a seat is one line, e.g. junior work on DeepSeek:
+`"junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}`.
+A seat with no description in `staffing.choices` is never picked, only reached by escalation. A
+profile can override `tiers` (and `review`), as the `api` profile does to move every seat onto
+the paid API key.
 
 For the roles in `staffing.roles` (dev, tester), each card gets a seat before it runs: the
 card's own `tier:` if it names one, otherwise the tier a decisions model (Jev) picks from the
@@ -137,7 +156,8 @@ card, using the descriptions in `staffing.choices`. `staffing.floor` raises the 
 `allow_providers` forbids falls back to the role's default. `--engine/--provider/--model` skip
 staffing. The pick is written to the card (`staffing:`, `tier_used:`) and the summary line.
 When a staffed card comes back for a fix round, it moves one seat up from `tier_used` (junior →
-mid → senior → expert) without asking Jev again; a `tier:` named on the card is never moved.
+mid → senior → staff → expert) without asking Jev again; a `tier:` named on the card is never
+moved.
 `roster eval staffing` scores the picks against the labelled cards in `evals/staffing/`.
 
 ## Review gate
@@ -147,8 +167,18 @@ mid → senior → expert) without asking Jev again; a `tier:` named on the card
 `review: judgment` or `review: pattern` with the probability into the card, and onto the summary
 line. The gate obeys `allow_providers` like everything else: in a client project that only
 allows `claude-max` it is skipped and the lead's decision stands. `roster gate <card>` asks again.
+A probability inside `review.borderline` (0.35–0.65) is reviewed as judgment.
 `roster eval gate` measures it on the labelled diffs in `evals/gate/` (risky or plain), at the
 configured threshold and at a sweep of others, and saves the run to `evals/gate/results/`.
+
+## Reviews
+
+`roster review <dev card>` writes `<id>-review.md` beside the card (role reviewer, scoped to the
+dev card's owned paths, carrying its tags) and runs it on a seat from `review`: `judgment` (Opus
+high) or `pattern` (Sonnet high). The level comes from the card: a `security` tag, then the gate,
+then the lead's `review:` line, else judgment; `review: none` skips unless `--level` is given.
+`roster review <lead card>` runs the advisor on the `plan` seat (Opus high): it critiques the
+lead card and the cards it wrote before any dev card runs.
 
 ## Cards
 
