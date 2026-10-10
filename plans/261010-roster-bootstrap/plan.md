@@ -280,8 +280,8 @@ Vị trí quy ước: `.roster/runs/<run-id>/cards/<id>.md`. Card nằm ngoài �
 ## Cần anh điền (không chặn DoD)
 - **Jev**: ID thật? `typesafe/jev-router` (router chọn model) hay `~typesafe/jev-latest`? Nếu là cái
   sau thì nó trả về dạng gì? Cho đến khi anh trả lời, `jev` = null.
-- `ANTHROPIC_API_KEY` trong shell là key gì, có cần dùng ở đâu không? Roster sẽ gỡ nó khỏi mọi worker
-  claude.
+- ~~`ANTHROPIC_API_KEY` trong shell~~ — anh đã bỏ (2026-10-10). Shell đăng nhập sạch: không còn biến,
+  `claude auth status` → claude.ai / max. Roster vẫn gỡ nó khỏi worker max để phòng nó quay lại.
 
 ## later.md (không làm ở v1)
 Chạy song song / ready-queue · http-worker cho `run` · Jev gate tự động trong run · giới hạn ngân sách
@@ -343,5 +343,5 @@ và Opus ở vai lead thì cần một case khó hơn (codebase lớn hơn, depe
 phải hỏi) và `--trials 3`. File thô: `evals/<role>/results/2026-10-10-<model>.json`.
 
 ## Trạng thái cuối phiên 2026-10-10
-DoD bản đầu: xong cả 9 mục. Còn chờ anh: ID Jev; nguồn gốc `ANTHROPIC_API_KEY` trong shell;
-company reviewer giữ sol hay đổi sang opus. Việc nên làm tiếp: case eval lead khó hơn + 3 trial (ghi ở later.md).
+DoD bản đầu: xong cả 9 mục. Còn chờ anh: ID Jev; company reviewer giữ sol hay đổi sang opus.
+(`ANTHROPIC_API_KEY`: anh đã bỏ khỏi shell.) Việc nên làm tiếp: case eval lead khó hơn + 3 trial (ghi ở later.md).
