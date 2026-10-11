@@ -94,6 +94,9 @@ Anh: "dùng roster cho …"
   của vai (Sonnet 5.5 high / Sol 6.1 medium), mức review theo dòng `review:` của card.
 - ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Hai card chỉ được sửa chung một file (ví dụ
   `go.mod`) khi chạy nối nhau.
+- ② được roster kiểm bằng code: run có card lead mà kế hoạch cần phản biện (≥ 2 card, hoặc có card
+  judgment / security) thì `roster run dev` từ chối (exit 2) cho tới khi có advisor `done`;
+  `--skip-plan-review` chỉ dùng khi anh bảo bỏ bước này.
 
 Phiên chính dừng hỏi anh khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa ngoài
 `owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; trước mọi commit hoặc push.
@@ -341,7 +344,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 
 | Lệnh | Việc |
 |---|---|
-| `roster run <role> <card> [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
+| `roster run <role> <card> [--skip-plan-review] [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
 | `roster review <card> [--level L] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch; `--also` thêm reviewer/advisor của profile P |
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, trạng thái, thời gian, chi phí; cộng tổng |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |

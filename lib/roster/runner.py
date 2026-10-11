@@ -232,7 +232,15 @@ def limit_notes(r: Resolved) -> list[str]:
 
 
 def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
-        dry_run: bool = False, out=print, seat: tuple[str, str] | None = None, note: str = "") -> int:
+        dry_run: bool = False, out=print, seat: tuple[str, str] | None = None, note: str = "",
+        skip_plan_review: bool = False) -> int:
+    if role in PLANNED_ROLES and not dry_run:
+        if skip_plan_review:
+            note = f"{note} · plan review skipped (asked)" if note else "plan review skipped (asked)"
+        else:
+            why = unreviewed_plan(cfg.project_root, card_path)
+            if why:
+                raise ConfigError(why)
     job = prepare(cfg, role, card_path, override, seat=seat)
     if note:
         job.staffing = f"{note} · {job.staffing}" if job.staffing else note
@@ -254,6 +262,42 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         line += f" · {note}" if note else ""
     out(line)
     return 0 if outcome.status == "done" else 1
+
+
+PLANNED_ROLES = ("dev", "tester")
+REVIEW_CARD = re.compile(r"-review(-[\w.-]+)?$")
+LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
+
+
+def unreviewed_plan(root: Path, card_path: Path) -> str | None:
+    """Why a dev or tester card of a run may not start yet: the run has a lead card whose plan
+    calls for a critique (two or more cards, or one that needs a judgment review or is tagged
+    security) and no advisor has finished one."""
+    card_path = card_path.resolve()
+    if run_paths(root, card_path, card_path.stem).run_id == "adhoc":
+        return None
+    leads, planned = [], []
+    for path in sorted(card_path.parent.glob("*.md")):
+        if REVIEW_CARD.search(path.stem):
+            continue
+        try:
+            meta, body = card.read(path)
+        except card.CardError:
+            continue
+        if meta.get("role") == "lead":
+            leads.append(path)
+        elif meta.get("role") in PLANNED_ROLES:
+            tags = meta.get("tags") or []
+            decision = LEAD_DECISION.search(body)
+            planned.append("security" in ([tags] if isinstance(tags, str) else tags)
+                           or bool(decision and decision.group(1).lower() == "judgment"))
+    if len(planned) < 2 and not any(planned):
+        return None
+    for lead in leads:
+        if not any(card.read(r)[0].get("status") == "done" for r in review_cards(lead)):
+            return (f"the plan of {lead.stem} has not been critiqued: run `roster review "
+                    f"{rel(lead, root)}` first, or pass --skip-plan-review if the user said to skip it")
+    return None
 
 
 def review_cards(card_path: Path) -> list[Path]:

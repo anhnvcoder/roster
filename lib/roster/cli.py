@@ -32,6 +32,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("role")
     p.add_argument("card", type=Path)
     add_override_flags(p)
+    p.add_argument("--skip-plan-review", action="store_true",
+                   help="run a dev or tester card of a planned run before an advisor critiqued the plan "
+                        "(only when the user said to skip the critique)")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
 
     p = sub.add_parser("review", help="review a dev card's change on the seat its risk calls for")
@@ -93,7 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))
-            return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run)
+            return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run,
+                              skip_plan_review=args.skip_plan_review)
         if args.cmd == "label":
             return evals.label(config.load(Path.cwd()), args.card, args.gate, args.tier)
         if args.cmd == "status":

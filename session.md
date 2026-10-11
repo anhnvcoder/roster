@@ -27,6 +27,8 @@ until you report it.
    that profile's plan seat, side by side in the same command, each writing
    `<lead id>-review-<profile>.md` without seeing the others. Fix the P0/P1 findings of every
    advisor, and show the user each verdict.
+   roster enforces this step: while such a plan has no finished critique, `roster run dev`
+   refuses its cards (exit 2). Pass `--skip-plan-review` only when the user said to skip it.
 3. **Stop and show the user** the plan, the advisor's verdict and the review decisions. Run no
    dev card before they approve.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked

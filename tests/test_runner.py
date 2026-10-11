@@ -389,6 +389,56 @@ class RunnerTest(RunnerBase):
         self.assertIn("has no `owns` list", err)
 
 
+class PlanReviewTest(RunnerBase):
+    """A dev card of a run the lead planned waits until an advisor has critiqued the plan."""
+
+    def plan(self, cards=2, judgment=False):
+        cards_dir = self.card.parent
+        (cards_dir / "L-1.md").write_text(
+            "---\nid: L-1\nrole: lead\nstatus: done\nupdated: 2026-01-01T00:00:00Z\nattempts: 1\n"
+            "owns:\n  - .roster/runs/r1/cards/\n---\n# L-1\n\n## Result\n\n## Blockers / Questions\n")
+        if cards >= 2:
+            (cards_dir / "T-2.md").write_text(CARD.format(attempts=0).replace("T-1", "T-2"))
+        if judgment:
+            self.card.write_text(self.card.read_text().replace("# T-1\n", "# T-1\nreview: judgment — auth\n"))
+
+    def advisor(self, status, name="L-1-review"):
+        (self.card.parent / f"{name}.md").write_text(
+            f"---\nid: {name}\nrole: advisor\nstatus: {status}\nupdated: 2026-01-02T00:00:00Z\nattempts: 1\n"
+            f"owns: []\n---\n## Result\nVerdict: approve\n")
+
+    def test_a_planned_card_waits_for_the_advisor(self):
+        self.plan()
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("the plan of L-1 has not been critiqued: run `roster review .roster/runs/r1/cards/L-1.md` "
+                      "first, or pass --skip-plan-review if the user said to skip it", err)
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("todo", "0"))
+        self.assertEqual(self.run_card("done", "--dry-run")[0], 0)  # a dry run shows the command anyway
+        self.advisor("doing")  # an unfinished critique does not count
+        self.assertEqual(self.run_card("done")[0], 2)
+        self.advisor("done", "L-1-review-codex-sub")  # any advisor's finished critique does
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+
+    def test_the_user_can_skip_the_critique(self):
+        self.plan()
+        code, out, err = self.run_card("done", "--skip-plan-review")
+        self.assertEqual(code, 0, err)
+        self.assertIn("plan review skipped (asked)", out)
+
+    def test_a_one_card_plan_needs_a_critique_only_for_judgment_or_security(self):
+        self.plan(cards=1)
+        self.assertEqual(self.run_card("done")[0], 0)
+        self.card.write_text(CARD.format(attempts=0))
+        self.plan(cards=1, judgment=True)
+        self.assertEqual(self.run_card("done")[0], 2)
+
+    def test_cards_without_a_lead_run_as_before(self):
+        (self.card.parent / "T-2.md").write_text(CARD.format(attempts=0).replace("T-1", "T-2"))
+        self.assertEqual(self.run_card("done")[0], 0)
+
+
 class OwnsTest(unittest.TestCase):
     def test_owned(self):
         self.assertTrue(runner.owned("src/a.py", "src/"))

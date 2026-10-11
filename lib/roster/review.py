@@ -24,7 +24,7 @@ from . import card, config, runner
 from .config import Config, ConfigError
 
 LEVELS = ("judgment", "pattern")
-LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
+LEAD_DECISION = runner.LEAD_DECISION
 
 
 RANK = {"none": 0, "pattern": 1, "judgment": 2}
@@ -78,7 +78,7 @@ def _new_round(path: Path) -> Path:
     return path
 
 
-REVIEW_CARD = re.compile(r"-review(-[\w.-]+)?$")
+REVIEW_CARD = runner.REVIEW_CARD
 
 
 def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
