@@ -52,7 +52,7 @@ class ReviewCommandTest(RunnerBase):
         (self.w.project / ".roster.json").write_text(json.dumps({"review": SEATS, "roles": {"advisor": "judgment"}}))
         self.card.write_text(CARD.format(attempts=1).replace("status: todo", "status: done")
                              .replace("owns:", "review: pattern\nreview_p: 0.02\nowns:"))
-        self.review_card = self.card.with_name("T-1-review.md")
+        self.review_card = self.card.with_name("T-1.review.md")
 
     def roster(self, *argv, scenario="review-ok"):
         out, err = io.StringIO(), io.StringIO()
@@ -64,7 +64,7 @@ class ReviewCommandTest(RunnerBase):
     def test_writes_a_reviewer_card_and_runs_it_on_the_gate_seat(self):
         code, out, err = self.roster("review", str(self.card))
         self.assertEqual(code, 0, err)
-        self.assertIn("T-1-review reviewer claude/max/sonnet:medium → done · review pattern (gate 0.02) · reply ok", out)
+        self.assertIn("T-1.review reviewer claude/max/sonnet:medium → done · review pattern (gate 0.02) · reply ok", out)
         meta, body = card.read(self.review_card)
         self.assertEqual((meta["role"], meta["owns"], meta["status"]), ("reviewer", [], "done"))
         self.assertIn("- `src/`", body)
@@ -112,7 +112,7 @@ class ReviewCommandTest(RunnerBase):
     def test_dry_run_leaves_nothing_behind(self):
         code, out, _ = self.roster("review", str(self.card), "--dry-run")
         self.assertEqual(code, 0)
-        self.assertIn("# would write T-1-review.md", out)
+        self.assertIn("# would write T-1.review.md", out)
         self.assertIn("claude -p --model sonnet", out)
         self.assertFalse(self.review_card.exists())
 
@@ -145,7 +145,7 @@ class ReviewCommandTest(RunnerBase):
         (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
         code, out, err = self.roster("review", str(self.card))
         self.assertEqual(code, 0, err)
-        self.assertIn("T-1-review advisor claude/max/fable:high → done · plan review · reply ok", out)
+        self.assertIn("T-1.review advisor claude/max/fable:high → done · plan review · reply ok", out)
         meta, body = card.read(self.review_card)
         self.assertEqual(meta["role"], "advisor")
         self.assertIn("D-1.md`", body)
@@ -169,13 +169,13 @@ class ReviewCommandTest(RunnerBase):
         code, out, err = self.roster("review", str(self.card), "--also", "second", scenario="review-slow")
         self.assertEqual(code, 0, err)
         self.assertLess(time.monotonic() - started, 3.5)  # each takes 2s: they ran together
-        self.assertIn("T-1-review advisor claude/max/fable:high → done · plan review (main)", out)
-        self.assertIn("T-1-review-second advisor claude/max/opus:xhigh → done · plan review (second)", out)
-        meta, body = card.read(self.card.with_name("T-1-review-second.md"))
-        self.assertEqual((meta["id"], meta["role"], meta["status"]), ("T-1-review-second", "advisor", "done"))
+        self.assertIn("T-1.review advisor claude/max/fable:high → done · plan review (main)", out)
+        self.assertIn("T-1.review-second advisor claude/max/opus:xhigh → done · plan review (second)", out)
+        meta, body = card.read(self.card.with_name("T-1.review-second.md"))
+        self.assertEqual((meta["id"], meta["role"], meta["status"]), ("T-1.review-second", "advisor", "done"))
         self.assertIn("D-1.md`", body)
-        self.assertNotIn("T-1-review.md`", body)  # neither reads the other's verdict
-        self.assertIn("do not read the other\n  `T-1-review*.md` cards", body)
+        self.assertNotIn("T-1.review.md`", body)  # neither reads the other's verdict
+        self.assertIn("do not read the other\n  `T-1.review*.md` cards", body)
         self.assertEqual(card.read(self.review_card)[0]["status"], "done")
 
     def test_a_dry_run_shows_every_advisor_and_writes_nothing(self):
@@ -194,13 +194,13 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertLess(time.monotonic() - started, 3.5)  # each takes 2s: they ran together
         # each on its own profile's seat for the same level: here the security seat
-        self.assertIn("T-1-review reviewer claude/max/opus:xhigh → done · review judgment (tag security) (main)", out)
-        self.assertIn("T-1-review-second reviewer claude/max/sonnet:max → done · review judgment (tag security) "
+        self.assertIn("T-1.review reviewer claude/max/opus:xhigh → done · review judgment (tag security) (main)", out)
+        self.assertIn("T-1.review-second reviewer claude/max/sonnet:max → done · review judgment (tag security) "
                       "(second)", out)
-        meta, body = card.read(self.card.with_name("T-1-review-second.md"))
-        self.assertEqual((meta["id"], meta["role"], meta["tags"]), ("T-1-review-second", "reviewer", ["security"]))
+        meta, body = card.read(self.card.with_name("T-1.review-second.md"))
+        self.assertEqual((meta["id"], meta["role"], meta["tags"]), ("T-1.review-second", "reviewer", ["security"]))
         self.assertIn("- `src/`", body)
-        self.assertIn("do not read the other\n  `T-1-review*.md` cards", body)
+        self.assertIn("do not read the other\n  `T-1.review*.md` cards", body)
         self.assertEqual(card.read(self.review_card)[0]["status"], "done")
 
     def test_a_dry_run_shows_every_reviewer_and_writes_nothing(self):
@@ -228,25 +228,25 @@ class ReviewCommandTest(RunnerBase):
         for cid, owns in (("D-1", "src/"), ("D-2", "docs/")):
             (self.card.parent / f"{cid}.md").write_text(
                 f"---\nid: {cid}\nrole: dev\nstatus: done\nowns:\n  - {owns}\n---\n")
-            (self.card.parent / f"{cid}-review.md").write_text(
-                f"---\nid: {cid}-review\nrole: reviewer\nstatus: done\nowns: []\n---\n")
+            (self.card.parent / f"{cid}.review.md").write_text(
+                f"---\nid: {cid}.review\nrole: reviewer\nstatus: done\nowns: []\n---\n")
 
     def test_the_final_review_reads_the_whole_run(self):
         self.run_with_two_cards()
         code, out, err = self.roster("review", str(self.card), "--final")
         self.assertEqual(code, 0, err)
-        self.assertIn("T-1-final-review reviewer claude/max/opus:max → done · final review · reply ok", out)
-        meta, body = card.read(self.card.with_name("T-1-final-review.md"))
-        self.assertEqual((meta["id"], meta["role"], meta["owns"]), ("T-1-final-review", "reviewer", []))
+        self.assertIn("T-1.final-review reviewer claude/max/opus:max → done · final review · reply ok", out)
+        meta, body = card.read(self.card.with_name("T-1.final-review.md"))
+        self.assertEqual((meta["id"], meta["role"], meta["owns"]), ("T-1.final-review", "reviewer", []))
         self.assertIn("- `src/`\n- `docs/`", body)  # every card's owns
         self.assertIn("D-1.md` (done)", body)
-        self.assertNotIn("D-1-review.md", body)  # the reviews are not part of what it reads first
+        self.assertNotIn("D-1.review.md", body)  # the reviews are not part of what it reads first
         self.assertIn("what falls between the cards", body)
         self.assertIn("form your own view first, without reading the cards' reviews", body)
         self.assertIn("was each fixed problem fixed\n   everywhere it occurs", body)
         # a second final review is a new round of the same card
         self.roster("review", str(self.card), "--final")
-        self.assertEqual(card.read(self.card.with_name("T-1-final-review.md"))[0]["attempts"], "2")
+        self.assertEqual(card.read(self.card.with_name("T-1.final-review.md"))[0]["attempts"], "2")
 
     def test_the_final_review_takes_a_lead_card_and_more_reviewers(self):
         code, _, err = self.roster("review", str(self.card), "--final")
@@ -256,8 +256,21 @@ class ReviewCommandTest(RunnerBase):
         self.with_a_second_profile()
         code, out, _ = self.roster("review", str(self.card), "--final", "--also", "second", "--dry-run")
         self.assertEqual(code, 0)
-        self.assertIn("# would write T-1-final-review-second.md (role reviewer, every card of the run)", out)
+        self.assertIn("# would write T-1.final-review-second.md (role reviewer, every card of the run)", out)
         self.assertEqual(list(self.card.parent.glob("*final-review*")), [])
+
+    def test_review_cards_sort_after_their_card_and_old_runs_keep_their_names(self):
+        self.roster("review", str(self.card))
+        names = sorted(p.name for p in self.card.parent.glob("*.md"))
+        self.assertEqual(names, ["T-1.md", "T-1.review.md"])  # "." sorts after the card, "-" before it
+        old = self.card.parent.parent.parent / "r0" / "cards"  # a run named the old way
+        old.mkdir(parents=True)
+        (old / "A-1-review.md").write_text("---\nid: A-1-review\nrole: reviewer\nstatus: done\nowns: []\n---\n")
+        dev = old / "B-1.md"
+        dev.write_text(self.card.read_text().replace("id: T-1", "id: B-1"))
+        self.roster("review", str(dev))
+        self.assertTrue((old / "B-1-review.md").is_file())  # the run keeps one way of naming
+        self.assertFalse((old / "B-1.review.md").exists())
 
     def test_a_security_plan_is_not_critiqued_by_fable(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead")

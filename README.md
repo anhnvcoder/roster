@@ -223,18 +223,20 @@ Hỏi trực tiếp: `git diff | roster ask jev "Does this diff touch authentica
 
 ## Card
 
-Mẫu ở `templates/card.md`. `id` là tên card và trùng tên file, đặt theo phase: `<NN>-<slug>`, NN là
-bước theo thứ tự chạy, các card cùng bước chạy song song thêm chữ cái (`03a-`, `03b-`), slug nói card
-làm gì (`00-plan`, `01-adr`, `04a-user-outbox`, `09-final-check`, `90-followup`). Run cũ dùng kiểu
-`L-1`, `A-1` vẫn chạy bình thường. Roster nhận card review bằng `role:` (reviewer, advisor), không
-bằng tên.
+Mẫu ở `templates/card.md`. `id` là tên card và trùng tên file, đặt theo phase: `<NN>-<slug>`, NN đếm
+theo hàng chục theo thứ tự chạy (`10`, `20`, …) để chèn được card sau này (`25-`), các card cùng bước
+chạy song song thêm chữ cái (`30a-`, `30b-`), slug nói card làm gì (`00-plan`, `10-adr`,
+`30a-gateway-ratelimit`, `80-final-check`, `90-followup`). Card review là `<id>.review.md` (review
+cuối `00-plan.final-review.md`): dấu `.` xếp sau tên card, nên review luôn nằm ngay dưới card của nó.
+Run cũ dùng kiểu `L-1`, `A-1` hay `<id>-review.md` vẫn chạy bình thường và giữ cách đặt tên đó. Roster
+nhận card review bằng `role:` (reviewer, advisor), không bằng tên.
 
 Run đặt tên theo phase có `README.md` trong thư mục run, do roster viết lại sau mỗi `run`/`review`
 và mỗi lần `roster status`: mọi card theo thứ tự kèm link, trạng thái, ai làm, kết luận review (link
 tới card review), thời gian, chi phí, tổng, và lời nhắc nếu thiếu review cuối hay có file bị sửa
 ngoài card. Không sửa tay file này. Mọi file của card trong
 `.roster/runs/<run>/` mang cùng id: `cards/<id>.md` (card), `prompts/<id>.md` (prompt vai + luật
-chung đã ghép, gửi cho worker), `logs/<id>.log` (mọi lần chạy), `cards/<id>-review.md` (card review
+chung đã ghép, gửi cho worker), `logs/<id>.log` (mọi lần chạy), `cards/<id>.review.md` (card review
 hoặc phản biện của nó).
 
 Frontmatter: `id`, `role`, `status`, `updated`, `attempts`, `owns`; tuỳ
@@ -260,7 +262,7 @@ roster tự lo những gì code làm được:
 
 ## Review
 
-`roster review <dev card>` viết `<id>-review.md` cạnh card (chỉ được sửa chính nó) rồi chạy trên ghế:
+`roster review <dev card>` viết `<id>.review.md` cạnh card (chỉ được sửa chính nó) rồi chạy trên ghế:
 
 - card gắn `security` → ghế `security` (Opus xhigh);
 - còn lại → mức cao hơn giữa gate và dòng `review:` trong card; không có cả hai thì `judgment`;
@@ -269,7 +271,7 @@ roster tự lo những gì code làm được:
 Review lần sau của cùng card chuyển kết quả cũ xuống mục `## Previous review`, và reviewer nói từng
 phát hiện cũ đã sửa chưa. Muốn review chéo (Claude viết, Codex review cùng): `--also <profile>` thêm
 reviewer ngồi ghế cùng mức của profile đó (`--also codex-sub` với card `security` là Sol xhigh),
-chạy song song, card riêng `<id>-review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
+chạy song song, card riêng `<id>.review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
 sửa nhận phát hiện của mọi reviewer đòi sửa. Chưa bật tự động: chờ eval cho thấy reviewer codex bắt
 được lỗi mà Claude bỏ sót. Reviewer soi 5 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
 performance, phạm vi. Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,
@@ -279,16 +281,16 @@ performance, phạm vi. Như `run`, `review` nhận `--profile`, `--engine`, `--
 biến, topic, mã lỗi lệch nhau; code lệch ADR; luồng đi qua nhiều card; việc không card nào nắm)
 không ai thấy. Khi mọi card sửa code đã approve, `roster review <lead card> --final` chạy một
 reviewer trên ghế `final` (Opus xhigh), đọc cả diff của run cùng Goal của lead, các ADR và Result
-từng card, viết `<id>-final-review.md`. Nó làm hai lượt: tự soi trước mà chưa đọc review của từng
+từng card, viết `<id>.final-review.md`. Nó làm hai lượt: tự soi trước mà chưa đọc review của từng
 card (không bị neo; phiên chính tự bỏ những gì đã biết), rồi mới đọc các review và vòng sửa chỉ để
 kiểm mỗi lỗi đã sửa có được sửa ở mọi chỗ cùng dạng, kể cả card khác. Nó chỉ chạy kiểm tra để xác
 nhận một nghi vấn, không chạy lại toàn bộ. P0/P1 của nó phải sửa trong card bổ sung duy nhất của run;
 `roster status` nhắc khi run đã xong mà chưa có review cuối. `--also` cũng dùng được ở đây.
 
 `roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết
-`<id>-review.md`. Muốn thêm ý kiến từ model khác: `--also <profile>` (lặp được) thêm advisor ngồi
+`<id>.review.md`. Muốn thêm ý kiến từ model khác: `--also <profile>` (lặp được) thêm advisor ngồi
 ghế `plan` của profile đó, ví dụ `--also codex-sub` là Astra high. Các advisor chạy song song trong
-cùng một lệnh, mỗi người một card `<id>-review-<profile>.md` và không đọc kết luận của nhau. Phiên
+cùng một lệnh, mỗi người một card `<id>.review-<profile>.md` và không đọc kết luận của nhau. Phiên
 chính sửa phát hiện P0/P1 của mọi advisor và đưa anh xem từng kết luận; nếu chạy lại lead, roster
 chép phát hiện của mọi advisor đòi sửa vào card lead. Provider của profile thêm phải nằm trong `allow_providers` của project, nếu
 không roster từ chối trước khi chạy advisor nào.

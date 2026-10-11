@@ -6,16 +6,17 @@ the higher of the review gate's answer (`review`, `review_p`; a probability insi
 `review.borderline` counts as judgment) and the `review:` line the lead or the main session
 wrote in the card, so the gate can raise a review but never lower one. With neither, judgment.
 `review: none` skips the review unless the gate or a level asks for one.
-The reviewer gets its own card, `<id>-review.md` beside the dev card, scoped to the dev card's
+The reviewer gets its own card, `<id>.review.md` beside the dev card, scoped to the dev card's
 owned paths; a later review of the same card (after a fix round) reuses it, with the previous
 verdict moved under "## Previous review".
 
 A plan can also be critiqued by more advisors when the user asks (`--also <profile>`): each sits
-on that profile's `plan` seat, writes its own card `<id>-review-<profile>.md`, and all of them
+on that profile's `plan` seat, writes its own card `<id>.review-<profile>.md`, and all of them
 run side by side without seeing each other's verdict.
 
 `--final` on a lead card reviews the run's whole change as one, on the `final` seat, in
-`<id>-final-review.md`: what falls between the cards each reviewed on its own.
+`<id>.final-review.md`: what falls between the cards each reviewed on its own. Runs that named
+review cards `<id>-review.md` before keep that form.
 """
 from __future__ import annotations
 
@@ -86,7 +87,8 @@ def _new_round(path: Path) -> Path:
 def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     """Write (or refresh) the card of one advisor for a lead card (`advisor` names an extra one):
     the plan is the lead card and the cards it wrote beside it."""
-    suffix = f"-review-{advisor}" if advisor else "-review"
+    sep = runner.review_sep(lead_path.parent)
+    suffix = f"{sep}review-{advisor}" if advisor else f"{sep}review"
     path = lead_path.with_name(f"{lead_path.stem}{suffix}.md")
     if path.is_file():
         return _new_round(path)
@@ -115,7 +117,7 @@ lead card's Goal and the code they refer to.
 ## Edge cases
 - A card that asks for something the project's rules forbid is a P1 finding.
 - Other advisors may critique the same plan on their own: do not read the other
-  `{lead_path.stem}-review*.md` cards; your verdict is yours.
+  `{lead_path.stem}{sep}review*.md` cards; your verdict is yours.
 
 ## Definition of Done
 - [ ] Result starts with the verdict and lists findings with severity, card and what to change
@@ -132,7 +134,8 @@ lead card's Goal and the code they refer to.
 def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     """Write (or refresh) the card of one final reviewer of a run: the change of every card the
     lead planned, reviewed as one whole."""
-    suffix = f"-final-review-{reviewer}" if reviewer else "-final-review"
+    sep = runner.review_sep(lead_path.parent)
+    suffix = f"{sep}final-review-{reviewer}" if reviewer else f"{sep}final-review"
     path = lead_path.with_name(f"{lead_path.stem}{suffix}.md")
     if path.is_file():
         return _new_round(path)
@@ -165,7 +168,7 @@ environment variables, error codes, ports), code that departs from those decisio
 cross cards (follow one request or event from end to end), work no card owned, and cards that
 contradict each other. A problem inside one card is a finding too.
 Work in two passes:
-1. With fresh eyes: form your own view first, without reading the cards' reviews (`*-review.md`)
+1. With fresh eyes: form your own view first, without reading the cards' reviews (`*{sep}review.md`)
    or their "## Fix round" sections. The session that runs you drops what those already reported.
 2. Then read those reviews and fix rounds for one question only: was each fixed problem fixed
    everywhere it occurs, including in other cards' code? A fix made in one card and missing from
@@ -186,7 +189,7 @@ Paths under review (every card's `owns`):
   you suspect. The full checks (whole test suite, containers, drills) belong to the run's final
   check card.
 - Other reviewers may review the same run on their own: do not read the other
-  `{lead_path.stem}-final-review*.md` cards; your verdict is yours.
+  `{lead_path.stem}{sep}final-review*.md` cards; your verdict is yours.
 
 ## Definition of Done
 - [ ] Result starts with the verdict and lists findings with severity, location, the cards involved
@@ -204,7 +207,8 @@ Paths under review (every card's `owns`):
 def review_card(dev_path: Path, meta: dict, reviewer: str = "") -> Path:
     """Write (or refresh) the card of one reviewer for a dev card (`reviewer` names an extra one)
     and return its path."""
-    suffix = f"-review-{reviewer}" if reviewer else "-review"
+    sep = runner.review_sep(dev_path.parent)
+    suffix = f"{sep}review-{reviewer}" if reviewer else f"{sep}review"
     path = dev_path.with_name(f"{dev_path.stem}{suffix}.md")
     owns = meta.get("owns") or []
     if path.is_file():
@@ -238,7 +242,7 @@ Paths under review:
 ## Edge cases
 - Changes outside these paths are findings, not part of the work.
 - Other reviewers may review the same change on their own: do not read the other
-  `{dev_path.stem}-review*.md` cards; your verdict is yours.
+  `{dev_path.stem}{sep}review*.md` cards; your verdict is yours.
 
 ## Definition of Done
 - [ ] Result starts with the verdict and lists findings with severity, location and how each shows
@@ -299,7 +303,8 @@ def _tags(meta: dict) -> list[str]:
 
 
 def _target(card_path: Path, kind: str = "review"):
-    return lambda name: card_path.with_name(f"{card_path.stem}-{kind}{'-' + name if name else ''}.md")
+    sep = runner.review_sep(card_path.parent)
+    return lambda name: card_path.with_name(f"{card_path.stem}{sep}{kind}{'-' + name if name else ''}.md")
 
 
 def _workers(cfg: Config, meta: dict, role: str, seat_of, override: dict | None,

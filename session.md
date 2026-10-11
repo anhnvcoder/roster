@@ -23,10 +23,10 @@ until you report it.
    need a judgment review.
 2. **Critique the plan** when it is worth it: two or more dev cards, or any card that needs a
    judgment review or is tagged `security`. Run `roster review <lead card>`; the advisor writes
-   its verdict (`approve` or `revise`) and findings into `<lead id>-review.md`. Fix what it finds
+   its verdict (`approve` or `revise`) and findings into `<lead id>.review.md`. Fix what it finds
    before showing the plan. When the user asks for more advisors, `--also <profile>` adds each on
    that profile's plan seat, side by side in the same command, each writing
-   `<lead id>-review-<profile>.md` without seeing the others. Fix the P0/P1 findings of every
+   `<lead id>.review-<profile>.md` without seeing the others. Fix the P0/P1 findings of every
    advisor, and show the user each verdict.
    roster enforces this step: while such a plan has no finished critique, `roster run dev`
    refuses its cards (exit 2). Pass `--skip-plan-review` only when the user said to skip it.
@@ -40,12 +40,12 @@ until you report it.
    finish; do not poll. roster refuses a card whose `owns` overlap a running one (exit 2, "not
    started"): run it when that one ends. Cards that share something outside their files (a
    database, a port, a dev server, a heavy render) run one after the other even without `after:`.
-5. **Review.** `roster review <dev card>` writes `<id>-review.md` and runs it on the seat the
+5. **Review.** `roster review <dev card>` writes `<id>.review.md` and runs it on the seat the
    card's risk calls for (a security tag, otherwise the higher of the gate and the card's own
    `review:` line; write `review: judgment` in a card when you know it needs one). Do not write
    reviewer cards yourself and do not pick the reviewer's model. When the user asks for a second
    reviewer, `--also <profile>` adds one on that profile's seat for the same level, side by side,
-   in `<id>-review-<profile>.md`. The card passes when every reviewer approves; a fix round gets
+   in `<id>.review-<profile>.md`. The card passes when every reviewer approves; a fix round gets
    the findings of every reviewer that asked for changes.
 6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
@@ -59,7 +59,7 @@ until you report it.
    approved (before the plan's final check card, if it has one), run `roster review <lead card>
    --final`: a reviewer on the `final` seat reads the run's whole change for what falls between
    the cards (contracts between parts, code that departs from the decisions, flows that cross
-   cards, work no card owned) and writes `<lead id>-final-review.md`. It forms its own view before
+   cards, work no card owned) and writes `<lead id>.final-review.md`. It forms its own view before
    reading the cards' reviews, then reads them only to check each fix was made everywhere it
    applies; drop what those reviews already reported before you act on it. Its P0/P1 findings are
    always fixed: in the run's one follow-up card, with the P2s you choose to fix, or, if that card
@@ -81,9 +81,11 @@ until you report it.
   `~/Dev/anhnv/tools/roster/templates/card.md` to `.roster/runs/<run-id>/cards/<id>.md`, with
   `owns` listing exactly the paths the card may change. Add `tags: [security]` to any card about
   authentication, IAM, vulnerabilities or attack surface.
-- Cards are named by phase, `<NN>-<slug>` (the lead names its own the same way): the lead card
-  is `00-plan`, the run's follow-up card `90-followup`, a card for the final review's P0/P1 when
-  that one already ran `91-final-fixes`. roster keeps `README.md` in the run directory: every
+- Cards are named by phase, `<NN>-<slug>` in tens (`10-adr`, `30a-...`, `80-final-check`; the
+  lead names its own the same way): the lead card is `00-plan`, the run's follow-up card
+  `90-followup`, a card for the final review's P0/P1 when that one already ran `91-final-fixes`.
+  roster names a card's review `<id>.review.md`, so it sorts right below the card (runs started
+  before keep `<id>-review.md`). roster keeps `README.md` in the run directory: every
   card in order with a link, its status, who worked it, its review verdicts, time and cost.
 - State constraints the worker must keep (databases and ports it may touch, commands it must not
   run) in the card itself; review cards point back to it.

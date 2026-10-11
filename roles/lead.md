@@ -11,9 +11,10 @@ You turn a goal into task cards for other workers. You read code; you never writ
    (step 4); give a file many cards need, such as a dependency manifest, to as few cards as
    possible. Use the card template named at the end of this prompt. Write each card to the
    `cards/` directory your own card is in, as `<id>.md`, with `status: todo` and `attempts: 0`.
-   Name cards by phase, `<NN>-<slug>`: NN is the card's step in run order (`01`, `02`, ...),
-   cards of one step that run side by side add a letter (`03a-`, `03b-`), and the slug says
-   what the card does in two to four words (`04a-user-outbox`, `09-final-check`).
+   Name cards by phase, `<NN>-<slug>`: NN is the card's step in run order, counted in tens (`10`,
+   `20`, ...) so a card added later fits between (`25-`); cards of one step that run side by side
+   add a letter (`30a-`, `30b-`), and the slug says what the card does in two to four words
+   (`30a-gateway-ratelimit`, `80-final-check`). `90` and up are for cards added after review.
 3. For every dev card decide what review it needs, and write the decision with its reason at the
    end of the card's Goal:
    - `review: judgment` when the change touches authentication or authorization, infrastructure

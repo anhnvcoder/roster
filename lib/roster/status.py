@@ -197,8 +197,9 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
             heading = next((ln[2:] for ln in f["body"].splitlines() if ln.startswith("# ")), "")
             heading = heading.removeprefix(f"{f['id']} — ")  # a card's title starts with its id
             title = f"{run_dir.name} — {heading}" if heading else title
-        mine = [r for r in sorted(reviews) if r.stem == f"{path.stem}-review" or r.stem.startswith(f"{path.stem}-review-")
-                or r.stem == f"{path.stem}-final-review" or r.stem.startswith(f"{path.stem}-final-review-")]
+        mine = [r for r in sorted(reviews) if any(
+            r.stem == base or r.stem.startswith(base + "-")
+            for base in (f"{path.stem}{sep}{kind}" for sep in ".-" for kind in ("review", "final-review")))]
         review = ", ".join(f"[{r.stem[len(path.stem) + 1:]}: {verdict(r)}](cards/{r.name})" for r in mine) or "—"
         status_ = str(meta.get("status")) + (f" ({f['runs']} runs)" if f["runs"] > 1 else "")
         rows.append(f"| [{path.stem}](cards/{path.name}) | {meta.get('role')} | {status_} | "
@@ -267,4 +268,4 @@ def final_review_missing(cards_dir: Path, root: Path) -> list[Path]:
         return []
     return [runner.rel(p, root) for p, m in metas.items() if m.get("role") == "lead"
             and not any(card.read(r)[0].get("status") == "done"
-                        for r in cards_dir.glob(f"{p.stem}-final-review*.md"))]
+                        for sep in ".-" for r in cards_dir.glob(f"{p.stem}{sep}final-review*.md"))]

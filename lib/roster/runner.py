@@ -308,12 +308,23 @@ def role_of(path: Path) -> str | None:
         return None
 
 
+def review_sep(cards_dir: Path) -> str:
+    """How review cards are named beside a card: `<id>.review.md`, which sorts right after the
+    card, or `<id>-review.md` in a run that already named them so (runs before 2026-10-11)."""
+    old = [p for p in cards_dir.glob("*-review*.md")  # `.final-review` holds "-review" too: not old
+           if ".review" not in p.stem and ".final-review" not in p.stem and role_of(p) in REVIEW_ROLES]
+    return "-" if old else "."
+
+
 def review_cards(card_path: Path) -> list[Path]:
-    """The review cards of a card: `<id>-review.md`, then one per extra reviewer or advisor
-    (`<id>-review-<profile>.md`). A card is a review card by its role, not its name: a dev card
-    may be called `03-review-page`."""
-    main = card_path.with_name(f"{card_path.stem}-review.md")
-    found = [p for p in (main, *sorted(card_path.parent.glob(f"{card_path.stem}-review-*.md"))) if p.is_file()]
+    """The review cards of a card: `<id>.review.md`, then one per extra reviewer or advisor
+    (`<id>.review-<profile>.md`); runs named the old way use `-review`. A card is a review card
+    by its role, not its name: a dev card may be called `30-review-page`."""
+    found = []
+    for sep in (".", "-"):
+        main = card_path.with_name(f"{card_path.stem}{sep}review.md")
+        found += [p for p in (main, *sorted(card_path.parent.glob(f"{card_path.stem}{sep}review-*.md")))
+                  if p.is_file()]
     return [p for p in found if role_of(p) in REVIEW_ROLES]
 
 
