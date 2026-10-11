@@ -89,6 +89,13 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
+def note_session(cfg: config.Config, card_path: Path) -> None:
+    run_dir = status.run_dir_of_card(cfg, card_path)
+    note = status.session_notice(run_dir) if run_dir else None
+    if note:
+        print(note)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     if args.cmd in ("run", "review") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
@@ -104,10 +111,16 @@ def main(argv: list[str] | None = None) -> int:
             finally:
                 if not args.dry_run:
                     status.refresh_index(cfg, args.card)
+                    note_session(cfg, args.card)
         if args.cmd == "label":
             return evals.label(config.load(Path.cwd()), args.card, args.gate, args.tier)
         if args.cmd == "status":
-            return status.status(config.load(Path.cwd()), args.run)
+            cfg = config.load(Path.cwd())
+            code = status.status(cfg, args.run)
+            note = status.session_notice(status.run_dir_of(cfg, args.run))
+            if note:
+                print(note)
+            return code
         if args.cmd == "review":
             cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))
             try:
@@ -116,6 +129,7 @@ def main(argv: list[str] | None = None) -> int:
             finally:
                 if not args.dry_run:
                     status.refresh_index(cfg, args.card)
+                    note_session(cfg, args.card)
         if args.cmd == "init":
             return project.init(Path.cwd(), args.profile)
         if args.cmd == "build":

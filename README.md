@@ -107,6 +107,9 @@ cả sửa nhỏ: mọi thay đổi đi qua card và review (nhiều sửa nhỏ
 liệt kê file chưa commit bị sửa sau khi card cuối của run kết thúc, tức là không card nào làm và
 không ai review.
 
+Phiên chính nạp `session.md` một lần lúc mở phiên. Khi file đổi sau khi một run đã bắt đầu,
+`roster run`/`review`/`status` của run đó in một dòng nhắc đọc lại (mỗi lần đổi nhắc một lần).
+
 Phiên chính dừng hỏi anh khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa ngoài
 `owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; trước mọi commit hoặc push.
 

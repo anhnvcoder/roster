@@ -4,6 +4,7 @@ import subprocess
 from datetime import datetime, timezone
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from roster import config, status
@@ -167,6 +168,29 @@ class RunIndexTest(unittest.TestCase):
         self.card("A-1", "dev", "todo")
         status.status(self.cfg, "261012-feed", [].append)
         self.assertFalse((self.run_dir / "README.md").exists())
+
+
+class SessionNoticeTest(unittest.TestCase):
+    def test_a_guide_changed_after_the_run_started_is_announced_once_per_change(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        guide = base / "session.md"
+        guide.write_text("guide\n")
+        run_dir = base / "run"
+        (run_dir / "logs").mkdir(parents=True)
+        started = datetime.now(timezone.utc).timestamp() - 3600
+        (run_dir / "logs" / "L-1.log").write_text(
+            "# roster run lead .roster/runs/r/cards/L-1.md · claude/max/opus:high (profile default) · "
+            + datetime.fromtimestamp(started, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") + "\n")
+        with mock.patch.object(config, "ROOT", base):
+            os.utime(guide, (started - 60, started - 60))
+            self.assertIsNone(status.session_notice(run_dir))  # loaded before the run began
+            os.utime(guide, (started + 600, started + 600))
+            self.assertIn("changed at", status.session_notice(run_dir))
+            self.assertIsNone(status.session_notice(run_dir))  # said once
+            os.utime(guide, (started + 1200, started + 1200))
+            self.assertIn("read it again", status.session_notice(run_dir))
 
 
 if __name__ == "__main__":

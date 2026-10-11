@@ -13,7 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import active, card, runner
+from . import active, card, config, runner
 from .config import Config, ConfigError
 
 HEADER = re.compile(r"^# roster run \S+ \S+ · (\S+) \(profile [^)]*\) · (\S+)$")
@@ -122,13 +122,46 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
 PHASED = re.compile(r"^\d{2}[a-z]?-")
 
 
-def refresh_index(cfg: Config, card_path: Path) -> None:
-    """After a run or review: rewrite the index of the run the card belongs to, if it has one."""
+def run_dir_of_card(cfg: Config, card_path: Path) -> Path | None:
     card_path = card_path.resolve()
     if runner.run_paths(cfg.project_root, card_path, card_path.stem).run_id == "adhoc":
+        return None
+    return card_path.parent.parent
+
+
+def session_notice(run_dir: Path) -> str | None:
+    """A note for the main session when roster's session guide changed after this run started:
+    a session loads it once, when it opens, so it would keep following the old one. Said once
+    per change."""
+    guide = config.ROOT / "session.md"
+    starts = []
+    for log in run_dir.glob("logs/*.log"):
+        head = HEADER.match(log.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0])
+        if head:
+            starts.append(dt.datetime.strptime(head.group(2), "%Y-%m-%dT%H:%M:%SZ")
+                          .replace(tzinfo=dt.timezone.utc).timestamp())
+    changed = guide.stat().st_mtime
+    if not starts or changed <= min(starts):
+        return None
+    marker = run_dir / ".session-notice"
+    try:
+        if changed <= float(marker.read_text()):
+            return None
+    except (OSError, ValueError):
+        pass
+    marker.write_text(str(changed))
+    when = dt.datetime.fromtimestamp(changed).strftime("%Y-%m-%d %H:%M")
+    return (f"roster: {str(guide).replace(str(Path.home()), '~')} changed at {when}, after this run "
+            f"started; read it again before your next step, your session may hold an older copy")
+
+
+def refresh_index(cfg: Config, card_path: Path) -> None:
+    """After a run or review: rewrite the index of the run the card belongs to, if it has one."""
+    run_dir = run_dir_of_card(cfg, card_path)
+    if run_dir is None:
         return
     try:
-        write_index(cfg, card_path.parent.parent)
+        write_index(cfg, run_dir)
     except (OSError, card.CardError):  # the index is a convenience; a broken card must not fail the run
         pass
 
