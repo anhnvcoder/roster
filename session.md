@@ -54,8 +54,16 @@ until you report it.
    (all of them together), or leave them. The P2 findings of that follow-up's review go into your
    report for the user to decide; do not open another card for them. A review finds something
    small nearly every time, so chasing P2s never ends.
-7. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
-   reviewed, the time and the cost.
+7. **Final review.** Every run with a lead card gets one. Once every card that changes code is
+   approved (before the plan's final check card, if it has one), run `roster review <lead card>
+   --final`: a reviewer on the `final` seat reads the run's whole change for what falls between
+   the cards (contracts between parts, code that departs from the decisions, flows that cross
+   cards, work no card owned) and writes `<lead id>-final-review.md`. Its P0/P1 findings must be
+   fixed: they go into the run's one follow-up card, with the P2s you choose to fix, and that card
+   is reviewed as usual; the final review is not run again. `roster status` reminds you when a
+   finished run has none.
+8. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
+   reviewed, the time and the cost; add the final review's verdict.
 
 ## Cards
 

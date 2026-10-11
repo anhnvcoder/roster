@@ -80,11 +80,15 @@ Anh: "dùng roster cho …"
         expert       Fable 5.1 high          Astra high        chỉ tới được qua vòng sửa
                      (card security: Opus 5.5 xhigh)
  │
+ ▼  mọi card sửa code đã approve
+⑦ review cuối        Opus 5.5 xhigh          Sol 6.1 xhigh     cả run như một khối: chỗ giữa các card
+                     P0/P1 → một card bổ sung (cùng các P2 muốn sửa), card đó review như thường
+ │
  ▼
-⑦ báo cáo            roster status: ai làm, hạng, review, thời gian, chi phí → anh quyết commit
+⑧ báo cáo            roster status: ai làm, hạng, review, thời gian, chi phí → anh quyết commit
 ```
 
-- Phiên chính gọi ①, ②, ④, ⑤, ⑥ bằng `roster run` / `roster review`. Jev xếp hạng và gate thì
+- Phiên chính gọi ①, ②, ④, ⑤, ⑥, ⑦ bằng `roster run` / `roster review`. Jev xếp hạng và gate thì
   roster tự làm bên trong `roster run dev`; phát hiện của review được roster tự chép vào card ở
   vòng sửa.
 - Mặc định là cột `claude-sub`. Cột `codex-sub` áp dụng khi run dùng profile đó (`run.json` hoặc
@@ -134,6 +138,7 @@ profile đang dùng. Bảng dưới là của `claude-sub` (mặc định) và `
 | reviewer judgment | Opus 5.5 high | Sol 6.1 high |
 | reviewer pattern | Sonnet 5.5 high | Sol 6.1 medium |
 | reviewer security | Opus 5.5 xhigh | Sol 6.1 xhigh |
+| review cuối run (`final`) | Opus 5.5 xhigh | Sol 6.1 xhigh |
 | dev/tester junior | Haiku 5.5 medium | Luna high |
 | dev/tester mid | Sonnet 5.5 high | Sol 6.1 medium |
 | dev/tester senior | Opus 5.5 high | Sol 6.1 high |
@@ -250,6 +255,13 @@ sửa nhận phát hiện của mọi reviewer đòi sửa. Chưa bật tự đ�
 performance, phạm vi. Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,
 `--effort` cho riêng lệnh đó.
 
+**Review cuối run:** review từng card chỉ so card đó với chính nó, nên lỗi nằm giữa các card (tên
+biến, topic, mã lỗi lệch nhau; code lệch ADR; luồng đi qua nhiều card; việc không card nào nắm)
+không ai thấy. Khi mọi card sửa code đã approve, `roster review <lead card> --final` chạy một
+reviewer trên ghế `final` (Opus xhigh), đọc cả diff của run cùng Goal của lead, các ADR và Result
+từng card, viết `<id>-final-review.md`. P0/P1 của nó phải sửa trong card bổ sung duy nhất của run;
+`roster status` nhắc khi run đã xong mà chưa có review cuối. `--also` cũng dùng được ở đây.
+
 `roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết
 `<id>-review.md`. Muốn thêm ý kiến từ model khác: `--also <profile>` (lặp được) thêm advisor ngồi
 ghế `plan` của profile đó, ví dụ `--also codex-sub` là Astra high. Các advisor chạy song song trong
@@ -311,7 +323,7 @@ của run < cờ dòng lệnh. Dict trộn theo từng khoá; giá trị khác (
 | `staffing` | model, `roles` được xếp hạng, `question`, `choices` (mô tả từng hạng), `floor` theo tag |
 | `review.borderline` | khoảng xác suất được tính là judgment |
 | `model_guards` | giữ một model khỏi vai hoặc tag, `instead` là ai ngồi thay |
-| `profiles` | mỗi profile: `judgment`, `pattern`, `overrides` (theo vai), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`), `fallback`, `sandbox`, `extends` |
+| `profiles` | mỗi profile: `judgment`, `pattern`, `overrides` (theo vai), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
 
 **`.roster.json` của project** thường chỉ có: `allow_providers`; `sandbox: false` nếu công cụ của
 project bị sandbox chặn; `profile` nếu muốn ghim; `profiles` riêng (ví dụ `company-hands`); câu hỏi
@@ -345,7 +357,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 | Lệnh | Việc |
 |---|---|
 | `roster run <role> <card> [--skip-plan-review] [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
-| `roster review <card> [--level L] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch; `--also` thêm reviewer/advisor của profile P |
+| `roster review <card> [--level L] [--final] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch, `--final` review cả run; `--also` thêm reviewer/advisor của profile P |
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, trạng thái, thời gian, chi phí; cộng tổng |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
 | `roster doctor [--profile P] [--live] [-v]` | tóm tắt: công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm, id model, chuỗi dự phòng và lệnh của worker |

@@ -57,5 +57,30 @@ class StatusTest(unittest.TestCase):
             status.status(self.cfg, "nope", lines.append)
 
 
+class FinalReviewReminderTest(unittest.TestCase):
+    def test_a_finished_run_without_its_final_review_says_so(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r2" / "cards"
+        cards.mkdir(parents=True)
+        write_card(cards / "L-1.md", "L-1", "lead", "done")
+        write_card(cards / "L-1-review.md", "L-1-review", "advisor", "done")
+        write_card(cards / "D-1.md", "D-1", "dev", "done")
+        write_card(cards / "D-2.md", "D-2", "dev", "todo")
+        cfg = config.Config({}, root, None)
+
+        def lines():
+            out = []
+            status.status(cfg, "r2", out.append)
+            return [line for line in out if line.startswith("final review")]
+
+        self.assertEqual(lines(), [])  # D-2 is not done yet
+        write_card(cards / "D-2.md", "D-2", "dev", "done")
+        self.assertEqual(lines(), ["final review not run: roster review .roster/runs/r2/cards/L-1.md --final"])
+        write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done")
+        self.assertEqual(lines(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

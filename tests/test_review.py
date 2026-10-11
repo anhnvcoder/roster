@@ -13,6 +13,7 @@ SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "e
          "pattern": {"engine": "claude", "provider": "max", "model": "sonnet", "effort": "medium"},
          "plan": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"},
          "security": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
+         "final": {"engine": "claude", "provider": "max", "model": "opus", "effort": "max"},
          "borderline": [0.35, 0.65]}
 
 
@@ -220,6 +221,41 @@ class ReviewCommandTest(RunnerBase):
                 self.assertEqual(code, 2)
                 self.assertIn(why, err)
                 self.assertEqual(list(self.card.parent.glob("*-review*")), [])
+
+    def run_with_two_cards(self):
+        """T-1 becomes the lead; D-1 and D-2 are its cards, each reviewed already."""
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        for cid, owns in (("D-1", "src/"), ("D-2", "docs/")):
+            (self.card.parent / f"{cid}.md").write_text(
+                f"---\nid: {cid}\nrole: dev\nstatus: done\nowns:\n  - {owns}\n---\n")
+            (self.card.parent / f"{cid}-review.md").write_text(
+                f"---\nid: {cid}-review\nrole: reviewer\nstatus: done\nowns: []\n---\n")
+
+    def test_the_final_review_reads_the_whole_run(self):
+        self.run_with_two_cards()
+        code, out, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1-final-review reviewer claude/max/opus:max → done · final review · reply ok", out)
+        meta, body = card.read(self.card.with_name("T-1-final-review.md"))
+        self.assertEqual((meta["id"], meta["role"], meta["owns"]), ("T-1-final-review", "reviewer", []))
+        self.assertIn("- `src/`\n- `docs/`", body)  # every card's owns
+        self.assertIn("D-1.md` (done; review: `D-1-review.md`)", body)
+        self.assertNotIn("D-1-review.md` (", body)  # review cards are not cards of the plan
+        self.assertIn("what falls between the cards", body)
+        # a second final review is a new round of the same card
+        self.roster("review", str(self.card), "--final")
+        self.assertEqual(card.read(self.card.with_name("T-1-final-review.md"))[0]["attempts"], "2")
+
+    def test_the_final_review_takes_a_lead_card_and_more_reviewers(self):
+        code, _, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 2)
+        self.assertIn("--final reviews the whole run; it takes the run's lead card", err)
+        self.run_with_two_cards()
+        self.with_a_second_profile()
+        code, out, _ = self.roster("review", str(self.card), "--final", "--also", "second", "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertIn("# would write T-1-final-review-second.md (role reviewer, every card of the run)", out)
+        self.assertEqual(list(self.card.parent.glob("*final-review*")), [])
 
     def test_a_security_plan_is_not_critiqued_by_fable(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead")

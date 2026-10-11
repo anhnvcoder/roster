@@ -97,4 +97,17 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
         counts[status_] = counts.get(status_, 0) + 1
     out(f"total {minutes:.1f} min of worker time · ${cost:.2f} · "
         + ", ".join(f"{n} {s}" for s, n in sorted(counts.items())))
+    for lead in final_review_missing(run_dir / "cards", cfg.project_root):
+        out(f"final review not run: roster review {lead} --final")
     return 0
+
+
+def final_review_missing(cards_dir: Path, root: Path) -> list[Path]:
+    """Lead cards whose planned cards are all done while no final review of the run is."""
+    metas = {p: card.read(p)[0] for p in sorted(cards_dir.glob("*.md")) if not runner.REVIEW_CARD.search(p.stem)}
+    planned = [m for m in metas.values() if m.get("role") in runner.PLANNED_ROLES]
+    if not planned or any(m.get("status") != "done" for m in planned):
+        return []
+    return [runner.rel(p, root) for p, m in metas.items() if m.get("role") == "lead"
+            and not any(card.read(r)[0].get("status") == "done"
+                        for r in cards_dir.glob(f"{p.stem}-final-review*.md"))]

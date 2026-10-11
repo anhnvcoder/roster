@@ -41,6 +41,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("card", type=Path, help="the dev card")
     p.add_argument("--level", choices=["judgment", "pattern"], help="review at this level regardless of the card")
     add_override_flags(p)  # who reviews, named outright (e.g. --model fable, --provider company-claude)
+    p.add_argument("--final", action="store_true",
+                   help="a lead card: review the run's whole change as one, after its cards were reviewed")
     p.add_argument("--also", action="append", default=[], metavar="PROFILE",
                    help="this profile reviews too (an advisor, for a lead card), on its own seat for the "
                         "same level, side by side, in its own card (e.g. --also codex-sub); repeatable")
@@ -105,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "review":
             return review.review(config.load(Path.cwd(), args.profile or runner.run_profile(args.card)),
                                  args.card, args.level, args.dry_run, override=override_of(args),
-                                 also=args.also)
+                                 also=args.also, final=args.final)
         if args.cmd == "init":
             return project.init(Path.cwd(), args.profile)
         if args.cmd == "build":

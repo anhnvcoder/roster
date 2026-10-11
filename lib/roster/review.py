@@ -13,6 +13,9 @@ verdict moved under "## Previous review".
 A plan can also be critiqued by more advisors when the user asks (`--also <profile>`): each sits
 on that profile's `plan` seat, writes its own card `<id>-review-<profile>.md`, and all of them
 run side by side without seeing each other's verdict.
+
+`--final` on a lead card reviews the run's whole change as one, on the `final` seat, in
+`<id>-final-review.md`: what falls between the cards each reviewed on its own.
 """
 from __future__ import annotations
 
@@ -127,6 +130,70 @@ lead card's Goal and the code they refer to.
     return path
 
 
+def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
+    """Write (or refresh) the card of one final reviewer of a run: the change of every card the
+    lead planned, reviewed as one whole."""
+    suffix = f"-final-review-{reviewer}" if reviewer else "-final-review"
+    path = lead_path.with_name(f"{lead_path.stem}{suffix}.md")
+    if path.is_file():
+        return _new_round(path)
+    planned, owns = [], []
+    for p in sorted(lead_path.parent.glob("*.md")):
+        if p == lead_path or REVIEW_CARD.search(p.stem):
+            continue
+        m, _ = card.read(p)
+        if m.get("role") in runner.PLANNED_ROLES:
+            planned.append(f"- `{p}` ({m.get('status')}; review: `{p.stem}-review.md`)")
+            owns += [o for o in m.get("owns") or [] if o not in owns]
+    cid = meta.get("id", lead_path.stem)
+    listed = "\n".join(planned) or "- (the lead wrote no cards)"
+    scope = "\n".join(f"- `{o}`" for o in owns) or "- (the cards own no paths)"
+    path.write_text(f"""---
+id: {cid}{suffix}
+role: reviewer
+status: todo
+updated: {card.now_utc()}
+attempts: 0
+{_tags_line(meta)}owns: []
+---
+# {cid}{suffix} — review the whole change of the run planned in card {cid}
+
+## Goal
+Each card of this run was reviewed on its own, against itself. Review the run's change as one
+whole, against the lead card's Goal and the decisions it points to (ADRs, design documents), and
+look for what falls between the cards: contracts between parts (names, fields, events, topics,
+environment variables, error codes, ports), code that departs from those decisions, flows that
+cross cards (follow one request or event from end to end), work no card owned, and cards that
+contradict each other. A finding inside one card that its own review missed is a finding too; one
+that review already reported is not repeated.
+
+Paths under review (every card's `owns`):
+{scope}
+
+## Read first
+- `{lead_path}` (the lead card: the goal, the plan and the decisions it names)
+{listed}
+- the diff: `git diff` of the paths above, plus any new files there
+
+## Edge cases
+- Changes outside these paths are findings, not part of the work.
+- A card that is not done yet: say so in Result and review what is there.
+- Other reviewers may review the same run on their own: do not read the other
+  `{lead_path.stem}-final-review*.md` cards; your verdict is yours.
+
+## Definition of Done
+- [ ] Result starts with the verdict and lists findings with severity, location, the cards involved
+  and how each shows
+
+## Result
+<!-- worker: at most 15 lines -->
+
+## Blockers / Questions
+<!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
+""", encoding="utf-8")
+    return path
+
+
 def review_card(dev_path: Path, meta: dict, reviewer: str = "") -> Path:
     """Write (or refresh) the card of one reviewer for a dev card (`reviewer` names an extra one)
     and return its path."""
@@ -176,13 +243,20 @@ Paths under review:
 
 
 def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool = False,
-           out=print, override: dict | None = None, also: list[str] = ()) -> int:
+           out=print, override: dict | None = None, also: list[str] = (), final: bool = False) -> int:
     """`override` (--engine, --provider, --model, --effort) names who reviews outright, in place of
     the seat's entry, when the user asked for it; like any explicit --model it is not held back by
     model_guards. `also` names profiles that each add a reviewer (or an advisor, for a plan) on
     their own seat for the same card."""
     dev_path = dev_path.resolve()
     meta, body = card.read(dev_path)
+    if meta.get("role") == "lead" and final:
+        workers = _workers(cfg, meta, "reviewer", lambda c: ("review", "final"), override, also)
+        return _side_by_side(workers, "reviewer", lambda name: final_card(dev_path, meta, name),
+                             _target(dev_path, "final-review"), "every card of the run",
+                             "final review", dry_run, out)
+    if final:
+        raise ConfigError("--final reviews the whole run; it takes the run's lead card")
     if meta.get("role") == "lead":
         workers = _workers(cfg, meta, "advisor", lambda c: ("review", "plan"), override, also)
         return _side_by_side(workers, "advisor", lambda name: plan_card(dev_path, meta, name),
@@ -214,8 +288,8 @@ def _tags(meta: dict) -> list[str]:
     return [tags] if isinstance(tags, str) else tags
 
 
-def _target(card_path: Path):
-    return lambda name: card_path.with_name(f"{card_path.stem}-review{'-' + name if name else ''}.md")
+def _target(card_path: Path, kind: str = "review"):
+    return lambda name: card_path.with_name(f"{card_path.stem}-{kind}{'-' + name if name else ''}.md")
 
 
 def _workers(cfg: Config, meta: dict, role: str, seat_of, override: dict | None,
