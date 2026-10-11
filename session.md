@@ -137,11 +137,17 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
 - `roster run` exits 3: the card has used its two fix rounds. Do not create a new card to get
   around it.
 - The summary says `OUTSIDE owns` or `HEAD MOVED`, or a reviewer returns `changes-requested` for
-  the second time on the same work. roster cannot tell who changed a file: when the user (or
-  you) changed it during the run, the card's work stands; set its `status: done` and, for a dev
-  card, run `roster gate <card>` before its review. Change project files and `.roster.json`
-  between runs, not while one is running. Before a second fix round, check whether the failure repeats
+  the second time on the same work. Before a second fix round, check whether the failure repeats
   the first one; if it does, stop and ask instead of spending the round.
+  roster cannot tell who changed a file outside `owns`, so look at the change first:
+  - the user (or you) changed it during the run: the card's work stands;
+  - the card's own Goal asked for it and the plan left the path out of `owns` (a command the card
+    runs writes `.env`, generated code): add the path to the card's `owns` with a line under
+    "## Blockers / Questions" saying why, and the work stands;
+  - anything else: stop and ask.
+  When the work stands, set `status: done` and, for a dev card, run `roster gate <card>` before
+  its review; say in your report what you accepted. Change project files and `.roster.json`
+  between runs, not while one is running.
 - A follow-up card for P2 findings has been reviewed: report what is left instead of opening
   another one.
 - Before any commit or push.
