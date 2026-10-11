@@ -1,0 +1,27 @@
+--- a/README.md
++++ b/README.md
+@@ -12,6 +12,28 @@ npm install
+ npm test
+ ```
+
++## Run it locally with containers
++
++The API, the worker and the scheduler run as containers; Postgres runs on your machine.
++
++```bash
++make env      # writes .env with random passwords for the database roles (gitignored)
++make up       # builds the images, creates the roles and databases, runs the migrations
++make smoke    # registers a user, logs in, uploads a file and reads it back
++make down     # stops and removes the containers and the network
++```
++
++The containers reach Postgres at `host.docker.internal:5432`. The API listens on
++`127.0.0.1:8080` only; nothing else is published. Each service connects with its own role,
++which can read and write its own database and nothing else.
++
++In CI, the `deploy` workflow builds the same images and pushes them to the registry on every
++merge to `main`; production pulls a tag by hand (see `docs/runbook.md`).
++
+ ## Layout
+
+ - `api/` — HTTP handlers

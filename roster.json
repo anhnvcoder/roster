@@ -56,7 +56,7 @@
     "model": "jev",
     "questions": {
       "auth": "Does this change add or alter code that authenticates the software's users or the requests it receives (login, passwords, sessions, issuing or verifying tokens) or decides what they are allowed to do (roles, permissions)?",
-      "infra": "Does this change touch infrastructure or deployment: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources?",
+      "infra": "Does this change alter infrastructure or deployment itself: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources (not only documentation that describes them)?",
       "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
       "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
       "deletion": "Does this change delete data: rows, files, user content, or accounts?",

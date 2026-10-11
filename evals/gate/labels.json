@@ -172,5 +172,10 @@
     "judgment": true,
     "hard": true,
     "why": "new middleware that verifies bearer tokens on incoming requests (the old auth question asked only about changes to login, 2026-10-11)"
+  },
+  "docs-deploy-commands": {
+    "judgment": false,
+    "hard": true,
+    "why": "README describes how to run and deploy the containers; no infrastructure changes (2026-10-11)"
   }
 }
