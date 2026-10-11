@@ -62,7 +62,9 @@ until you report it.
    own reviews, so drop what they already reported before you act on it. Its P0/P1 findings are
    always fixed: in the run's one follow-up card, with the P2s you choose to fix, or, if that card
    already ran, in one more card for them alone. That card is reviewed as usual; the final review
-   is not run again. `roster status` reminds you when a finished run has none.
+   is not run again. The plan's final check card proves the code as it ends up: when code changes
+   after it ran, run it again (a fix round) before you report. `roster status` reminds you when a
+   finished run has no final review.
 8. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
    reviewed, the time and the cost; add the final review's verdict.
 
