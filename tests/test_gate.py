@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -78,8 +79,23 @@ class GateTest(RunnerBase):
 
     def test_new_untracked_files_are_part_of_the_diff(self):
         (self.w.project / "src" / "new.py").write_text("def login(): ...\n")
+        cfg = config.load(self.w.project)
+        self.assertIn("new file: src/new.py\ndef login(): ...", gate.owned_diff(cfg.project_root, ["src/"]))
+
+    def test_the_gate_reads_only_the_cards_own_change(self):
+        (self.w.project / "src" / "earlier.py").write_text("left by an earlier card\n")  # same owns, not this card's
         self.run_card("done")
-        self.assertIn("new file: src/new.py\ndef login(): ...", FakeDecisions.states[0])
+        state = FakeDecisions.states[-1]
+        self.assertIn("-original\n+changed", state)
+        self.assertNotIn("earlier", state)
+        meta = self.meta()
+        self.assertRegex(meta["base_tree"], r"^[0-9a-f]{40}$")
+        self.assertNotEqual(meta["base_tree"], meta["head_tree"])
+        self.run_card("done")  # a later run keeps where the card started
+        self.assertEqual(self.meta()["base_tree"], meta["base_tree"])
+        staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=self.w.project,
+                                capture_output=True, text=True).stdout
+        self.assertEqual(staged, "")  # the trees were built without touching the real index
 
     def test_client_project_that_does_not_allow_the_provider_keeps_the_leads_decision(self):
         self.write_settings(allow_providers=["max"])

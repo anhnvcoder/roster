@@ -20,9 +20,17 @@ from .config import ConfigError
 MAX_STATE_CHARS = 60_000  # Jev reads at most 32k tokens of state and questions
 
 
-def owned_diff(root: Path, owns: list[str]) -> str:
-    """The uncommitted change under the owned paths: `git diff HEAD` plus new untracked files."""
+def owned_diff(root: Path, owns: list[str], trees: tuple[str, str] | None = None) -> str:
+    """The change under the owned paths: between the card's own trees (`base_tree`, `head_tree`:
+    its change alone, not what earlier cards left there), else everything uncommitted (`git diff
+    HEAD` plus new untracked files)."""
     parts = []
+    if trees:
+        paths = [o.removeprefix("./") for o in owns]
+        diff = subprocess.run(["git", "diff", "--no-color", trees[0], trees[1], "--", *paths], cwd=root,
+                              capture_output=True, text=True)
+        if diff.returncode == 0:
+            return _cut(diff.stdout)
     for repo in runner.git_repos(root, owns):
         paths = [os.path.relpath(root / o, repo) for o in owns]
         paths = [p for p in paths if not p.startswith("..")]
@@ -37,7 +45,10 @@ def owned_diff(root: Path, owns: list[str]) -> str:
         for name in new:
             text = (repo / name).read_text(encoding="utf-8", errors="replace")
             parts.append(f"new file: {os.path.relpath(repo / name, root)}\n{text}")
-    state = "\n".join(parts)
+    return _cut("\n".join(parts))
+
+
+def _cut(state: str) -> str:
     if len(state) > MAX_STATE_CHARS:
         state = state[:MAX_STATE_CHARS] + "\n[diff cut at 60000 characters]"
     return state
@@ -60,7 +71,8 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
     if not settings:
         return None
     meta, _ = card.read(card_path)
-    state = owned_diff(cfg.project_root, meta.get("owns") or [])
+    trees = (meta["base_tree"], meta["head_tree"]) if meta.get("base_tree") and meta.get("head_tree") else None
+    state = owned_diff(cfg.project_root, meta.get("owns") or [], trees)
     if not state.strip():
         return "gate: no change under owns"
     try:

@@ -15,6 +15,7 @@ import re
 import shutil
 import signal
 import subprocess
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
@@ -481,6 +482,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     card.set_fields(job.card_path, fields)
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
+    # a planned card's own change, kept apart from what earlier cards left in the same paths
+    trees = job.role in PLANNED_ROLES and len(repos) == 1
+    tree_before = worktree_tree(repos[0]) if trees else None
     started = time.monotonic()
     r, cmd, hops, reason, stopped = job.resolved, job.cmd, [], None, False
     log_start = paths.log.stat().st_size if paths.log.is_file() else 0
@@ -529,6 +533,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         r, (cmd, env) = nxt, plan
     seconds = time.monotonic() - started
     after, head_after = snapshot(root, repos), heads_of(repos)
+    tree_after = worktree_tree(repos[0]) if trees else None
 
     meta, _ = card.read(job.card_path)
     status = meta.get("status")
@@ -563,6 +568,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     fields = {"status": status, "updated": card.now_utc()}
     if status == "blocked":
         fields["attempts"] = attempts_of(job.meta)
+    if tree_before and tree_after:  # the card's change from its first run to its latest
+        if not job.meta.get("base_tree"):
+            fields["base_tree"] = tree_before
+        fields["head_tree"] = tree_after
     card.set_fields(job.card_path, fields)
     with open(paths.log, "a", encoding="utf-8") as log:
         log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
@@ -621,6 +630,26 @@ def status_paths(repo: Path) -> list[Path]:
             i += 1
         paths.append(repo / entry[3:].decode())
     return paths
+
+
+def worktree_tree(repo: Path) -> str | None:
+    """The working tree of `repo` as a git tree object: tracked and untracked files, .gitignore
+    respected. It is built in a throwaway copy of the index, so the real index, HEAD and the files
+    stay as they are; git only gains objects. None when git cannot build it."""
+    found = subprocess.run(["git", "rev-parse", "--git-path", "index"], cwd=repo,
+                           capture_output=True, text=True).stdout.strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        index = Path(tmp) / "index"
+        real = repo / found if found else None
+        if real and real.is_file():  # its cached file stats spare hashing unchanged files
+            shutil.copyfile(real, index)
+        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        proc = None
+        for argv in (["git", "add", "-A"], ["git", "write-tree"]):
+            proc = subprocess.run(argv, cwd=repo, env=env, capture_output=True, text=True)
+            if proc.returncode != 0:
+                return None
+        return proc.stdout.strip() or None
 
 
 def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:

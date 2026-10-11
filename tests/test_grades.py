@@ -181,8 +181,9 @@ class EvalRunTest(unittest.TestCase):
         real_mkdtemp = tempfile.mkdtemp
         for patch in (mock.patch.dict(os.environ, {"PATH": f"{base / 'bin'}{os.pathsep}{os.environ['PATH']}",
                                                    "FAKE_IMPL": str(impl)}),
-                      mock.patch.object(evals.tempfile, "mkdtemp",
-                                        lambda prefix: real_mkdtemp(prefix=prefix, dir=base)),
+                      mock.patch.object(evals.tempfile, "mkdtemp",  # tempfile is shared: keep its signature
+                                        lambda suffix=None, prefix=None, dir=None:
+                                        real_mkdtemp(suffix=suffix, prefix=prefix, dir=dir or base)),
                       mock.patch.object(evals, "RESULTS_ROOT", self.results)):
             patch.start()
             self.addCleanup(patch.stop)

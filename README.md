@@ -243,6 +243,10 @@ và Blockers của card, không đọc từ câu trả lời của worker.
 roster tự lo những gì code làm được:
 
 - Ghi `status`, `attempts`, `updated`; card mà worker bỏ dở thì đánh `failed`.
+- **Diff riêng của card:** card dev chụp cây thư mục làm việc trước lần chạy đầu và sau lần chạy
+  mới nhất (`base_tree`, `head_tree`, dựng bằng index tạm, không đụng index thật hay HEAD). Gate và
+  reviewer dùng `git diff <base_tree> <head_tree> -- <owns>`, nên card sau không bị tính cả thay đổi
+  card trước để lại ở cùng đường dẫn.
 - **Giới hạn:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Lần chạy dừng
   `blocked` (để hỏi) không tính, và lần sau giữ nguyên hạng.
 - **Vòng sửa:** nếu review mới nhất yêu cầu sửa, roster chép phát hiện vào card thành mục

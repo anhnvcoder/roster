@@ -230,7 +230,10 @@ Paths under review:
 
 ## Read first
 - `{dev_path}` (the dev card: what was asked, and its Result)
-- the diff: `git diff` of the paths above, plus any new files there
+- the diff of this card's own change: `git diff <base_tree> <head_tree> -- <paths above>`, with
+  the two tree ids from the dev card's frontmatter (earlier cards may have changed the same
+  paths; that is not this card's change). A dev card without them: `git diff` of the paths
+  above, plus any new files there
 
 ## Edge cases
 - Changes outside these paths are findings, not part of the work.
