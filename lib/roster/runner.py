@@ -600,6 +600,22 @@ def heads_of(repos: list[Path]) -> dict[Path, str]:
     return heads
 
 
+def status_paths(repo: Path) -> list[Path]:
+    """Every file git sees as changed or untracked in `repo`, renames by their new path."""
+    raw = subprocess.run(["git", "status", "--porcelain", "-z", "-uall"], cwd=repo,
+                         capture_output=True, check=True).stdout
+    entries, paths, i = raw.split(b"\0"), [], 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if not entry:
+            continue
+        if entry[:1] in (b"R", b"C"):  # a rename or copy is followed by its source path
+            i += 1
+        paths.append(repo / entry[3:].decode())
+    return paths
+
+
 def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:
     """A fingerprint of every file git sees as changed or untracked (content hash), and of every
     ignored file such as .env (size and mtime), in each repository, by path relative to `root`.
@@ -610,23 +626,13 @@ def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:
     result = {}
     for repo in repos:
         try:
-            raw = subprocess.run(["git", "status", "--porcelain", "-z", "-uall"], cwd=repo,
-                                 capture_output=True, check=True).stdout
+            changed = status_paths(repo)
             ignored = subprocess.run(["git", "ls-files", "-z", "--others", "--ignored",
                                       "--exclude-standard", "--directory"], cwd=repo,
                                      capture_output=True, check=True).stdout
         except subprocess.CalledProcessError:
             continue
-        entries = raw.split(b"\0")
-        i = 0
-        while i < len(entries):
-            entry = entries[i]
-            i += 1
-            if not entry:
-                continue
-            if entry[:1] in (b"R", b"C"):  # a rename or copy is followed by its source path
-                i += 1
-            path = repo / entry[3:].decode()
+        for path in changed:
             result[os.path.relpath(path, root)] = (hashlib.sha1(path.read_bytes()).hexdigest()
                                                    if path.is_file() else "-")
         for name in ignored.decode().split("\0"):

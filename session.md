@@ -71,6 +71,11 @@ until you report it.
 
 ## Cards
 
+- While a run is going, from its lead card to your report, do not change the product's code,
+  configuration or documentation yourself, however small: every change goes through a card and
+  its review (several small fixes can share one card). You write cards and your own task
+  records. A change no card made has no review and no record; `roster status` names the files
+  changed after the run's last card ended.
 - Work goes out only as a task card, never as chat. Write cards from
   `~/Dev/anhnv/tools/roster/templates/card.md` to `.roster/runs/<run-id>/cards/<id>.md`, with
   `owns` listing exactly the paths the card may change. Add `tags: [security]` to any card about

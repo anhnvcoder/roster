@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 from datetime import datetime, timezone
 import tempfile
 import unittest
@@ -80,6 +81,48 @@ class FinalReviewReminderTest(unittest.TestCase):
         self.assertEqual(lines(), ["final review not run: roster review .roster/runs/r2/cards/L-1.md --final"])
         write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done")
         self.assertEqual(lines(), [])
+
+
+class ChangedAfterRunTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.run_dir = self.root / ".roster" / "runs" / "r3"
+        (self.run_dir / "cards").mkdir(parents=True)
+        (self.run_dir / "logs").mkdir()
+        write_card(self.run_dir / "cards" / "D-1.md", "D-1", "dev", "done")
+        started = datetime.now(timezone.utc).timestamp() - 600
+        self.ended = started + 60
+        (self.run_dir / "logs" / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r3/cards/D-1.md · claude/max/opus:high (profile default) · "
+            + datetime.fromtimestamp(started, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            + "\n{}\n# roster: done after 60s\n")
+
+    def touch(self, rel, when):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n")
+        os.utime(path, (when, when))
+
+    def test_files_changed_after_the_last_card_are_named(self):
+        self.touch("src/by_the_card.go", self.ended - 30)
+        self.touch("src/after.go", self.ended + 120)
+        review = self.run_dir / "cards" / "D-1-review.md"  # roster's own files are not product changes
+        write_card(review, "D-1-review", "reviewer", "done")
+        os.utime(review, (self.ended + 120, self.ended + 120))
+        self.assertEqual(status.changed_after_run(self.root, self.run_dir), ["src/after.go"])
+        out = []
+        status.status(config.Config({}, self.root, None), "r3", out.append)
+        self.assertIn("changed after the run's last card ended (no card, no review): src/after.go", out)
+
+    def test_nothing_is_named_while_a_card_of_the_run_runs(self):
+        self.touch("src/after.go", self.ended + 120)
+        (self.root / ".roster" / "active").mkdir()
+        (self.root / ".roster" / "active" / "r3--D-2.json").write_text(json.dumps(
+            {"card": ".roster/runs/r3/cards/D-2.md", "owns": [], "pid": os.getpid(), "start": 0, "end": None}))
+        self.assertEqual(status.changed_after_run(self.root, self.run_dir), [])
 
 
 if __name__ == "__main__":

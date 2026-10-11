@@ -102,6 +102,11 @@ Anh: "dùng roster cho …"
   judgment / security) thì `roster run dev` từ chối (exit 2) cho tới khi có advisor `done`;
   `--skip-plan-review` chỉ dùng khi anh bảo bỏ bước này.
 
+Trong lúc một run đang chạy, phiên chính không tự sửa code, cấu hình hay tài liệu của sản phẩm, kể
+cả sửa nhỏ: mọi thay đổi đi qua card và review (nhiều sửa nhỏ gom chung một card). `roster status`
+liệt kê file chưa commit bị sửa sau khi card cuối của run kết thúc, tức là không card nào làm và
+không ai review.
+
 Phiên chính dừng hỏi anh khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa ngoài
 `owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; trước mọi commit hoặc push.
 

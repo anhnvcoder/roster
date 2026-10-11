@@ -8,10 +8,12 @@ run yet.
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
+import subprocess
 from pathlib import Path
 
-from . import card, runner
+from . import active, card, runner
 from .config import Config, ConfigError
 
 HEADER = re.compile(r"^# roster run \S+ \S+ · (\S+) \(profile [^)]*\) · (\S+)$")
@@ -99,7 +101,51 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
         + ", ".join(f"{n} {s}" for s, n in sorted(counts.items())))
     for lead in final_review_missing(run_dir / "cards", cfg.project_root):
         out(f"final review not run: roster review {lead} --final")
+    late = changed_after_run(cfg.project_root, run_dir)
+    if late:
+        out(f"changed after the run's last card ended (no card, no review): {', '.join(late)}")
     return 0
+
+
+def last_card_end(root: Path, run_dir: Path) -> float | None:
+    """When the run's last card run ended, or None while one of its cards still runs (or none ran)."""
+    if any(e.get("end") is None and str(e.get("card", "")).startswith(f".roster/runs/{run_dir.name}/")
+           for _, e in active._entries(root)):
+        return None
+    ends = []
+    for log in run_dir.glob("logs/*.log"):
+        text = log.read_text(encoding="utf-8", errors="replace")
+        for chunk in (c for c in re.split(r"(?m)^(?=# roster run )", text) if c.strip()):
+            lines = chunk.splitlines()
+            head = HEADER.match(lines[0])
+            end = next((m for m in map(END.match, reversed(lines)) if m), None)
+            if head and end:
+                started = dt.datetime.strptime(head.group(2), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+                ends.append(started.timestamp() + int(end.group(1)))
+            elif head:  # a run that never wrote its end line ended when its log was last written
+                ends.append(log.stat().st_mtime)
+    return max(ends) if ends else None
+
+
+def changed_after_run(root: Path, run_dir: Path) -> list[str]:
+    """Uncommitted files changed after the run's last card ended: work that no card did and no
+    review saw (roster's own files left out). Nothing while a card of the run still runs."""
+    end = last_card_end(root, run_dir)
+    if end is None:
+        return []
+    late = []
+    for repo in runner.git_repos(root, []):
+        try:
+            paths = runner.status_paths(repo)
+        except subprocess.CalledProcessError:
+            continue
+        for path in paths:
+            rel = os.path.relpath(path, root)
+            if rel.startswith(".roster/") or rel == ".roster.json":
+                continue
+            if path.is_file() and path.stat().st_mtime > end + 2:  # the log's times are whole seconds
+                late.append(rel)
+    return sorted(late)
 
 
 def final_review_missing(cards_dir: Path, root: Path) -> list[Path]:
