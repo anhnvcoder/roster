@@ -155,7 +155,7 @@ class RunIndexTest(unittest.TestCase):
         status.status(self.cfg, "261012-feed", out.append)
         self.assertIn("  01-adr-review    reviewer done    attempts 2 · not run", out)
         text = (self.run_dir / "README.md").read_text()
-        self.assertTrue(text.startswith("# 261012-feed — 00-plan — title of 00-plan\n"))
+        self.assertTrue(text.startswith("# 261012-feed — title of 00-plan\n"))
         self.assertIn("| [00-plan](cards/00-plan.md) | lead | done | — | [review: approve](cards/00-plan-review.md) | 0.0 min | — |", text)
         self.assertIn("| [01-adr](cards/01-adr.md) | dev | done | claude/max/opus:high | "
                       "[review: approve (round 2)](cards/01-adr-review.md) | 2.0 min | $1.50 |", text)

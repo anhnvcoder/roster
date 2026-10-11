@@ -195,6 +195,7 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
         meta = f["meta"]
         if meta.get("role") == "lead":
             heading = next((ln[2:] for ln in f["body"].splitlines() if ln.startswith("# ")), "")
+            heading = heading.removeprefix(f"{f['id']} — ")  # a card's title starts with its id
             title = f"{run_dir.name} — {heading}" if heading else title
         mine = [r for r in sorted(reviews) if r.stem == f"{path.stem}-review" or r.stem.startswith(f"{path.stem}-review-")
                 or r.stem == f"{path.stem}-final-review" or r.stem.startswith(f"{path.stem}-final-review-")]
