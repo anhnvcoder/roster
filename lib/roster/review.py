@@ -143,7 +143,7 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
             continue
         m, _ = card.read(p)
         if m.get("role") in runner.PLANNED_ROLES:
-            planned.append(f"- `{p}` ({m.get('status')}; review: `{p.stem}-review.md`)")
+            planned.append(f"- `{p}` ({m.get('status')})")
             owns += [o for o in m.get("owns") or [] if o not in owns]
     cid = meta.get("id", lead_path.stem)
     listed = "\n".join(planned) or "- (the lead wrote no cards)"
@@ -164,8 +164,9 @@ whole, against the lead card's Goal and the decisions it points to (ADRs, design
 look for what falls between the cards: contracts between parts (names, fields, events, topics,
 environment variables, error codes, ports), code that departs from those decisions, flows that
 cross cards (follow one request or event from end to end), work no card owned, and cards that
-contradict each other. A finding inside one card that its own review missed is a finding too; one
-that review already reported is not repeated.
+contradict each other. A problem inside one card is a finding too.
+Look with fresh eyes: do not read the cards' own reviews (`*-review.md`); the session that runs you
+drops what they already reported.
 
 Paths under review (every card's `owns`):
 {scope}
@@ -178,6 +179,9 @@ Paths under review (every card's `owns`):
 ## Edge cases
 - Changes outside these paths are findings, not part of the work.
 - A card that is not done yet: say so in Result and review what is there.
+- Read the code rather than rerun everything: run a check only to confirm or rule out a finding
+  you suspect. The full checks (whole test suite, containers, drills) belong to the run's final
+  check card.
 - Other reviewers may review the same run on their own: do not read the other
   `{lead_path.stem}-final-review*.md` cards; your verdict is yours.
 

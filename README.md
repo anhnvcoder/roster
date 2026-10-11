@@ -259,7 +259,9 @@ performance, phạm vi. Như `run`, `review` nhận `--profile`, `--engine`, `--
 biến, topic, mã lỗi lệch nhau; code lệch ADR; luồng đi qua nhiều card; việc không card nào nắm)
 không ai thấy. Khi mọi card sửa code đã approve, `roster review <lead card> --final` chạy một
 reviewer trên ghế `final` (Opus xhigh), đọc cả diff của run cùng Goal của lead, các ADR và Result
-từng card, viết `<id>-final-review.md`. P0/P1 của nó phải sửa trong card bổ sung duy nhất của run;
+từng card, viết `<id>-final-review.md`. Nó không đọc review của từng card (nhìn bằng con mắt mới;
+phiên chính tự bỏ những gì đã biết) và chỉ chạy kiểm tra để xác nhận một nghi vấn, không chạy lại
+toàn bộ. P0/P1 của nó phải sửa trong card bổ sung duy nhất của run;
 `roster status` nhắc khi run đã xong mà chưa có review cuối. `--also` cũng dùng được ở đây.
 
 `roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết

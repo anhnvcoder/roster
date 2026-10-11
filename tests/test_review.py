@@ -239,9 +239,10 @@ class ReviewCommandTest(RunnerBase):
         meta, body = card.read(self.card.with_name("T-1-final-review.md"))
         self.assertEqual((meta["id"], meta["role"], meta["owns"]), ("T-1-final-review", "reviewer", []))
         self.assertIn("- `src/`\n- `docs/`", body)  # every card's owns
-        self.assertIn("D-1.md` (done; review: `D-1-review.md`)", body)
-        self.assertNotIn("D-1-review.md` (", body)  # review cards are not cards of the plan
+        self.assertIn("D-1.md` (done)", body)
+        self.assertNotIn("D-1-review.md", body)  # it looks with fresh eyes, not through the card reviews
         self.assertIn("what falls between the cards", body)
+        self.assertIn("do not read the cards' own reviews", body)
         # a second final review is a new round of the same card
         self.roster("review", str(self.card), "--final")
         self.assertEqual(card.read(self.card.with_name("T-1-final-review.md"))[0]["attempts"], "2")
