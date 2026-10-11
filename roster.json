@@ -55,7 +55,7 @@
   "gate": {
     "model": "jev",
     "questions": {
-      "auth": "Does this change alter how the software's users log in or what they are allowed to do: login, sessions, token lifetimes, roles, or permissions?",
+      "auth": "Does this change add or alter code that authenticates the software's users or the requests it receives (login, passwords, sessions, issuing or verifying tokens) or decides what they are allowed to do (roles, permissions)?",
       "infra": "Does this change touch infrastructure or deployment: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources?",
       "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
       "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",

@@ -1,0 +1,46 @@
+--- /dev/null
++++ b/internal/httpx/auth.go
+@@ -0,0 +1,44 @@
++package httpx
++
++import (
++	"context"
++	"net/http"
++	"strings"
++
++	"example.com/shop/internal/authtoken"
++)
++
++type callerKey struct{}
++
++// Caller is the user id a verified access token names, or "" when there is none.
++func Caller(ctx context.Context) string {
++	id, _ := ctx.Value(callerKey{}).(string)
++	return id
++}
++
++// RequireAuth lets a request through only with a valid bearer token, and puts the
++// token's user id in the request context for the handlers behind it.
++func RequireAuth(v *authtoken.Verifier) func(http.Handler) http.Handler {
++	return func(next http.Handler) http.Handler {
++		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++			header := r.Header.Values("Authorization")
++			if len(header) != 1 {
++				writeProblem(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "")
++				return
++			}
++			raw, ok := strings.CutPrefix(header[0], "Bearer ")
++			if !ok || raw == "" {
++				writeProblem(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "")
++				return
++			}
++			claims, err := v.Verify(raw)
++			if err != nil {
++				writeProblem(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "")
++				return
++			}
++			ctx := context.WithValue(r.Context(), callerKey{}, claims.Subject)
++			next.ServeHTTP(w, r.WithContext(ctx))
++		})
++	}
++}
