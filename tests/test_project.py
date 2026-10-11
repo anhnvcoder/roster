@@ -63,9 +63,14 @@ class ProjectTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         (self.root / "CLAUDE.local.md").write_text("@~/Dev/anhnv/tools/roster/session.md\n")
         _, out, _ = self.roster("init")
-        self.assertIn("1. keep roster's files out of git", out)
+        self.assertIn("1. keep roster's files out of git: add `.roster/`, `.roster.json`, `CLAUDE.local.md`, "
+                      "`.claude/agents/roster-*.md` to", out)
         self.assertNotIn("CLAUDE.local.md (allow", out)
         self.assertIn("2. check: roster doctor", out)
+        (self.root / ".git" / "info" / "exclude").write_text(".roster/\n.roster.json\nCLAUDE.local.md\n.claude/\n")
+        out = io.StringIO()
+        project.next_steps(self.root, out=lambda line: out.write(line + "\n"))
+        self.assertNotIn("keep roster's files out of git", out.getvalue())
 
     def test_init_says_when_jev_is_not_allowed(self):
         data = json.loads(self.w.global_path.read_text())

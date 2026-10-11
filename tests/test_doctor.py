@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import unittest
 from unittest import mock
 
@@ -194,6 +195,20 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("  company        ✗ $GW_KEY not set", text)
         self.assertIn("✗ 1 problem:\n  $GW_KEY not set (lead, dev)", text)
+
+    def test_roster_files_git_would_commit_are_a_problem(self):
+        root = self.w.project
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        (root / ".roster.json").write_text("{}")
+        code, lines = self.summary()
+        self.assertEqual(code, 1)
+        self.assertIn("  not ignored by git: .roster/, .roster.json, CLAUDE.local.md (add to .git/info/exclude "
+                      "in a client's repo, or .gitignore)", lines)
+        (root / ".git" / "info" / "exclude").write_text(".roster/\nCLAUDE.local.md\n")
+        subprocess.run(["git", "add", ".roster.json"], cwd=root, check=True)  # committed on purpose: fine
+        code, lines = self.summary()
+        self.assertEqual(code, 0, lines)
+        self.assertIn("✓ ready", lines)
 
     def test_a_role_that_cannot_run_fails_the_check(self):
         with mock.patch.dict(os.environ):

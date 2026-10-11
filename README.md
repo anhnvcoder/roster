@@ -26,7 +26,9 @@ roster init     # tạo .roster.json và agent trong phiên, in bảng "ai làm 
 Việc còn lại `init` in ra:
 
 1. Giữ file của roster ngoài git: `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`,
-   `CLAUDE.local.md` vào `.git/info/exclude` (repo khách) hoặc `.gitignore` (repo của mình).
+   `CLAUDE.local.md` vào `.git/info/exclude` (repo khách) hoặc `.gitignore` (repo của mình). Log
+   trong `.roster/` chứa toàn bộ phiên làm việc của worker; `roster doctor` báo lỗi khi còn file nào
+   git sẽ commit.
 2. Cho phiên chính biết roster: `echo '@~/Dev/anhnv/tools/roster/session.md' >> CLAUDE.local.md`,
    rồi cho phép import file ngoài khi Claude Code hỏi.
 3. Quyết định dữ liệu được đi đâu: `.roster.json` bắt đầu với `allow_providers` chỉ gồm provider

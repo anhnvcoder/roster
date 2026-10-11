@@ -100,12 +100,10 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
 def next_steps(cwd: Path, out=print) -> None:
     """What is left to do by hand after init, skipping what is already done."""
     steps = []
-    if runner._toplevel(cwd):
-        ignore = cwd / ".gitignore"
-        if not (ignore.is_file() and ".roster/" in ignore.read_text(encoding="utf-8")):
-            steps.append("keep roster's files out of git: add `.roster/`, `.roster.json`, "
-                         "`.claude/agents/roster-*.md` and `CLAUDE.local.md` to .git/info/exclude "
-                         "(a client's repo) or .gitignore (your own)")
+    left = doctor.unignored(cwd)
+    if left:
+        steps.append(f"keep roster's files out of git: add {', '.join(f'`{p}`' for p in left)} to "
+                     f".git/info/exclude (a client's repo) or .gitignore (your own)")
     session = "@" + str(config.ROOT / "session.md").replace(str(Path.home()), "~", 1)
     local = cwd / "CLAUDE.local.md"
     if not (local.is_file() and "roster/session.md" in local.read_text(encoding="utf-8")):
