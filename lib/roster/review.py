@@ -165,8 +165,12 @@ look for what falls between the cards: contracts between parts (names, fields, e
 environment variables, error codes, ports), code that departs from those decisions, flows that
 cross cards (follow one request or event from end to end), work no card owned, and cards that
 contradict each other. A problem inside one card is a finding too.
-Look with fresh eyes: do not read the cards' own reviews (`*-review.md`); the session that runs you
-drops what they already reported.
+Work in two passes:
+1. With fresh eyes: form your own view first, without reading the cards' reviews (`*-review.md`)
+   or their "## Fix round" sections. The session that runs you drops what those already reported.
+2. Then read those reviews and fix rounds for one question only: was each fixed problem fixed
+   everywhere it occurs, including in other cards' code? A fix made in one card and missing from
+   the same pattern in another is a finding.
 
 Paths under review (every card's `owns`):
 {scope}
