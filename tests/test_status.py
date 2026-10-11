@@ -125,5 +125,49 @@ class ChangedAfterRunTest(unittest.TestCase):
         self.assertEqual(status.changed_after_run(self.root, self.run_dir), [])
 
 
+class RunIndexTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.run_dir = self.root / ".roster" / "runs" / "261012-feed"
+        self.cards = self.run_dir / "cards"
+        self.cards.mkdir(parents=True)
+        (self.run_dir / "logs").mkdir()
+        self.cfg = config.Config({}, self.root, None)
+
+    def card(self, cid, role, state, attempts=1, result=""):
+        (self.cards / f"{cid}.md").write_text(
+            f"---\nid: {cid}\nrole: {role}\nstatus: {state}\nattempts: {attempts}\nowns: []\n---\n"
+            f"# {cid} — title of {cid}\n\n## Result\n{result}\n## Blockers / Questions\n")
+
+    def test_a_run_named_by_phase_gets_an_index(self):
+        self.card("00-plan", "lead", "done")
+        self.card("00-plan-review", "advisor", "done", result="Verdict: approve\n")
+        self.card("01-adr", "dev", "done")
+        self.card("01-adr-review", "reviewer", "done", attempts=2, result="Verdict: approve\n")
+        self.card("02-review-page", "dev", "todo")  # a dev card whose name has "-review-" in it
+        (self.run_dir / "logs" / "01-adr.log").write_text(
+            "# roster run dev .roster/runs/261012-feed/cards/01-adr.md · claude/max/opus:high (profile default) · "
+            "2026-10-12T01:00:00Z\n" + json.dumps({"type": "result", "total_cost_usd": 1.5}) + "\n# roster: done after 120s\n")
+        out = []
+        status.status(self.cfg, "261012-feed", out.append)
+        self.assertIn("  01-adr-review    reviewer done    attempts 2 · not run", out)
+        text = (self.run_dir / "README.md").read_text()
+        self.assertTrue(text.startswith("# 261012-feed — 00-plan — title of 00-plan\n"))
+        self.assertIn("| [00-plan](cards/00-plan.md) | lead | done | — | [review: approve](cards/00-plan-review.md) | 0.0 min | — |", text)
+        self.assertIn("| [01-adr](cards/01-adr.md) | dev | done | claude/max/opus:high | "
+                      "[review: approve (round 2)](cards/01-adr-review.md) | 2.0 min | $1.50 |", text)
+        self.assertIn("| [02-review-page](cards/02-review-page.md) | dev | todo | — | — | 0.0 min | — |", text)
+        self.assertNotIn("[00-plan-review](", text)  # review cards are columns, not rows
+        self.assertIn("Total: 2.0 min of worker time · $1.50", text)
+
+    def test_runs_named_the_old_way_get_none(self):
+        self.card("L-1", "lead", "done")
+        self.card("A-1", "dev", "todo")
+        status.status(self.cfg, "261012-feed", [].append)
+        self.assertFalse((self.run_dir / "README.md").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

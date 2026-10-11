@@ -265,7 +265,7 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
 
 
 PLANNED_ROLES = ("dev", "tester")
-REVIEW_CARD = re.compile(r"-review(-[\w.-]+)?$")
+REVIEW_ROLES = ("reviewer", "advisor")
 LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
 
 
@@ -278,8 +278,6 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
         return None
     leads, planned = [], []
     for path in sorted(card_path.parent.glob("*.md")):
-        if REVIEW_CARD.search(path.stem):
-            continue
         try:
             meta, body = card.read(path)
         except card.CardError:
@@ -300,11 +298,20 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     return None
 
 
+def role_of(path: Path) -> str | None:
+    try:
+        return card.read(path)[0].get("role")
+    except (OSError, card.CardError):
+        return None
+
+
 def review_cards(card_path: Path) -> list[Path]:
-    """The review cards of a card: `<id>-review.md`, then one per extra advisor of a plan
-    (`<id>-review-<profile>.md`)."""
+    """The review cards of a card: `<id>-review.md`, then one per extra reviewer or advisor
+    (`<id>-review-<profile>.md`). A card is a review card by its role, not its name: a dev card
+    may be called `03-review-page`."""
     main = card_path.with_name(f"{card_path.stem}-review.md")
-    return [p for p in (main, *sorted(card_path.parent.glob(f"{card_path.stem}-review-*.md"))) if p.is_file()]
+    found = [p for p in (main, *sorted(card_path.parent.glob(f"{card_path.stem}-review-*.md"))) if p.is_file()]
+    return [p for p in found if role_of(p) in REVIEW_ROLES]
 
 
 def carry_review(job: Job) -> str:

@@ -1,5 +1,5 @@
 ---
-id: T-1
+id: 01-short-slug
 role: dev
 status: todo
 updated: 2026-01-01T00:00:00Z
@@ -8,7 +8,7 @@ owns:
   - path/to/module.py
   - tests/test_module.py
 ---
-# T-1 — <short title>
+# 01-short-slug — <short title>
 
 ## Goal
 <What must be true when this card is done, and why. One paragraph.>

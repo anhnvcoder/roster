@@ -17,7 +17,8 @@ until you report it.
 
 ## The flow
 
-1. **Plan.** Large or unclear requests go to the lead first: write one `lead` card whose Goal is
+1. **Plan.** Large or unclear requests go to the lead first: write one `lead` card, `00-plan.md`
+   in a new run directory `.roster/runs/<yymmdd>-<slug>/cards/`, whose Goal is
    the request and run `roster run lead <card>`. The lead writes the dev cards and says which ones
    need a judgment review.
 2. **Critique the plan** when it is worth it: two or more dev cards, or any card that needs a
@@ -80,6 +81,10 @@ until you report it.
   `~/Dev/anhnv/tools/roster/templates/card.md` to `.roster/runs/<run-id>/cards/<id>.md`, with
   `owns` listing exactly the paths the card may change. Add `tags: [security]` to any card about
   authentication, IAM, vulnerabilities or attack surface.
+- Cards are named by phase, `<NN>-<slug>` (the lead names its own the same way): the lead card
+  is `00-plan`, the run's follow-up card `90-followup`, a card for the final review's P0/P1 when
+  that one already ran `91-final-fixes`. roster keeps `README.md` in the run directory: every
+  card in order with a link, its status, who worked it, its review verdicts, time and cost.
 - State constraints the worker must keep (databases and ports it may touch, commands it must not
   run) in the card itself; review cards point back to it.
 - Read results from the card's Result and Blockers, never from the worker's reply.

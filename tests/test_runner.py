@@ -434,6 +434,12 @@ class PlanReviewTest(RunnerBase):
         self.plan(cards=1, judgment=True)
         self.assertEqual(self.run_card("done")[0], 2)
 
+    def test_a_card_is_a_review_by_its_role_not_its_name(self):
+        self.plan()
+        (self.card.parent / "T-1-review-page.md").write_text(CARD.format(attempts=0).replace("T-1", "T-1-review-page"))
+        self.assertEqual(runner.review_cards(self.card), [])
+        self.assertEqual(self.run_card("done")[0], 2)  # three planned cards, still no critique
+
     def test_cards_without_a_lead_run_as_before(self):
         (self.card.parent / "T-2.md").write_text(CARD.format(attempts=0).replace("T-1", "T-2"))
         self.assertEqual(self.run_card("done")[0], 0)

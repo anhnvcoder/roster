@@ -81,7 +81,6 @@ def _new_round(path: Path) -> Path:
     return path
 
 
-REVIEW_CARD = runner.REVIEW_CARD
 
 
 def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
@@ -92,7 +91,7 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     if path.is_file():
         return _new_round(path)
     others = sorted(p for p in lead_path.parent.glob("*.md")
-                    if p != lead_path and not REVIEW_CARD.search(p.stem))
+                    if p != lead_path and runner.role_of(p) not in runner.REVIEW_ROLES)
     listed = "\n".join(f"- `{p}`" for p in others) or "- (the lead wrote no cards)"
     cid = meta.get("id", lead_path.stem)
     path.write_text(f"""---
@@ -139,7 +138,7 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
         return _new_round(path)
     planned, owns = [], []
     for p in sorted(lead_path.parent.glob("*.md")):
-        if p == lead_path or REVIEW_CARD.search(p.stem):
+        if p == lead_path:
             continue
         m, _ = card.read(p)
         if m.get("role") in runner.PLANNED_ROLES:

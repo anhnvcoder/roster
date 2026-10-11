@@ -98,16 +98,24 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))
-            return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run,
-                              skip_plan_review=args.skip_plan_review)
+            try:
+                return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run,
+                                  skip_plan_review=args.skip_plan_review)
+            finally:
+                if not args.dry_run:
+                    status.refresh_index(cfg, args.card)
         if args.cmd == "label":
             return evals.label(config.load(Path.cwd()), args.card, args.gate, args.tier)
         if args.cmd == "status":
             return status.status(config.load(Path.cwd()), args.run)
         if args.cmd == "review":
-            return review.review(config.load(Path.cwd(), args.profile or runner.run_profile(args.card)),
-                                 args.card, args.level, args.dry_run, override=override_of(args),
-                                 also=args.also, final=args.final)
+            cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))
+            try:
+                return review.review(cfg, args.card, args.level, args.dry_run, override=override_of(args),
+                                     also=args.also, final=args.final)
+            finally:
+                if not args.dry_run:
+                    status.refresh_index(cfg, args.card)
         if args.cmd == "init":
             return project.init(Path.cwd(), args.profile)
         if args.cmd == "build":

@@ -34,51 +34,61 @@ def run_dir_of(cfg: Config, run: str | None) -> Path:
     return found[-1]
 
 
-def card_line(run_dir: Path, path: Path) -> tuple[str, float, float | None]:
+def facts(run_dir: Path, path: Path) -> dict:
+    """What the card and its log say: who worked it (the last fallback step), how many runs, the
+    minutes and the cost over all of them."""
     meta, body = card.read(path)
     cid = str(meta.get("id") or path.stem)
-    head = f"{cid:16} {str(meta.get('role')):8} {str(meta.get('status')):7} attempts {meta.get('attempts', 0)}"
+    f = {"meta": meta, "body": body, "id": cid, "ran": False, "runs": 0, "label": "?", "minutes": 0.0, "cost": None}
     log = run_dir / "logs" / f"{cid}.log"
     if not log.is_file():
-        return f"{head} · not run", 0.0, None
+        return f
     text = log.read_text(encoding="utf-8", errors="replace")
-    runs = re.split(r"(?m)^(?=# roster run )", text)
-    runs = [r for r in runs if r.strip()]
-    label, minutes, cost = "?", 0.0, None
+    runs = [r for r in re.split(r"(?m)^(?=# roster run )", text) if r.strip()]
     for i, chunk in enumerate(runs):
         lines = chunk.splitlines()
         match = HEADER.match(lines[0])
-        label = match.group(1) if match else "?"
+        f["label"] = match.group(1) if match else "?"
         for line in lines:
             hop = HOP.match(line)
             if hop:
-                label = hop.group(1)
+                f["label"] = hop.group(1)
         end = next((m for m in map(END.match, reversed(lines)) if m), None)
         if end:
-            minutes += int(end.group(1)) / 60
+            f["minutes"] += int(end.group(1)) / 60
         elif match and i == len(runs) - 1:  # still running, or a log from before end lines
             started = dt.datetime.strptime(match.group(2), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
-            minutes += (log.stat().st_mtime - started.timestamp()) / 60
+            f["minutes"] += (log.stat().st_mtime - started.timestamp()) / 60
         last = run_dir / "logs" / f"{cid}.last.txt" if i == len(runs) - 1 else Path("/nonexistent")
-        output = runner.read_output(label.split("/")[0], chunk, last)
+        output = runner.read_output(f["label"].split("/")[0], chunk, last)
         if output.cost_usd is not None:
-            cost = (cost or 0) + output.cost_usd
-    if len(runs) > 1:
-        head += f" ({len(runs)} runs)"
-    parts = [head, label]
+            f["cost"] = (f["cost"] or 0) + output.cost_usd
+    f.update(ran=True, runs=len(runs))
+    return f
+
+
+def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, float | None]:
+    f = facts(run_dir, path)
+    meta, body = f["meta"], f["body"]
+    head = f"{f['id']:{width}} {str(meta.get('role')):8} {str(meta.get('status')):7} attempts {meta.get('attempts', 0)}"
+    if not f["ran"]:
+        return f"{head} · not run", 0.0, None
+    if f["runs"] > 1:
+        head += f" ({f['runs']} runs)"
+    parts = [head, f["label"]]
     if meta.get("staffing"):
         parts.append(str(meta["staffing"]))
     if meta.get("review"):
         parts.append(f"gate {meta['review']} {meta.get('review_p', '')}".rstrip())
-    parts.append(f"{minutes:.1f} min")
-    parts.append(f"${cost:.2f}" if cost is not None else "$?")
+    parts.append(f"{f['minutes']:.1f} min")
+    parts.append(f"${f['cost']:.2f}" if f["cost"] is not None else "$?")
     if meta.get("status") in ("blocked", "failed"):
         # why roster failed the card comes first; otherwise the worker's first blocker
         listed = [ln[2:] for ln in card.section(body, card.BLOCKERS).splitlines() if ln.startswith("- ")]
         first = next((ln for ln in listed if ln.startswith("roster:")), listed[0] if listed else "")
         if first:
             parts.append(f"blocker: {first[:90]}")
-    return " · ".join(parts), minutes, cost
+    return " · ".join(parts), f["minutes"], f["cost"]
 
 
 def status(cfg: Config, run: str | None = None, out=print) -> int:
@@ -90,8 +100,9 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else ""))
     minutes = cost = 0.0
     counts: dict[str, int] = {}
+    width = max([16, *(len(p.stem) for p in cards)])
     for path in cards:
-        line, m, c = card_line(run_dir, path)
+        line, m, c = card_line(run_dir, path, width)
         out(f"  {line}")
         minutes += m
         cost += c or 0
@@ -104,7 +115,72 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     late = changed_after_run(cfg.project_root, run_dir)
     if late:
         out(f"changed after the run's last card ended (no card, no review): {', '.join(late)}")
+    write_index(cfg, run_dir)
     return 0
+
+
+PHASED = re.compile(r"^\d{2}[a-z]?-")
+
+
+def refresh_index(cfg: Config, card_path: Path) -> None:
+    """After a run or review: rewrite the index of the run the card belongs to, if it has one."""
+    card_path = card_path.resolve()
+    if runner.run_paths(cfg.project_root, card_path, card_path.stem).run_id == "adhoc":
+        return
+    try:
+        write_index(cfg, card_path.parent.parent)
+    except (OSError, card.CardError):  # the index is a convenience; a broken card must not fail the run
+        pass
+
+
+def verdict(path: Path) -> str:
+    """A review card's verdict for the run's index: its first `Verdict:` line, or its status."""
+    meta, body = card.read(path)
+    if meta.get("status") != "done":
+        return str(meta.get("status"))
+    found = re.search(r"^Verdict:\s*(\S+)", card.section(body, "## Result"), re.M)
+    text = found.group(1) if found else "done"
+    rounds = runner.attempts_of(meta)
+    return f"{text} (round {rounds})" if rounds > 1 else text
+
+
+def write_index(cfg: Config, run_dir: Path) -> Path | None:
+    """`README.md` of a run whose cards are named by phase (`00-plan`, `03a-kafka-batch`): every
+    card in order with a link, its status, who worked it, its review verdicts, time and cost."""
+    cards = sorted((run_dir / "cards").glob("*.md"))
+    if not any(PHASED.match(p.stem) for p in cards):
+        return None
+    reviews = {p for p in cards if runner.role_of(p) in runner.REVIEW_ROLES}
+    title = run_dir.name
+    rows, minutes, cost = [], 0.0, 0.0
+    for path in cards:
+        f = facts(run_dir, path)
+        minutes += f["minutes"]
+        cost += f["cost"] or 0
+        if path in reviews:
+            continue
+        meta = f["meta"]
+        if meta.get("role") == "lead":
+            heading = next((ln[2:] for ln in f["body"].splitlines() if ln.startswith("# ")), "")
+            title = f"{run_dir.name} — {heading}" if heading else title
+        mine = [r for r in sorted(reviews) if r.stem == f"{path.stem}-review" or r.stem.startswith(f"{path.stem}-review-")
+                or r.stem == f"{path.stem}-final-review" or r.stem.startswith(f"{path.stem}-final-review-")]
+        review = ", ".join(f"[{r.stem[len(path.stem) + 1:]}: {verdict(r)}](cards/{r.name})" for r in mine) or "—"
+        status_ = str(meta.get("status")) + (f" ({f['runs']} runs)" if f["runs"] > 1 else "")
+        rows.append(f"| [{path.stem}](cards/{path.name}) | {meta.get('role')} | {status_} | "
+                    f"{f['label'] if f['ran'] else '—'} | {review} | {f['minutes']:.1f} min | "
+                    + (f"${f['cost']:.2f}" if f["cost"] is not None else "—") + " |")
+    lines = [f"# {title}", "", "<!-- written by roster from the cards and logs; do not edit -->", "",
+             "| Card | Role | Status | Worked by | Reviews | Time | Cost |", "|---|---|---|---|---|---|---|",
+             *rows, "", f"Total: {minutes:.1f} min of worker time · ${cost:.2f} (cards and reviews)"]
+    for lead in final_review_missing(run_dir / "cards", cfg.project_root):
+        lines += ["", f"Final review not run: `roster review {lead} --final`"]
+    late = changed_after_run(cfg.project_root, run_dir)
+    if late:
+        lines += ["", f"Changed after the run's last card ended (no card, no review): {', '.join(late)}"]
+    path = run_dir / "README.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
 def last_card_end(root: Path, run_dir: Path) -> float | None:
@@ -150,7 +226,8 @@ def changed_after_run(root: Path, run_dir: Path) -> list[str]:
 
 def final_review_missing(cards_dir: Path, root: Path) -> list[Path]:
     """Lead cards whose planned cards are all done while no final review of the run is."""
-    metas = {p: card.read(p)[0] for p in sorted(cards_dir.glob("*.md")) if not runner.REVIEW_CARD.search(p.stem)}
+    metas = {p: m for p in sorted(cards_dir.glob("*.md"))
+             if (m := card.read(p)[0]).get("role") not in runner.REVIEW_ROLES}
     planned = [m for m in metas.values() if m.get("role") in runner.PLANNED_ROLES]
     if not planned or any(m.get("status") != "done" for m in planned):
         return []

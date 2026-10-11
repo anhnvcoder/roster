@@ -220,9 +220,16 @@ Hỏi trực tiếp: `git diff | roster ask jev "Does this diff touch authentica
 
 ## Card
 
-Mẫu ở `templates/card.md`. `id` là tên card và trùng tên file (`L-1`, `U-1`, `T-1` trong mẫu và
-test): người viết card (lead hoặc phiên chính) tự đặt, thường lấy chữ cái theo mảng việc (`L` lead,
-`U` user-service, `D` deploy…), roster không gán nghĩa cho nó. Mọi file của card trong
+Mẫu ở `templates/card.md`. `id` là tên card và trùng tên file, đặt theo phase: `<NN>-<slug>`, NN là
+bước theo thứ tự chạy, các card cùng bước chạy song song thêm chữ cái (`03a-`, `03b-`), slug nói card
+làm gì (`00-plan`, `01-adr`, `04a-user-outbox`, `09-final-check`, `90-followup`). Run cũ dùng kiểu
+`L-1`, `A-1` vẫn chạy bình thường. Roster nhận card review bằng `role:` (reviewer, advisor), không
+bằng tên.
+
+Run đặt tên theo phase có `README.md` trong thư mục run, do roster viết lại sau mỗi `run`/`review`
+và mỗi lần `roster status`: mọi card theo thứ tự kèm link, trạng thái, ai làm, kết luận review (link
+tới card review), thời gian, chi phí, tổng, và lời nhắc nếu thiếu review cuối hay có file bị sửa
+ngoài card. Không sửa tay file này. Mọi file của card trong
 `.roster/runs/<run>/` mang cùng id: `cards/<id>.md` (card), `prompts/<id>.md` (prompt vai + luật
 chung đã ghép, gửi cho worker), `logs/<id>.log` (mọi lần chạy), `cards/<id>-review.md` (card review
 hoặc phản biện của nó).
