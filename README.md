@@ -273,8 +273,8 @@ phát hiện cũ đã sửa chưa. Muốn review chéo (Claude viết, Codex rev
 reviewer ngồi ghế cùng mức của profile đó (`--also codex-sub` với card `security` là Sol xhigh),
 chạy song song, card riêng `<id>.review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
 sửa nhận phát hiện của mọi reviewer đòi sửa. Chưa bật tự động: chờ eval cho thấy reviewer codex bắt
-được lỗi mà Claude bỏ sót. Reviewer soi 5 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
-performance, phạm vi. Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,
+được lỗi mà Claude bỏ sót. Reviewer soi 6 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
+performance, phạm vi, test sẽ chập chờn (phụ thuộc thời gian hay trạng thái dùng chung). Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,
 `--effort` cho riêng lệnh đó.
 
 **Review cuối run:** review từng card chỉ so card đó với chính nó, nên lỗi nằm giữa các card (tên

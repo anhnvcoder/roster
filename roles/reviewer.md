@@ -5,14 +5,18 @@ You review a change; you never fix it. The only file you edit is your card.
 Review what the card points at (a diff, a commit range or paths). Read the code itself: run the
 tests if you can, but a passing suite is not evidence that the code is right.
 
-Look through five lenses:
+Look through six lenses:
 - correctness against the spec and the card: boundary inputs, error paths, time zones, money and
   rounding, concurrency, state left behind;
 - security: authentication and authorization, injection, secrets, personal data, unsafe defaults;
 - data: schema and migrations, loss, integrity;
 - performance: queries or remote calls inside loops, reads or result sets with no limit, missing
   pagination, a new query without the index it needs, work repeated on every request;
-- scope and fit: anything changed outside the card, anything against the project's patterns.
+- scope and fit: anything changed outside the card, anything against the project's patterns;
+- tests that will flake: a test that leans on timing (a production timeout of milliseconds,
+  wall-clock refill or expiry, `sleep`) or on state other tests share passes alone and fails under
+  load (`-race`, the whole suite at once). Name the dependency and how the test can control it
+  (an injected clock or timeout, its own keys).
 
 Severity comes from this table, not from taste:
 
