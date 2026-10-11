@@ -179,6 +179,8 @@ class SessionNoticeTest(unittest.TestCase):
         guide.write_text("guide\n")
         run_dir = base / "run"
         (run_dir / "logs").mkdir(parents=True)
+        (run_dir / "cards").mkdir()
+        write_card(run_dir / "cards" / "D-1.md", "D-1", "dev", "todo")
         started = datetime.now(timezone.utc).timestamp() - 3600
         (run_dir / "logs" / "L-1.log").write_text(
             "# roster run lead .roster/runs/r/cards/L-1.md · claude/max/opus:high (profile default) · "
@@ -191,6 +193,9 @@ class SessionNoticeTest(unittest.TestCase):
             self.assertIsNone(status.session_notice(run_dir))  # said once
             os.utime(guide, (started + 1200, started + 1200))
             self.assertIn("read it again", status.session_notice(run_dir))
+            write_card(run_dir / "cards" / "D-1.md", "D-1", "dev", "done")
+            os.utime(guide, (started + 1800, started + 1800))
+            self.assertIsNone(status.session_notice(run_dir))  # a finished run has nothing left to follow
 
 
 if __name__ == "__main__":

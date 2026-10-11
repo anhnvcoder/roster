@@ -134,6 +134,9 @@ def session_notice(run_dir: Path) -> str | None:
     a session loads it once, when it opens, so it would keep following the old one. Said once
     per change."""
     guide = config.ROOT / "session.md"
+    states = {card.read(p)[0].get("status") for p in run_dir.glob("cards/*.md")}
+    if not states & {"todo", "doing", "blocked"}:  # a finished run has no next step to guide
+        return None
     starts = []
     for log in run_dir.glob("logs/*.log"):
         head = HEADER.match(log.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0])
