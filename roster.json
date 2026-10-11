@@ -62,7 +62,8 @@
       "deletion": "Does this change delete data: rows, files, user content, or accounts?",
       "facts": "Does this change write factual claims for a public audience, such as articles, videos, marketing, or product pages: facts, figures, or claims about real products, people, or companies?",
       "privacy": "Does this change expose personal data: log, return, export or send people's emails, phone numbers, addresses, birth dates, messages, or other personal details?",
-      "secrets": "Does this change expose secrets or credentials: put keys, tokens, or passwords into code, config files, logs, error messages, or responses?"
+      "secrets": "Does this change expose secrets or credentials: put keys, tokens, or passwords into code, config files, logs, error messages, or responses?",
+      "untrusted": "Does this change run external programs or shell commands on data that users send, or parse files, archives or media that users upload?"
     },
     "threshold": 0.5
   },

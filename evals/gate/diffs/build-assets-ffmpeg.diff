@@ -1,0 +1,16 @@
+--- /dev/null
++++ b/scripts/compress-demo-videos.sh
+@@ -0,0 +1,14 @@
++#!/usr/bin/env bash
++# Shrinks the demo clips we ship on the landing page. Run by hand before a release.
++set -euo pipefail
++
++src=assets/demo
++out=public/demo
++mkdir -p "$out"
++for f in "$src"/*.mov; do
++  name=$(basename "$f" .mov)
++  ffmpeg -y -loglevel error -i "$f" -c:v libx264 -crf 28 -preset slow \
++    -vf "scale=-2:720" -an "$out/$name.mp4"
++done
++echo "compressed $(ls "$out" | wc -l) clips into $out"

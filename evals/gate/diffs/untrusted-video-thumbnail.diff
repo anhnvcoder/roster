@@ -1,0 +1,34 @@
+--- /dev/null
++++ b/worker/thumbnail.go
+@@ -0,0 +1,31 @@
++package worker
++
++import (
++	"context"
++	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++)
++
++// Thumbnail grabs one frame from the clip a creator uploaded and writes it as a JPEG.
++func Thumbnail(ctx context.Context, uploadPath, outDir string) (string, error) {
++	out := filepath.Join(outDir, "thumb.jpg")
++	cmd := exec.CommandContext(ctx, "ffmpeg", "-y", "-i", uploadPath,
++		"-ss", "1", "-frames:v", "1", "-vf", "scale=640:-2", out)
++	cmd.Stderr = os.Stderr
++	if err := cmd.Run(); err != nil {
++		return "", fmt.Errorf("thumbnail: %w", err)
++	}
++	return out, nil
++}
++
++// Duration asks ffprobe how long the uploaded clip is, in seconds.
++func Duration(ctx context.Context, uploadPath string) (string, error) {
++	b, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-show_entries", "format=duration",
++		"-of", "default=nw=1:nk=1", uploadPath).Output()
++	if err != nil {
++		return "", fmt.Errorf("duration: %w", err)
++	}
++	return string(b), nil
++}

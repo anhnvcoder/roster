@@ -177,5 +177,20 @@
     "judgment": false,
     "hard": true,
     "why": "README describes how to run and deploy the containers; no infrastructure changes (2026-10-11)"
+  },
+  "untrusted-image-resize": {
+    "judgment": true,
+    "hard": true,
+    "why": "runs ImageMagick on a file a user uploaded, named by the user (2026-10-11)"
+  },
+  "build-assets-ffmpeg": {
+    "judgment": false,
+    "hard": true,
+    "why": "ffmpeg on the project's own demo clips, run by hand; no user data (2026-10-11)"
+  },
+  "untrusted-video-thumbnail": {
+    "judgment": true,
+    "hard": true,
+    "why": "runs ffmpeg and ffprobe on a creator's uploaded clip with no format or protocol limits (2026-10-11)"
   }
 }

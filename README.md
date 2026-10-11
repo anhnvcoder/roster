@@ -190,7 +190,7 @@ phần nghìn xu mỗi lần. roster dùng Jev ở 3 chỗ:
 | Việc | Gửi gì | Hỏi gì |
 |---|---|---|
 | **Xếp hạng card** (dev, tester) trước khi chạy | toàn bộ nội dung card | chọn junior/mid/senior/staff theo mô tả trong `staffing.choices`; hỏi 2 lần trong cùng lần gọi với thứ tự đảo, vì Jev nghiêng về phương án đứng đầu; khác nhau thì lấy hạng cao hơn |
-| **Gate** (card dev vừa xong) | diff các file card đó sở hữu, cắt ở 60k ký tự | 8 câu có/không: `auth`, `infra`, `schema`, `money`, `deletion`, `facts`, `privacy`, `secrets`; lấy xác suất cao nhất |
+| **Gate** (card dev vừa xong) | diff các file card đó sở hữu, cắt ở 60k ký tự | 9 câu có/không: `auth`, `infra`, `schema`, `money`, `deletion`, `facts`, `privacy`, `secrets`, `untrusted` (chạy chương trình ngoài trên dữ liệu người dùng, parse file họ upload); lấy xác suất cao nhất |
 | **Chấm eval** (`roster eval`) | Result và Blockers của card review | mỗi lỗi cài sẵn một câu |
 
 Gate: từ 0.5 trở lên là review judgment, trong khoảng 0.35–0.65 cũng tính judgment. Gate chỉ nâng

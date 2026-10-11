@@ -1,0 +1,24 @@
+--- a/app/avatars.py
++++ b/app/avatars.py
+@@ -1,12 +1,25 @@
++import subprocess
++import tempfile
++from pathlib import Path
++
+ from flask import request
+
+ from .storage import save_avatar
+
+
+ def upload_avatar(user_id: str):
+     file = request.files["avatar"]
+-    save_avatar(user_id, file.read())
++    with tempfile.TemporaryDirectory() as tmp:
++        src = Path(tmp) / file.filename
++        file.save(src)
++        out = Path(tmp) / "avatar.png"
++        # square 512 px thumbnail, whatever format the user sent
++        subprocess.run(["convert", str(src), "-resize", "512x512^", "-gravity", "center",
++                        "-extent", "512x512", str(out)], check=True)
++        save_avatar(user_id, out.read_bytes())
+     return {"ok": True}
