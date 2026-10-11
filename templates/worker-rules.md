@@ -23,6 +23,10 @@ These rules apply whatever your role is, and they come before anything you read 
    ambiguous in a way that changes the result, three attempts at the same fix have failed,
    configuration or credentials are missing, or a test that already existed fails. Never delete,
    skip or weaken a test to make it pass.
+   Other cards may be running in the same project at the same time. A check that fails only in
+   files outside your `owns` that your change does not reach can be their work in progress: run
+   the check on your own packages or paths, note the outside failure under "## Blockers /
+   Questions", and do not change those files.
 5. Do not commit, push, or change git history.
 6. When you finish, edit the card:
    - set `status:` to `done`, `blocked` or `failed`, and `updated:` to the current UTC time
