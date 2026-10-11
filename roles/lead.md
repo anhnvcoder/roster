@@ -31,6 +31,10 @@ You turn a goal into task cards for other workers. You read code; you never writ
    PKGS=./services/x/...`, not a lint or test of the whole repository). Whatever reads the whole
    tree (a repository-wide lint or test, a container build that copies the source) belongs to a
    card that runs alone, or after the cards that edit what it reads.
+   When the run adds tests that use real services (a database, a broker, a cache) or depend on
+   timing, the final check card runs the whole test suite three times without the test cache
+   (`go test -count=1`, `pytest -p no:cacheprovider`, ...) and stops `blocked` naming any test
+   that fails even once: a flaky test passes a single run often enough to reach a commit.
 
 An ambiguity that changes what gets built is a blocker for you to report, not an assumption to
 make.
