@@ -489,7 +489,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         status = "failed"
     # what the cards running alongside changed under their own owns is theirs, not this card's
     others = active.alongside(root, entry, wall_start, time.time())
-    outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel))
+    outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root)
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -600,11 +600,31 @@ def owned(path: str, pattern: str) -> bool:
     return path == pattern or path.startswith(pattern + "/") or fnmatch(path, pattern)
 
 
+def _kind(fingerprint: str) -> str:
+    return "stat" if ":" in fingerprint else "gone" if fingerprint == "-" else "hash"
+
+
+def _fingerprint_like(path: Path, like: str) -> str:
+    """What `path` holds now, fingerprinted the way `like` was (content hash or size:mtime)."""
+    if not path.is_file():
+        return "-"
+    if _kind(like) == "stat":
+        stat = path.lstat()
+        return f"{stat.st_size}:{stat.st_mtime_ns}"
+    return hashlib.sha1(path.read_bytes()).hexdigest()
+
+
 def changed_outside(before: dict | None, after: dict | None, owns: list[str],
-                    card_rel: str) -> list[str] | None:
+                    card_rel: str, root: Path | None = None) -> list[str] | None:
     if before is None or after is None:
         return None
     changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+    if root:
+        # a file whose git status changed (it became ignored, or is no longer listed) while its
+        # content did not, such as after an ignore rule was added mid-run, is not a change
+        changed = {p for p in changed
+                   if not (p in before and (p not in after or _kind(after[p]) != _kind(before[p]))
+                           and _fingerprint_like(root / p, before[p]) == before[p])}
     return sorted(p for p in changed
                   if p != card_rel and not p.startswith(".roster/") and not any(owned(p, o) for o in owns))
 

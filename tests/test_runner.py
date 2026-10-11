@@ -82,6 +82,9 @@ if scenario == "outside":
     Path("README.md").write_text("touched\n")
 if scenario == "dotenv":
     Path(".env").write_text("SECRET=changed\n")
+if scenario == "exclude":  # someone adds ignore rules while the card runs
+    with open(".git/info/exclude", "a") as fh:
+        fh.write("notes.txt\nnotes/\n")
 if scenario == "ignored-dir":
     Path("node_modules/pkg/new.js").write_text("generated\n")
 if scenario == "commit":
@@ -322,6 +325,14 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns: .env", out)
 
+    def test_an_ignore_rule_added_mid_run_is_not_a_change(self):
+        (self.w.project / "notes.txt").write_text("mine\n")
+        (self.w.project / "notes").mkdir()
+        (self.w.project / "notes" / "a.md").write_text("mine\n")
+        code, out, err = self.run_card("exclude")
+        self.assertEqual(code, 0, err)
+        self.assertIn("owns ok", out)
+
     def test_ignored_directories_are_not_watched(self):
         code, out, _ = self.run_card("ignored-dir")
         self.assertEqual(code, 0)
@@ -392,6 +403,20 @@ class OwnsTest(unittest.TestCase):
         after = {"a": "2", "b": "1", "c": "1", ".roster/x": "1", "card.md": "9"}
         self.assertEqual(runner.changed_outside(before, after, ["c"], "card.md"), ["a"])
         self.assertIsNone(runner.changed_outside(None, after, [], "card.md"))
+
+    def test_a_file_that_only_changed_git_status_is_not_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "n.txt").write_text("x\n")
+            stat = (root / "n.txt").lstat()
+            untracked = {"n.txt": runner._fingerprint_like(root / "n.txt", "0" * 40)}
+            ignored = {"n.txt": f"{stat.st_size}:{stat.st_mtime_ns}"}
+            for before, after in ((untracked, {}), (untracked, ignored), (ignored, untracked)):
+                self.assertEqual(runner.changed_outside(before, after, [], "card.md", root), [])
+            (root / "n.txt").write_text("edited\n")
+            self.assertEqual(runner.changed_outside(untracked, ignored, [], "card.md", root), ["n.txt"])
+            (root / "n.txt").unlink()
+            self.assertEqual(runner.changed_outside(untracked, {}, [], "card.md", root), ["n.txt"])
 
 
 class ParallelTest(RunnerBase):
