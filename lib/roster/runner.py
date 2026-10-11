@@ -178,7 +178,9 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     if seat:
         where, tier = seat
     elif staff:
-        tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override)
+        recheck = meta.get("status") == "done" and not review_asks_changes(card_path, meta)
+        tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override,
+                                   recheck)
         where = "tiers"
     else:
         where = tier = None
@@ -315,6 +317,23 @@ def review_cards(card_path: Path) -> list[Path]:
     return [p for p in found if role_of(p) in REVIEW_ROLES]
 
 
+def changes_asked(card_path: Path, meta: dict) -> list[tuple[str, str]]:
+    """(review card name, findings) of each review that asked for changes after the card's last run."""
+    found = []
+    for review in review_cards(card_path):
+        rmeta, body = card.read(review)
+        findings = "\n".join(ln for ln in card.section(body, "## Result").split("\n")
+                             if not ln.strip().startswith("<!--")).strip()
+        if (rmeta.get("status") == "done" and VERDICT_CHANGES.match(findings)
+                and str(rmeta.get("updated", "")) > str(meta.get("updated", ""))):
+            found.append((review.name, findings))
+    return found
+
+
+def review_asks_changes(card_path: Path, meta: dict) -> bool:
+    return bool(changes_asked(card_path, meta))
+
+
 def carry_review(job: Job) -> str:
     """Before a fix round: copy the findings of the card's last reviews into the card under
     "## Fix round N — review findings", from each review that asked for changes after the card's
@@ -322,14 +341,7 @@ def carry_review(job: Job) -> str:
     rounds = attempts_of(job.meta)
     if not rounds:
         return ""
-    found = []
-    for review in review_cards(job.card_path):
-        meta, body = card.read(review)
-        findings = "\n".join(ln for ln in card.section(body, "## Result").split("\n")
-                             if not ln.strip().startswith("<!--")).strip()
-        if (meta.get("status") == "done" and VERDICT_CHANGES.match(findings)
-                and str(meta.get("updated", "")) > str(job.meta.get("updated", ""))):
-            found.append((review.name, findings))
+    found = changes_asked(job.card_path, job.meta)
     if not found:
         return ""
     text = job.card_path.read_text(encoding="utf-8")

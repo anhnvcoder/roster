@@ -22,8 +22,11 @@ def tier_order(data: dict) -> list[str]:
     return list(config.section(data, "tiers"))
 
 
-def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | None) -> tuple[str | None, str]:
-    """The tier for this card and a note saying how it was chosen ("" when staffing is off)."""
+def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | None,
+         recheck: bool = False) -> tuple[str | None, str]:
+    """The tier for this card and a note saying how it was chosen ("" when staffing is off).
+    `recheck`: the card finished and no review asked for changes since, so this run checks it
+    again (code elsewhere changed) and keeps its seat."""
     settings, tiers = data.get("staffing"), config.section(data, "tiers")
     if not settings or role not in settings.get("roles", []) or not tiers:
         return None, ""
@@ -35,6 +38,8 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         if meta["tier"] not in tiers:
             raise CardError(f"tier '{meta['tier']}' is not in tiers; known: {', '.join(tiers)}")
         name, note = meta["tier"], f"tier {meta['tier']} (card)"
+    elif recheck and meta.get("tier_used") in tiers:
+        name, note = meta["tier_used"], f"tier {meta['tier_used']} again (a finished card checked again)"
     elif fix_round and meta.get("tier_used") in tiers:
         # the card is back for a fix: whoever sat there last time did not get it right
         previous = meta["tier_used"]

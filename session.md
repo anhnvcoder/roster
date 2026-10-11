@@ -65,7 +65,7 @@ until you report it.
    always fixed: in the run's one follow-up card, with the P2s you choose to fix, or, if that card
    already ran, in one more card for them alone. That card is reviewed as usual; the final review
    is not run again. The plan's final check card proves the code as it ends up: when code changes
-   after it ran, run it again (a fix round) before you report. `roster status` reminds you when a
+   after it ran, run it again before you report (a finished card checked again keeps its seat). `roster status` reminds you when a
    finished run has no final review.
 8. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
    reviewed, the time and the cost; add the final review's verdict.

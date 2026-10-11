@@ -195,6 +195,17 @@ class StaffingTest(RunnerBase):
         self.assertEqual(FakeStaffing.seen, [])
         self.assertEqual(card.read(self.card)[0]["attempts"], "1")
 
+    def test_a_finished_card_checked_again_keeps_its_seat_unless_a_review_asked_for_changes(self):
+        self.run_card("done")
+        _, out, _ = self.run_card("done")  # code elsewhere changed: the card is only checked again
+        self.assertIn("claude/max/sonnet:low → done · tier junior again (a finished card checked again)", out)
+        self.assertEqual(card.read(self.card)[0]["tier_used"], "junior")
+        self.card.with_name("T-1-review.md").write_text(
+            "---\nid: T-1-review\nrole: reviewer\nstatus: done\nupdated: 2099-01-02T00:00:00Z\nattempts: 1\n"
+            "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 x\n")
+        _, out, _ = self.run_card("done")
+        self.assertIn("escalated junior → mid (fix round 2)", out)
+
     def test_no_staffing_in_config_changes_nothing(self):
         (self.w.project / ".roster.json").write_text("{}")
         code, out, _ = self.run_card("done")
