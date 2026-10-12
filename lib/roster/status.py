@@ -93,7 +93,7 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
 
 def status(cfg: Config, run: str | None = None, out=print) -> int:
     run_dir = run_dir_of(cfg, run)
-    cards = sorted((run_dir / "cards").glob("*.md"))
+    cards = sorted((run_dir / "cards").glob("*.md"), key=card_order)
     profile = runner.run_profile(run_dir / "cards" / "x.md")
     if isinstance(profile, list):
         profile = " → ".join(profile)
@@ -183,7 +183,7 @@ def verdict(path: Path) -> str:
 def write_index(cfg: Config, run_dir: Path) -> Path | None:
     """`README.md` of a run whose cards are named by phase (`00-plan`, `03a-kafka-batch`): every
     card in order with a link, its status, who worked it, its review verdicts, time and cost."""
-    cards = sorted((run_dir / "cards").glob("*.md"))
+    cards = sorted((run_dir / "cards").glob("*.md"), key=card_order)
     if not any(PHASED.match(p.stem) for p in cards):
         return None
     reviews = {p for p in cards if runner.role_of(p) in runner.REVIEW_ROLES}
@@ -239,6 +239,12 @@ def last_card_end(root: Path, run_dir: Path) -> float | None:
             elif head:  # a run that never wrote its end line ended when its log was last written
                 ends.append(log.stat().st_mtime)
     return max(ends) if ends else None
+
+
+def card_order(path: Path) -> tuple[str, bool, str]:
+    """Each card, then its review cards (`<id>.review.md`, `<id>.final-review.md`)."""
+    base, dot, _ = path.stem.partition(".")
+    return base, bool(dot), path.stem
 
 
 def changed_after_run(root: Path, run_dir: Path) -> list[str]:

@@ -211,3 +211,10 @@ class SessionNoticeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CardOrderTest(unittest.TestCase):
+    def test_each_card_comes_before_its_review_cards(self):
+        names = ["00-plan.final-review.md", "10-a.md", "00-plan.review.md", "00-plan.md", "10-a.review.md"]
+        self.assertEqual([p.name for p in sorted(map(Path, names), key=status.card_order)],
+                         ["00-plan.md", "00-plan.final-review.md", "00-plan.review.md", "10-a.md", "10-a.review.md"])
