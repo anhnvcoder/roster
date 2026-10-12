@@ -836,8 +836,9 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
 
 def tool_inputs(text: str) -> list[tuple[str, str]]:
     """What a claude worker asked its tools for in `text`, without what they answered (a tool's
-    output may list files that someone else changed): (tool, the command for Bash or the input as
-    JSON) per call."""
+    output may list files that someone else changed): (tool, what it acts on) per call — the
+    command for Bash, the path of the file for a tool that edits one (not the text it writes:
+    a review may name a file it only looked at), else the input as JSON."""
     calls = []
     for event in _events(text):
         if event.get("type") != "assistant":
@@ -845,8 +846,9 @@ def tool_inputs(text: str) -> list[tuple[str, str]]:
         for block in (event.get("message") or {}).get("content") or []:
             if isinstance(block, dict) and block.get("type") == "tool_use":
                 given = block.get("input") or {}
-                command = given.get("command") if block.get("name") == "Bash" else None
-                calls.append((block.get("name") or "", command if isinstance(command, str)
+                target = given.get("command") if block.get("name") == "Bash" else (
+                    given.get("file_path") or given.get("notebook_path"))
+                calls.append((block.get("name") or "", target if isinstance(target, str)
                               else json.dumps(given, ensure_ascii=False)))
     return calls
 

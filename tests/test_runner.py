@@ -101,6 +101,11 @@ if scenario == "ws-read-meanwhile":  # it looks at a file another session is cha
         {"type": "tool_use", "name": "Bash", "input": {"command": "cd repo-b && git diff -- b.txt; stat b.txt"}},
         {"type": "tool_use", "name": "Read", "input": {"file_path": str(Path("repo-b/b.txt").resolve())}}]}}))
     Path("repo-b/b.txt").write_text("someone else\n")
+if scenario == "ws-note-meanwhile":  # its own card names a file another session is changing
+    print(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Edit", "input": {"file_path": str(card.resolve()),
+         "old_string": "## Result", "new_string": "## Result\nrepo-b/b.txt changed, not by the card"}}]}}))
+    Path("repo-b/b.txt").write_text("someone else\n")
 if scenario == "ws-meanwhile":  # another session edits its own repository while the card runs
     print(json.dumps({"type": "user", "message": {"content": [
         {"type": "tool_result", "content": " M repo-b/b.txt"}]}}))  # seen in a tool's output only
@@ -776,6 +781,11 @@ class WorkspaceTest(unittest.TestCase):
 
     def test_reading_a_file_someone_else_changes_does_not_make_it_the_workers(self):
         code, out = self.run_card("ws-read-meanwhile")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not by this worker: repo-b/b.txt", out)
+
+    def test_naming_a_file_in_the_text_it_writes_does_not_make_it_the_workers(self):
+        code, out = self.run_card("ws-note-meanwhile")
         self.assertEqual(code, 0, out)
         self.assertIn("not by this worker: repo-b/b.txt", out)
 
