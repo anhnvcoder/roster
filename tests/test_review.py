@@ -161,6 +161,14 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(meta["role"], "advisor")
         self.assertIn("D-1.md`", body)
 
+    def test_an_advisor_has_no_fix_round_limit(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
+        for _ in range(4):  # the plan changed three times after the first critique
+            code, out, err = self.roster("review", str(self.card))
+            self.assertEqual(code, 0, err)
+        self.assertEqual(card.read(self.review_card)[0]["attempts"], "4")
+
     def with_a_second_profile(self, **extra):
         data = json.loads((self.w.project / ".roster.json").read_text())
         data["profiles"] = {"second": {"extends": "default", "review": {
