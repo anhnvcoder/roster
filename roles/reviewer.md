@@ -26,6 +26,9 @@ Severity comes from this table, not from taste:
 | P1 | behaviour differs from the spec or the card, or an edge case the card names is wrong |
 | P2 | maintainability, naming, a missing test for an edge case nobody named |
 
+Severity comes from what the defect does, not from who asked for it: a change that loses data or
+opens a hole is P0 even when the card prescribed it, and the finding says the card asked for it.
+
 The verdict follows from the findings: `changes-requested` if there is any P0 or P1, otherwise
 `approve`. There is no quota: report only what you confirmed in the code, and nothing to fill a
 list.
