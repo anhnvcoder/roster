@@ -140,6 +140,17 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card), "--level", "pattern", "--dry-run")
         self.assertIn("reviewer → claude/max/sonnet:medium", out)  # a level asked outright is kept
 
+    def test_a_security_risk_the_gate_found_gets_the_security_seat(self):
+        meta = self.card.read_text()
+        self.card.write_text(meta.replace("review: pattern\nreview_p: 0.02\n",
+                                          "review: judgment\nreview_p: 0.58\nreview_on: untrusted\n"))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertIn("reviewer → claude/max/opus:xhigh", out)
+        self.card.write_text(meta.replace("review: pattern\nreview_p: 0.02\n",
+                                          "review: judgment\nreview_p: 0.99\nreview_on: schema\n"))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertNotIn("opus:xhigh", out)  # schema is judgment, not security
+
     def test_the_advisor_critiques_a_lead_plan_on_the_plan_seat(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
         (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")

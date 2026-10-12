@@ -268,7 +268,8 @@ roster tự lo những gì code làm được:
 
 `roster review <dev card>` viết `<id>.review.md` cạnh card (chỉ được sửa chính nó) rồi chạy trên ghế:
 
-- card gắn `security` → ghế `security` (Opus xhigh);
+- card gắn `security`, hoặc gate xếp `judgment` vì rủi ro bảo mật (`auth`, `privacy`, `secrets`,
+  `untrusted`) → ghế `security` (Opus xhigh);
 - còn lại → mức cao hơn giữa gate và dòng `review:` trong card; không có cả hai thì `judgment`;
   `review: none` thì bỏ qua, trừ khi gate hay `--level` đòi.
 

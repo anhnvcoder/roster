@@ -32,6 +32,8 @@ LEAD_DECISION = runner.LEAD_DECISION
 
 
 RANK = {"none": 0, "pattern": 1, "judgment": 2}
+# gate questions whose risk is a security one: such a change gets the security review seat
+SECURITY_RISKS = ("auth", "privacy", "secrets", "untrusted")
 
 
 def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
@@ -291,10 +293,14 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     if level == "none":
         out(f"{meta.get('id', dev_path.stem)}: {why}, so no review runs; pass --level to review anyway")
         return 0
-    secure = level == "judgment" and "security" in _tags(meta)
+    # a security card's judgment review sits on its own seat when the profile has one (Opus xhigh):
+    # a card tagged security, or one the gate sent to judgment for a security risk
+    gate_risk = meta.get("review") == "judgment" and meta.get("review_on") in SECURITY_RISKS
+    secure = level == "judgment" and ("security" in _tags(meta) or gate_risk)
+    if secure and gate_risk and "security" not in _tags(meta):
+        why += f" · security seat (gate {meta['review_on']})"
 
     def seat(c: Config) -> tuple[str, str]:
-        # a security card's judgment review sits on its own seat when the profile has one (Opus xhigh)
         return ("review", "security") if secure and "security" in config.section(c.data, "review") else ("review", level)
 
     workers = _workers(cfg, meta, "reviewer", seat, override, also)
