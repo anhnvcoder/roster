@@ -569,6 +569,14 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     # what the cards running alongside changed under their own owns is theirs, not this card's
     others = active.alongside(root, entry, wall_start, time.time())
     outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root)
+    meanwhile = []
+    if outside:
+        engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
+        segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
+        asked = tool_inputs(segment) if engines_used == {"claude"} else segment
+        own_repos = owned_repos(root, owns)
+        meanwhile = [p for p in outside if not by_worker(root, p, repos, own_repos, asked)]
+        outside = [p for p in outside if p not in meanwhile]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -578,6 +586,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         owns_note = f"OUTSIDE owns{with_others}: {', '.join(outside)}"
     else:
         owns_note = f"owns ok{with_others}"
+    if meanwhile:
+        owns_note += (f" · changed meanwhile in other repositories, not by this worker: "
+                      f"{', '.join(meanwhile[:3])}{f' and {len(meanwhile) - 3} more' if len(meanwhile) > 3 else ''}")
     moved = [repo for repo in repos if head_after[repo] != head_before[repo]]
     if moved:
         where = "; ".join(
@@ -766,6 +777,31 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
                            and _fingerprint_like(root / p, before[p]) == before[p])}
     return sorted(p for p in changed
                   if p != card_rel and not p.startswith(".roster/") and not any(owned(p, o) for o in owns))
+
+
+def tool_inputs(text: str) -> str:
+    """What a claude worker asked its tools for in `text` (commands, file paths, edits), without
+    what they answered: a tool's output may list files that someone else changed."""
+    return "\n".join(json.dumps(block.get("input"), ensure_ascii=False)
+                     for event in _events(text) if event.get("type") == "assistant"
+                     for block in (event.get("message") or {}).get("content") or []
+                     if isinstance(block, dict) and block.get("type") == "tool_use")
+
+
+def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], asked: str) -> bool:
+    """Whether a file changed outside owns is the worker's doing: it lies in a repository the card
+    owns paths in, or what the worker asked for names it. In a folder of repositories other
+    tickets and sessions work beside the card, so a change elsewhere that the worker never named
+    is theirs."""
+    full = root / path
+
+    def inside(repo: Path) -> bool:
+        return not os.path.relpath(full, repo).startswith("..")
+
+    if any(inside(repo) for repo in own_repos):
+        return True
+    names = {path, str(full)} | {os.path.relpath(full, repo) for repo in repos if inside(repo)}
+    return any(name in asked for name in names)
 
 
 def _events(text: str):

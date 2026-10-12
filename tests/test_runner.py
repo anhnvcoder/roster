@@ -92,8 +92,14 @@ if scenario == "commit":
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "worker"], check=True)
 if scenario.startswith("ws"):
     Path("repo-a/src/a.py").write_text("changed\n")
-if scenario == "ws-outside":
+if scenario == "ws-outside":  # the worker's own edit, named in its tool call
+    print(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Write", "input": {"file_path": str(Path("repo-b/b.txt").resolve())}}]}}))
     Path("repo-b/b.txt").write_text("touched\n")
+if scenario == "ws-meanwhile":  # another session edits its own repository while the card runs
+    print(json.dumps({"type": "user", "message": {"content": [
+        {"type": "tool_result", "content": " M repo-b/b.txt"}]}}))  # seen in a tool's output only
+    Path("repo-b/b.txt").write_text("someone else\n")
 if scenario == "ws-commit":
     import subprocess
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
@@ -664,6 +670,12 @@ class WorkspaceTest(unittest.TestCase):
         code, out = self.run_card("ws-outside")
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns: repo-b/b.txt", out)
+
+    def test_a_change_the_worker_never_named_in_another_repository_is_not_its_own(self):
+        code, out = self.run_card("ws-meanwhile")
+        self.assertEqual(code, 0, out)
+        self.assertIn("owns ok · changed meanwhile in other repositories, not by this worker: repo-b/b.txt", out)
+        self.assertNotIn("roster:", card.read(self.card)[1])
 
     def test_commit_in_a_sub_repository_is_caught(self):
         code, out = self.run_card("ws-commit")

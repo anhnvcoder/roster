@@ -322,7 +322,11 @@ nhau bằng `after:`. File sinh ra trong lúc chạy (cache, log, coverage) ph�
 - **codex:** với sandbox thì `-s workspace-write` có mạng; không thì theo `~/.codex/config.toml`.
 - **pi:** không có sandbox; `doctor` và `--dry-run` có cảnh báo.
 - **Sau mỗi lần chạy, mọi engine:** file sửa ngoài `owns` (kể cả file bị ignore như `.env`) hoặc
-  HEAD bị đổi thì card `failed`. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo.
+  HEAD bị đổi thì card `failed`. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo. Ở đó các
+  ticket và phiên khác làm song song, nên file đổi ở repo mà card không sở hữu đường dẫn nào chỉ
+  tính cho worker khi chính lệnh hoặc lần sửa của worker nhắc tới nó (với claude chỉ đọc input
+  của tool, không đọc output). Còn lại thì tóm tắt ghi `changed meanwhile … not by this worker`
+  và card không fail.
 - **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh
   con treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng
   worker.
