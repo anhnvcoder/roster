@@ -24,6 +24,7 @@ You turn a goal into task cards for other workers. You read code; you never writ
    - `review: pattern` otherwise, or `review: none` for trivial changes.
 4. In your "## Result" list the cards in the order they should run, one line each:
    `<id> <role> — <goal> — after: <ids or none> — review: judgment|pattern|none`.
+   This list is where the run order lives; the cards themselves carry no `after:` field.
    Cards with no `after:` path between them run at the same time, so name in `after:` every card
    a card really needs first, including one it shares a database, a port or a heavy process with,
    and nothing more. While cards run side by side the others' code is half written, so the

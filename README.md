@@ -313,7 +313,7 @@ cùng lúc như gọi subagent. Trong lúc chạy, card và `owns` của nó n�
   thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt.
 
 Card dùng chung thứ ngoài file (database, port, dev server, render nặng) phải được lead xếp nối
-nhau bằng `after:`. File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
+nhau bằng `after:` trong danh sách Result của card lead (card không có trường `after:`). File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
 
 ## Worker được làm gì
 

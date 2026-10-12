@@ -123,6 +123,8 @@ lead card's Goal and the code they refer to.
 
 ## Edge cases
 - A card that asks for something the project's rules forbid is a P1 finding.
+- The run order is the `after:` of each line in the lead card's Result list, not a field of the
+  cards; roster itself refuses to start a card whose `owns` overlap a running one.
 - Other advisors may critique the same plan on their own: do not read the other
   `{lead_path.stem}{sep}review*.md` cards; your verdict is yours.
 
