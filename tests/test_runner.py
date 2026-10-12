@@ -440,6 +440,31 @@ class PlanReviewTest(RunnerBase):
         self.plan(cards=1, judgment=True)
         self.assertEqual(self.run_card("done")[0], 2)
 
+    def test_a_judgment_card_added_after_the_critique_waits_for_another_round(self):
+        self.plan()
+        from roster import review
+        lead = self.card.parent / "L-1.md"
+        self.card.unlink()  # the plan the advisor reads holds T-2 only
+        advisor = review.plan_card(lead, card.read(lead)[0])
+        card.set_fields(advisor, {"status": "done"})
+        self.card.write_text(CARD.format(attempts=0).replace("# T-1\n", "# T-1\nreview: judgment — auth\n"))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("T-1 needs a judgment review and was added after the plan of L-1 was critiqued: run "
+                      "`roster review .roster/runs/r1/cards/L-1.md` again", err)
+        review.plan_card(lead, card.read(lead)[0])  # the next round lists the card, marked as new
+        self.assertIn("/T-1.md` (added since the last round)", advisor.read_text())
+        self.assertNotIn("/T-2.md` (added", advisor.read_text())
+        self.assertEqual(self.run_card("done")[0], 2)  # listed, but that round has not finished
+        card.set_fields(advisor, {"status": "done"})
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+
+    def test_a_pattern_card_added_after_the_critique_runs(self):
+        self.plan()
+        self.advisor("done")  # its plan lists no cards at all
+        self.assertEqual(self.run_card("done")[0], 0)
+
     def test_a_card_is_a_review_by_its_role_not_its_name(self):
         self.plan()
         (self.card.parent / "T-1-review-page.md").write_text(CARD.format(attempts=0).replace("T-1", "T-1-review-page"))

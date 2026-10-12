@@ -90,10 +90,15 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     sep = runner.review_sep(lead_path.parent)
     suffix = f"{sep}review-{advisor}" if advisor else f"{sep}review"
     path = lead_path.with_name(f"{lead_path.stem}{suffix}.md")
-    if path.is_file():
-        return _new_round(path)
     others = sorted(p for p in lead_path.parent.glob("*.md")
                     if p != lead_path and runner.role_of(p) not in runner.REVIEW_ROLES)
+    if path.is_file():  # another round reads the plan as it is now, cards added since included
+        seen = card.section(card.read(path)[1], "## Read first")
+        listed = "\n".join(f"- `{p}`" + ("" if f"/{p.name}`" in seen else " (added since the last round)")
+                           for p in others)
+        card.set_section(path, "## Read first",
+                         f"- `{lead_path}` (the lead card: the goal and its Result)\n{listed}")
+        return _new_round(path)
     listed = "\n".join(f"- `{p}`" for p in others) or "- (the lead wrote no cards)"
     cid = meta.get("id", lead_path.stem)
     path.write_text(f"""---

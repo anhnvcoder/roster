@@ -275,11 +275,12 @@ LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     """Why a dev or tester card of a run may not start yet: the run has a lead card whose plan
     calls for a critique (two or more cards, or one that needs a judgment review or is tagged
-    security) and no advisor has finished one."""
+    security) and no advisor has finished one; or this card needs a judgment review and was
+    added after the critique, so no advisor has seen it."""
     card_path = card_path.resolve()
     if run_paths(root, card_path, card_path.stem).run_id == "adhoc":
         return None
-    leads, planned = [], []
+    leads, planned, mine = [], [], False
     for path in sorted(card_path.parent.glob("*.md")):
         try:
             meta, body = card.read(path)
@@ -292,12 +293,22 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
             decision = LEAD_DECISION.search(body)
             planned.append("security" in ([tags] if isinstance(tags, str) else tags)
                            or bool(decision and decision.group(1).lower() == "judgment"))
+            mine = mine or (path == card_path and planned[-1])
     if len(planned) < 2 and not any(planned):
         return None
+    critiques = []
     for lead in leads:
-        if not any(card.read(r)[0].get("status") == "done" for r in review_cards(lead)):
+        done = [r for r in review_cards(lead) if card.read(r)[0].get("status") == "done"]
+        if not done:
             return (f"the plan of {lead.stem} has not been critiqued: run `roster review "
                     f"{rel(lead, root)}` first, or pass --skip-plan-review if the user said to skip it")
+        critiques += [(lead, r) for r in done]
+    if mine and critiques and not any(f"/{card_path.name}`" in card.section(card.read(r)[1], "## Read first")
+                                      for _, r in critiques):
+        lead = critiques[0][0]
+        return (f"{card_path.stem} needs a judgment review and was added after the plan of {lead.stem} "
+                f"was critiqued: run `roster review {rel(lead, root)}` again (the new round reads the "
+                f"cards added since), or pass --skip-plan-review if the user said to skip it")
     return None
 
 

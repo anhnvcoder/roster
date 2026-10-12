@@ -99,8 +99,10 @@ Anh: "dùng roster cho …"
 - ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Hai card chỉ được sửa chung một file (ví dụ
   `go.mod`) khi chạy nối nhau.
 - ② được roster kiểm bằng code: run có card lead mà kế hoạch cần phản biện (≥ 2 card, hoặc có card
-  judgment / security) thì `roster run dev` từ chối (exit 2) cho tới khi có advisor `done`;
-  `--skip-plan-review` chỉ dùng khi anh bảo bỏ bước này.
+  judgment / security) thì `roster run dev` từ chối (exit 2) cho tới khi có advisor `done`. Card
+  judgment / security thêm vào sau khi advisor đã phản biện cũng bị từ chối cho tới khi một vòng
+  advisor mới đọc nó (`roster review <lead>` chạy lại thì liệt kê plan hiện tại, đánh dấu card mới
+  thêm). `--skip-plan-review` chỉ dùng khi anh bảo bỏ bước này.
 
 Trong lúc một run đang chạy, phiên chính không tự sửa code, cấu hình hay tài liệu của sản phẩm, kể
 cả sửa nhỏ: mọi thay đổi đi qua card và review (nhiều sửa nhỏ gom chung một card). `roster status`
