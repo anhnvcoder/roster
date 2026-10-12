@@ -112,7 +112,7 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
         + ", ".join(f"{n} {s}" for s, n in sorted(counts.items())))
     for lead in final_review_missing(run_dir / "cards", cfg.project_root):
         out(f"final review not run: roster review {lead} --final")
-    late = changed_after_run(cfg.project_root, run_dir)
+    late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
     if late:
         out(f"changed after the run's last card ended (no card, no review): {', '.join(late)}")
     write_index(cfg, run_dir)
@@ -213,7 +213,7 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
              *rows, "", f"Total: {minutes:.1f} min of worker time · ${cost:.2f} (cards and reviews)"]
     for lead in final_review_missing(run_dir / "cards", cfg.project_root):
         lines += ["", f"Final review not run: `roster review {lead} --final`"]
-    late = changed_after_run(cfg.project_root, run_dir)
+    late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
     if late:
         lines += ["", f"Changed after the run's last card ended (no card, no review): {', '.join(late)}"]
     path = run_dir / "README.md"
@@ -247,11 +247,12 @@ def card_order(path: Path) -> tuple[str, bool, str]:
     return base, bool(dot), path.stem
 
 
-def changed_after_run(root: Path, run_dir: Path) -> list[str]:
+def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list[str]:
     """Uncommitted files changed after the run's last card ended: work that no card did and no
     review saw (roster's own files left out). The whole repository when the project is one; in a
     folder of repositories, which other tickets and task records share, only the paths the run's
-    cards own. Nothing while a card of the run still runs."""
+    cards own. The project's `shared` paths (task notes anyone changes) never count. Nothing
+    while a card of the run still runs."""
     end = last_card_end(root, run_dir)
     if end is None:
         return []
@@ -267,7 +268,7 @@ def changed_after_run(root: Path, run_dir: Path) -> list[str]:
             rel = os.path.relpath(path, root)
             if rel.startswith(".roster/") or rel == ".roster.json":
                 continue
-            if not whole and not any(runner.owned(rel, o) for o in owns):
+            if (not whole and not any(runner.owned(rel, o) for o in owns)) or any(runner.owned(rel, s) for s in shared):
                 continue
             if path.is_file() and path.stat().st_mtime > end + 2:  # the log's times are whole seconds
                 late.append(rel)

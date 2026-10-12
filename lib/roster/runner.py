@@ -607,7 +607,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         owns_note += (f" · changed meanwhile in other repositories, not by this worker: "
                       f"{', '.join(meanwhile[:3])}{f' and {len(meanwhile) - 3} more' if len(meanwhile) > 3 else ''}")
     moved = [repo for repo in repos if head_after[repo] != head_before[repo]]
-    moved_meanwhile = [repo for repo in moved if repo not in own_repos and not moved_by_worker(root, repo, asked)]
+    # a repository under a shared path (task notes others amend) counts as one the card does not own
+    strict = [repo for repo in own_repos if not any(owned(os.path.relpath(repo, root) + "/", s) for s in job.shared)]
+    moved_meanwhile = [repo for repo in moved if repo not in strict and not moved_by_worker(root, repo, asked)]
     moved = [repo for repo in moved if repo not in moved_meanwhile]
     if moved_meanwhile:
         owns_note += (f" · HEAD moved meanwhile, not by this worker: "

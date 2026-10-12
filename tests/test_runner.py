@@ -730,6 +730,13 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("not by this worker: repo-a/notes/other-ticket.md", out)
 
+    def test_an_amend_in_a_shared_repository_the_card_owns_a_path_in_is_not_the_workers(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"shared": ["repo-b/"]}))
+        self.card.write_text(self.card.read_text().replace("  - repo-a/src/", "  - repo-a/src/\n  - repo-b/notes.md"))
+        code, out = self.run_card("ws-commit-meanwhile")
+        self.assertEqual(code, 0, out)
+        self.assertIn("· HEAD moved meanwhile, not by this worker: repo-b", out)
+
     def test_a_commit_in_another_repository_counts_when_the_worker_ran_it(self):
         code, out = self.run_card("ws-commit-b")
         self.assertEqual(code, 1)

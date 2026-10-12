@@ -135,6 +135,7 @@ class ChangedAfterRunTest(unittest.TestCase):
         dev = self.run_dir / "cards" / "D-1.md"
         dev.write_text(dev.read_text().replace("owns: []", "owns:\n  - app-2525/src/\n  - plans/smoke.ts"))
         self.assertEqual(status.changed_after_run(self.root, self.run_dir), ["app-2525/src/after.go", "plans/smoke.ts"])
+        self.assertEqual(status.changed_after_run(self.root, self.run_dir, ["plans/"]), ["app-2525/src/after.go"])
 
 
 class RunIndexTest(unittest.TestCase):
