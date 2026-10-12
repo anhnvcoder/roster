@@ -333,7 +333,8 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
   của tool, không đọc output). Còn lại thì tóm tắt ghi `changed meanwhile … not by this worker`
   và card không fail. HEAD cũng vậy: HEAD đổi ở repo đó chỉ tính cho worker khi một lệnh của nó
   vừa chạy git commit/reset/rebase/checkout/… vừa nhắc tới repo; không thì ghi `HEAD moved
-  meanwhile`.
+  meanwhile`. Worktree bị xoá trong lúc card chạy thì ghi `removed meanwhile`; chỉ fail khi đó là
+  repo card sở hữu đường dẫn hoặc lệnh của worker xoá nó.
 - **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh
   con treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng
   worker.

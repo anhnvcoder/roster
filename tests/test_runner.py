@@ -108,6 +108,12 @@ if scenario in ("ws-commit-b", "ws-commit-meanwhile"):  # a commit in a reposito
     Path("repo-b/b.txt").write_text("committed\n")
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
                    cwd="repo-b", check=True)
+if scenario == "ws-gone":  # another session removes a worktree while the card runs
+    import shutil
+    shutil.rmtree("repo-c")
+if scenario == "ws-gone-own":  # the repository the card works in disappears
+    import shutil
+    shutil.rmtree("repo-a")
 if scenario == "ws-notes":  # another session writes its notes in the card's own repository
     Path("repo-a/notes").mkdir(exist_ok=True)
     with open("repo-a/notes/other-ticket.md", "a") as fh:
@@ -719,6 +725,26 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("HEAD MOVED", out)
         self.assertIn("(repo-a HEAD ", card.read(self.card)[1])
+
+    def test_a_worktree_another_session_removes_meanwhile_does_not_break_the_run(self):
+        repo_c = self.w.project / "repo-c"
+        repo_c.mkdir()
+        (repo_c / "c.txt").write_text("c\n")
+        git(repo_c, "init", "-q")
+        git(repo_c, "add", ".")
+        git(repo_c, "commit", "-qm", "init")
+        (repo_c / "c.txt").write_text("their uncommitted work\n")
+        code, out = self.run_card("ws-gone")
+        self.assertEqual(code, 0, out)
+        self.assertIn("owns ok · removed meanwhile, not by this worker: repo-c", out)
+        meta = card.read(self.card)[0]
+        self.assertRegex(meta["head_tree"], r"^repo-a=")  # the run finished its own bookkeeping
+
+    def test_the_cards_own_repository_gone_fails_the_card(self):
+        code, out = self.run_card("ws-gone-own")
+        self.assertEqual(code, 1)
+        self.assertIn("REPOSITORY GONE", out)
+        self.assertIn("roster: a repository is gone after the run: repo-a", card.read(self.card)[1])
 
     def test_shared_paths_count_only_what_the_worker_named(self):
         code, out = self.run_card("ws-notes")  # its own repository: strict

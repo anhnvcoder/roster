@@ -59,9 +59,12 @@ def _own_diff(root: Path, owns: list[str], base: dict[str, str], head: dict[str,
         if not paths:
             continue
         prefix = "" if where == "." else f"{where}/"
-        diff = subprocess.run(["git", "diff", "--no-color", f"--src-prefix=a/{prefix}",
-                               f"--dst-prefix=b/{prefix}", start, head[where], "--", *paths],
-                              cwd=repo, capture_output=True, text=True)
+        try:
+            diff = subprocess.run(["git", "diff", "--no-color", f"--src-prefix=a/{prefix}",
+                                   f"--dst-prefix=b/{prefix}", start, head[where], "--", *paths],
+                                  cwd=repo, capture_output=True, text=True)
+        except OSError:  # the worktree was removed
+            return None
         if diff.returncode != 0:
             return None
         parts.append(diff.stdout)

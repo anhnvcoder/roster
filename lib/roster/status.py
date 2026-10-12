@@ -262,7 +262,7 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
     for repo in runner.owned_repos(root, owns):
         try:
             paths = runner.status_paths(repo)
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, OSError):  # OSError: the worktree was removed
             continue
         for path in paths:
             rel = os.path.relpath(path, root)

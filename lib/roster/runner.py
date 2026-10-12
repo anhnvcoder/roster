@@ -522,7 +522,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
     # a planned card's own change, kept apart from what earlier cards left in the same paths
-    tree_repos = owned_repos(root, owns) if job.role in PLANNED_ROLES else []
+    own_repos = owned_repos(root, owns)  # taken now: one may be gone by the end
+    tree_repos = own_repos if job.role in PLANNED_ROLES else []
     tree_before = trees_of(root, tree_repos)
     started = time.monotonic()
     r, cmd, hops, reason, stopped = job.resolved, job.cmd, [], None, False
@@ -571,8 +572,13 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
             log.write(f"\n# fallback: {r.label} → {nxt.label} · reason: {reason}\n")
         r, (cmd, env) = nxt, plan
     seconds = time.monotonic() - started
+    # another session may have removed a worktree meanwhile: compare only what is still there
+    gone = [repo for repo in repos if not repo.is_dir()]
+    repos = [repo for repo in repos if repo not in gone]
+    if gone and before is not None:
+        before = {p: f for p, f in before.items() if not any(_inside(root / p, repo) for repo in gone)}
     after, head_after = snapshot(root, repos), heads_of(repos)
-    tree_after = trees_of(root, tree_repos)
+    tree_after = trees_of(root, [repo for repo in tree_repos if repo not in gone])
 
     meta, _ = card.read(job.card_path)
     status = meta.get("status")
@@ -590,7 +596,6 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
     segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
     asked = tool_inputs(segment) if engines_used == {"claude"} else segment
-    own_repos = owned_repos(root, owns)
     meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked, job.shared)]
     if outside:
         outside = [p for p in outside if p not in meanwhile]
@@ -614,6 +619,15 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if moved_meanwhile:
         owns_note += (f" · HEAD moved meanwhile, not by this worker: "
                       f"{', '.join(os.path.relpath(repo, root) for repo in moved_meanwhile)}")
+    removed = [repo for repo in gone if repo in strict or removed_by_worker(root, repo, asked)]
+    if removed:
+        card.add_blocker(job.card_path, "roster: a repository is gone after the run: "
+                                        + ", ".join(os.path.relpath(repo, root) for repo in removed))
+        status = "failed"
+        owns_note += " · REPOSITORY GONE"
+    if len(gone) > len(removed):
+        owns_note += (" · removed meanwhile, not by this worker: "
+                      + ", ".join(os.path.relpath(repo, root) for repo in gone if repo not in removed))
     if moved:
         where = "; ".join(
             ("" if repo == root else f"{os.path.relpath(repo, root)} ")
@@ -679,8 +693,12 @@ def heads_of(repos: list[Path]) -> dict[Path, str]:
     """The commit HEAD points at in each repository ("" when there is none yet)."""
     heads = {}
     for repo in repos:
-        proc = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=repo,
-                              capture_output=True, text=True)
+        try:
+            proc = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=repo,
+                                  capture_output=True, text=True)
+        except OSError:  # removed meanwhile
+            heads[repo] = ""
+            continue
         heads[repo] = proc.stdout.strip() if proc.returncode == 0 else ""
     return heads
 
@@ -705,6 +723,8 @@ def worktree_tree(repo: Path) -> str | None:
     """The working tree of `repo` as a git tree object: tracked and untracked files, .gitignore
     respected. It is built in a throwaway copy of the index, so the real index, HEAD and the files
     stay as they are; git only gains objects. None when git cannot build it."""
+    if not repo.is_dir():  # removed meanwhile
+        return None
     found = subprocess.run(["git", "rev-parse", "--git-path", "index"], cwd=repo,
                            capture_output=True, text=True).stdout.strip()
     with tempfile.TemporaryDirectory() as tmp:
@@ -715,7 +735,10 @@ def worktree_tree(repo: Path) -> str | None:
         env = {**os.environ, "GIT_INDEX_FILE": str(index)}
         proc = None
         for argv in (["git", "add", "-A"], ["git", "write-tree"]):
-            proc = subprocess.run(argv, cwd=repo, env=env, capture_output=True, text=True)
+            try:
+                proc = subprocess.run(argv, cwd=repo, env=env, capture_output=True, text=True)
+            except OSError:  # removed meanwhile
+                return None
             if proc.returncode != 0:
                 return None
         return proc.stdout.strip() or None
@@ -754,15 +777,21 @@ def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:
             ignored = subprocess.run(["git", "ls-files", "-z", "--others", "--ignored",
                                       "--exclude-standard", "--directory"], cwd=repo,
                                      capture_output=True, check=True).stdout
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, OSError):  # OSError: removed meanwhile
             continue
         for path in changed:
-            result[os.path.relpath(path, root)] = (hashlib.sha1(path.read_bytes()).hexdigest()
-                                                   if path.is_file() else "-")
+            try:
+                result[os.path.relpath(path, root)] = (hashlib.sha1(path.read_bytes()).hexdigest()
+                                                       if path.is_file() else "-")
+            except OSError:  # deleted while being read
+                result[os.path.relpath(path, root)] = "-"
         for name in ignored.decode().split("\0"):
             if name and not name.endswith("/"):
                 path = repo / name
-                stat = path.lstat()
+                try:
+                    stat = path.lstat()
+                except OSError:
+                    continue
                 result[os.path.relpath(path, root)] = f"{stat.st_size}:{stat.st_mtime_ns}"
     return result
 
@@ -813,6 +842,20 @@ def tool_inputs(text: str) -> str:
 
 
 GIT_HISTORY = re.compile(r"\bgit\b.*\b(commit|reset|rebase|merge|cherry-pick|checkout|switch|pull|am|revert)\b")
+
+
+def _inside(path: Path, repo: Path) -> bool:
+    return not os.path.relpath(path, repo).startswith("..")
+
+
+REMOVAL = re.compile(r"\b(rm|rmdir|worktree)\b")
+
+
+def removed_by_worker(root: Path, repo: Path, asked: str) -> bool:
+    """Whether the worker may have removed `repo`: one of its tool calls removes files or
+    worktrees and names the repository."""
+    names = (os.path.relpath(repo, root), str(repo))
+    return any(REMOVAL.search(line) and any(n in line for n in names) for line in asked.splitlines())
 
 
 def moved_by_worker(root: Path, repo: Path, asked: str) -> bool:
