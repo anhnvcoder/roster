@@ -96,6 +96,11 @@ if scenario == "ws-outside":  # the worker's own edit, named in its tool call
     print(json.dumps({"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": "Write", "input": {"file_path": str(Path("repo-b/b.txt").resolve())}}]}}))
     Path("repo-b/b.txt").write_text("touched\n")
+if scenario == "ws-read-meanwhile":  # it looks at a file another session is changing
+    print(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash", "input": {"command": "cd repo-b && git diff -- b.txt; stat b.txt"}},
+        {"type": "tool_use", "name": "Read", "input": {"file_path": str(Path("repo-b/b.txt").resolve())}}]}}))
+    Path("repo-b/b.txt").write_text("someone else\n")
 if scenario == "ws-meanwhile":  # another session edits its own repository while the card runs
     print(json.dumps({"type": "user", "message": {"content": [
         {"type": "tool_result", "content": " M repo-b/b.txt"}]}}))  # seen in a tool's output only
@@ -768,6 +773,18 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("HEAD MOVED", out)
         self.assertIn("(repo-b HEAD ", card.read(self.card)[1])
+
+    def test_reading_a_file_someone_else_changes_does_not_make_it_the_workers(self):
+        code, out = self.run_card("ws-read-meanwhile")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not by this worker: repo-b/b.txt", out)
+
+    def test_a_shell_command_reads_only_without_a_redirect_or_in_place_flag(self):
+        for segment, reads in (("cat plans/x.md", True), ("sed -n 1,5p x.md", True), ("sed -i s/a/b/ x.md", False),
+                               ("echo hi > x.md", False), ("git -C plans log -- x.md", True),
+                               ("git -C plans checkout -- x.md", False), ("LC_ALL=C grep a x.md", True),
+                               ("find . -name x.md -delete", False), ("python3 fix.py x.md", False)):
+            self.assertEqual(runner._segment_reads(segment), reads, segment)
 
     def test_a_commit_someone_else_made_in_another_repository_is_not_the_workers(self):
         code, out = self.run_card("ws-commit-meanwhile")

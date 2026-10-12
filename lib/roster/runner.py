@@ -595,7 +595,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     # in a repository it owns no path in is its doing only when what it asked its tools names it
     engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
     segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
-    asked = tool_inputs(segment) if engines_used == {"claude"} else segment
+    asked = tool_inputs(segment) if engines_used == {"claude"} else log_lines(segment)
     meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked, job.shared)]
     if outside:
         outside = [p for p in outside if p not in meanwhile]
@@ -834,13 +834,26 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
                   if p != card_rel and not p.startswith(".roster/") and not any(owned(p, o) for o in owns))
 
 
-def tool_inputs(text: str) -> str:
-    """What a claude worker asked its tools for in `text` (commands, file paths, edits), without
-    what they answered: a tool's output may list files that someone else changed."""
-    return "\n".join(json.dumps(block.get("input"), ensure_ascii=False)
-                     for event in _events(text) if event.get("type") == "assistant"
-                     for block in (event.get("message") or {}).get("content") or []
-                     if isinstance(block, dict) and block.get("type") == "tool_use")
+def tool_inputs(text: str) -> list[tuple[str, str]]:
+    """What a claude worker asked its tools for in `text`, without what they answered (a tool's
+    output may list files that someone else changed): (tool, the command for Bash or the input as
+    JSON) per call."""
+    calls = []
+    for event in _events(text):
+        if event.get("type") != "assistant":
+            continue
+        for block in (event.get("message") or {}).get("content") or []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                given = block.get("input") or {}
+                command = given.get("command") if block.get("name") == "Bash" else None
+                calls.append((block.get("name") or "", command if isinstance(command, str)
+                              else json.dumps(given, ensure_ascii=False)))
+    return calls
+
+
+def log_lines(text: str) -> list[tuple[str, str]]:
+    """An engine's log read as calls of an unknown tool, one per line: every mention counts."""
+    return [("", line) for line in text.splitlines()]
 
 
 GIT_HISTORY = re.compile(r"\bgit\b.*\b(commit|reset|rebase|merge|cherry-pick|checkout|switch|pull|am|revert)\b")
@@ -853,21 +866,64 @@ def _inside(path: Path, repo: Path) -> bool:
 REMOVAL = re.compile(r"\b(rm|rmdir|worktree)\b")
 
 
-def removed_by_worker(root: Path, repo: Path, asked: str) -> bool:
+def removed_by_worker(root: Path, repo: Path, asked: list[tuple[str, str]]) -> bool:
     """Whether the worker may have removed `repo`: one of its tool calls removes files or
     worktrees and names the repository."""
     names = (os.path.relpath(repo, root), str(repo))
-    return any(REMOVAL.search(line) and any(n in line for n in names) for line in asked.splitlines())
+    return any(REMOVAL.search(text) and any(n in text for n in names) for _, text in asked)
 
 
-def moved_by_worker(root: Path, repo: Path, asked: str) -> bool:
+def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str]]) -> bool:
     """Whether the worker may have moved HEAD in `repo`, a repository it owns no path in: one of
     its tool calls runs a git command that changes history and names the repository."""
     names = (os.path.relpath(repo, root), str(repo))
-    return any(GIT_HISTORY.search(line) and any(n in line for n in names) for line in asked.splitlines())
+    return any(GIT_HISTORY.search(text) and any(n in text for n in names) for _, text in asked)
 
 
-def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], asked: str,
+READ_TOOLS = ("Read", "Grep", "Glob", "LS", "NotebookRead")
+READ_COMMANDS = {"cat", "head", "tail", "less", "grep", "rg", "egrep", "fgrep", "ls", "stat", "wc",
+                 "file", "diff", "cmp", "sort", "uniq", "cut", "awk", "sed", "find", "echo", "printf",
+                 "md5", "md5sum", "shasum", "sha1sum", "sha256sum", "jq", "tree", "realpath", "test",
+                 "cd"}
+READ_GIT = {"diff", "log", "show", "status", "blame", "ls-files", "rev-parse", "cat-file", "grep",
+            "shortlog", "describe"}
+
+
+def _segment_reads(segment: str) -> bool:
+    """Whether one simple shell command only reads: a known reading command, without a redirect
+    into a file or an in-place flag."""
+    if ">" in segment:
+        return False
+    words = segment.split()
+    while words and re.match(r"^[A-Za-z_]\w*=", words[0]):  # VAR=value before the command
+        words = words[1:]
+    if not words:
+        return True
+    cmd, args = os.path.basename(words[0]), words[1:]
+    if cmd == "git":
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            i += 2 if args[i] in ("-C", "-c") else 1
+        return i < len(args) and args[i] in READ_GIT
+    if cmd in ("sed", "perl", "awk") and any(a.startswith("-i") or a == "inplace" for a in args):
+        return False
+    if cmd == "find" and any(a in ("-delete", "-exec", "-execdir", "-ok", "-okdir") for a in args):
+        return False
+    return cmd in READ_COMMANDS
+
+
+def _only_reads(tool: str, text: str, names: set[str]) -> bool:
+    """Whether a call that names one of `names` only reads it: a reading tool, or a shell command
+    each of whose parts that names it only reads."""
+    if tool in READ_TOOLS:
+        return True
+    if tool != "Bash":
+        return False
+    parts = re.split(r"&&|\|\||;|\||\n", text)
+    return all(_segment_reads(part) for part in parts if any(n in part for n in names))
+
+
+def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], asked: list[tuple[str, str]],
               shared: list[str] = ()) -> bool:
     """Whether a file changed outside owns is the worker's doing: it lies in a repository the card
     owns paths in (outside the project's `shared` paths), or what the worker asked for names it.
@@ -882,7 +938,7 @@ def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], a
     if any(inside(repo) for repo in own_repos) and not any(owned(path, s) for s in shared):
         return True
     names = {path, str(full)} | {os.path.relpath(full, repo) for repo in repos if inside(repo)}
-    return any(name in asked for name in names)
+    return any(any(n in text for n in names) and not _only_reads(tool, text, names) for tool, text in asked)
 
 
 def _events(text: str):

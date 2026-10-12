@@ -330,7 +330,8 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
   HEAD bị đổi thì card `failed`. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo. Ở đó các
   ticket và phiên khác làm song song, nên file đổi ở repo mà card không sở hữu đường dẫn nào chỉ
   tính cho worker khi chính lệnh hoặc lần sửa của worker nhắc tới nó (với claude chỉ đọc input
-  của tool, không đọc output). Còn lại thì tóm tắt ghi `changed meanwhile … not by this worker`
+  của tool, không đọc output; lệnh chỉ đọc như Read/Grep, `cat`, `stat`, `git diff`, `sed` không
+  `-i` không tính). Còn lại thì tóm tắt ghi `changed meanwhile … not by this worker`
   và card không fail. HEAD cũng vậy: HEAD đổi ở repo đó chỉ tính cho worker khi một lệnh của nó
   vừa chạy git commit/reset/rebase/checkout/… vừa nhắc tới repo; không thì ghi `HEAD moved
   meanwhile`. Worktree bị xoá trong lúc card chạy thì ghi `removed meanwhile`; chỉ fail khi đó là
