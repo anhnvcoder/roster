@@ -640,7 +640,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     fields = {"status": status, "updated": card.now_utc()}
     if status == "blocked":
         fields["attempts"] = attempts_of(job.meta)
-    if tree_before and tree_after:  # the card's change from its first run to its latest
+    # the card's change from its first run to its latest; a card whose first run recorded no
+    # trees (it ended early) keeps none, and its reviewers read the uncommitted change instead
+    if tree_before and tree_after and (job.meta.get("base_tree") or attempts_of(job.meta) == 0):
         if not job.meta.get("base_tree"):
             fields["base_tree"] = tree_before
         fields["head_tree"] = tree_after

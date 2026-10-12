@@ -93,6 +93,11 @@ class GateTest(RunnerBase):
         self.assertNotEqual(meta["base_tree"], meta["head_tree"])
         self.run_card("done")  # a later run keeps where the card started
         self.assertEqual(self.meta()["base_tree"], meta["base_tree"])
+
+    def test_a_card_whose_first_run_left_no_trees_gets_none_later(self):
+        self.card.write_text(self.card.read_text().replace("attempts: 0", "attempts: 1"))
+        self.run_card("done")
+        self.assertNotIn("base_tree", self.meta())  # a later base would hide the first run's change
         staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=self.w.project,
                                 capture_output=True, text=True).stdout
         self.assertEqual(staged, "")  # the trees were built without touching the real index
