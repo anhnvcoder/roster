@@ -328,7 +328,9 @@ nhau bằng `after:`. File sinh ra trong lúc chạy (cache, log, coverage) ph�
   ticket và phiên khác làm song song, nên file đổi ở repo mà card không sở hữu đường dẫn nào chỉ
   tính cho worker khi chính lệnh hoặc lần sửa của worker nhắc tới nó (với claude chỉ đọc input
   của tool, không đọc output). Còn lại thì tóm tắt ghi `changed meanwhile … not by this worker`
-  và card không fail.
+  và card không fail. HEAD cũng vậy: HEAD đổi ở repo đó chỉ tính cho worker khi một lệnh của nó
+  vừa chạy git commit/reset/rebase/checkout/… vừa nhắc tới repo; không thì ghi `HEAD moved
+  meanwhile`.
 - **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh
   con treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng
   worker.

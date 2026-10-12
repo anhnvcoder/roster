@@ -100,6 +100,14 @@ if scenario == "ws-meanwhile":  # another session edits its own repository while
     print(json.dumps({"type": "user", "message": {"content": [
         {"type": "tool_result", "content": " M repo-b/b.txt"}]}}))  # seen in a tool's output only
     Path("repo-b/b.txt").write_text("someone else\n")
+if scenario in ("ws-commit-b", "ws-commit-meanwhile"):  # a commit in a repository it owns nothing in
+    import subprocess
+    if scenario == "ws-commit-b":  # by the worker: its tool call says so
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": {"command": "git -C repo-b commit -qam w"}}]}}))
+    Path("repo-b/b.txt").write_text("committed\n")
+    subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
+                   cwd="repo-b", check=True)
 if scenario == "ws-commit":
     import subprocess
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
@@ -707,6 +715,18 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("HEAD MOVED", out)
         self.assertIn("(repo-a HEAD ", card.read(self.card)[1])
+
+    def test_a_commit_in_another_repository_counts_when_the_worker_ran_it(self):
+        code, out = self.run_card("ws-commit-b")
+        self.assertEqual(code, 1)
+        self.assertIn("HEAD MOVED", out)
+        self.assertIn("(repo-b HEAD ", card.read(self.card)[1])
+
+    def test_a_commit_someone_else_made_in_another_repository_is_not_the_workers(self):
+        code, out = self.run_card("ws-commit-meanwhile")
+        self.assertEqual(code, 0, out)
+        self.assertIn("· HEAD moved meanwhile, not by this worker: repo-b", out)
+        self.assertNotIn("HEAD MOVED", out)
 
     def test_folder_without_any_repository_is_unchecked(self):
         for name in ("repo-a", "repo-b"):

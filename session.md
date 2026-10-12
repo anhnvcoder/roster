@@ -144,9 +144,10 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
 - The summary says `OUTSIDE owns` or `HEAD MOVED`, or a reviewer returns `changes-requested` for
   the second time on the same work. Before a second fix round, check whether the failure repeats
   the first one; if it does, stop and ask instead of spending the round.
-  In a folder of repositories roster leaves out changes in other repositories that the worker
-  never named (the summary lists them as `changed meanwhile`); otherwise it cannot tell who
-  changed a file outside `owns`, so look at the change first:
+  In a folder of repositories roster leaves out changes and commits in other repositories that
+  the worker never named (the summary lists them as `changed meanwhile` or `HEAD moved
+  meanwhile`); otherwise it cannot tell who changed a file outside `owns`, so look at the change
+  first:
   - the user (or you) changed it during the run: the card's work stands;
   - the card's own Goal asked for it and the plan left the path out of `owns` (a command the card
     runs writes `.env`, generated code): add the path to the card's `owns` with a line under

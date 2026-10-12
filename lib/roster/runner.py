@@ -580,13 +580,14 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     # what the cards running alongside changed under their own owns is theirs, not this card's
     others = active.alongside(root, entry, wall_start, time.time())
     outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root)
-    meanwhile = []
+    # in a folder of repositories other tickets and sessions work beside the card: what changed
+    # in a repository it owns no path in is its doing only when what it asked its tools names it
+    engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
+    segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
+    asked = tool_inputs(segment) if engines_used == {"claude"} else segment
+    own_repos = owned_repos(root, owns)
+    meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked)]
     if outside:
-        engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
-        segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
-        asked = tool_inputs(segment) if engines_used == {"claude"} else segment
-        own_repos = owned_repos(root, owns)
-        meanwhile = [p for p in outside if not by_worker(root, p, repos, own_repos, asked)]
         outside = [p for p in outside if p not in meanwhile]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
@@ -601,6 +602,11 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         owns_note += (f" · changed meanwhile in other repositories, not by this worker: "
                       f"{', '.join(meanwhile[:3])}{f' and {len(meanwhile) - 3} more' if len(meanwhile) > 3 else ''}")
     moved = [repo for repo in repos if head_after[repo] != head_before[repo]]
+    moved_meanwhile = [repo for repo in moved if repo not in own_repos and not moved_by_worker(root, repo, asked)]
+    moved = [repo for repo in moved if repo not in moved_meanwhile]
+    if moved_meanwhile:
+        owns_note += (f" · HEAD moved meanwhile, not by this worker: "
+                      f"{', '.join(os.path.relpath(repo, root) for repo in moved_meanwhile)}")
     if moved:
         where = "; ".join(
             ("" if repo == root else f"{os.path.relpath(repo, root)} ")
@@ -797,6 +803,16 @@ def tool_inputs(text: str) -> str:
                      for event in _events(text) if event.get("type") == "assistant"
                      for block in (event.get("message") or {}).get("content") or []
                      if isinstance(block, dict) and block.get("type") == "tool_use")
+
+
+GIT_HISTORY = re.compile(r"\bgit\b.*\b(commit|reset|rebase|merge|cherry-pick|checkout|switch|pull|am|revert)\b")
+
+
+def moved_by_worker(root: Path, repo: Path, asked: str) -> bool:
+    """Whether the worker may have moved HEAD in `repo`, a repository it owns no path in: one of
+    its tool calls runs a git command that changes history and names the repository."""
+    names = (os.path.relpath(repo, root), str(repo))
+    return any(GIT_HISTORY.search(line) and any(n in line for n in names) for line in asked.splitlines())
 
 
 def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], asked: str) -> bool:
