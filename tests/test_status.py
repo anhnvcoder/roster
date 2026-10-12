@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 from datetime import datetime, timezone
 import tempfile
@@ -124,6 +125,16 @@ class ChangedAfterRunTest(unittest.TestCase):
         (self.root / ".roster" / "active" / "r3--D-2.json").write_text(json.dumps(
             {"card": ".roster/runs/r3/cards/D-2.md", "owns": [], "pid": os.getpid(), "start": 0, "end": None}))
         self.assertEqual(status.changed_after_run(self.root, self.run_dir), [])
+
+    def test_a_folder_of_repositories_looks_only_where_the_run_owns(self):
+        shutil.rmtree(self.root / ".git")
+        for name in ("app-2525", "app-2548", "plans"):  # the run's worktree, another ticket's, task records
+            subprocess.run(["git", "init", "-q", name], cwd=self.root, check=True)
+        for rel in ("app-2525/src/after.go", "app-2548/after.go", "plans/smoke.ts", "plans/plan.md"):
+            self.touch(rel, self.ended + 120)
+        dev = self.run_dir / "cards" / "D-1.md"
+        dev.write_text(dev.read_text().replace("owns: []", "owns:\n  - app-2525/src/\n  - plans/smoke.ts"))
+        self.assertEqual(status.changed_after_run(self.root, self.run_dir), ["app-2525/src/after.go", "plans/smoke.ts"])
 
 
 class RunIndexTest(unittest.TestCase):

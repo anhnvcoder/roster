@@ -24,13 +24,11 @@ def owned_diff(root: Path, owns: list[str], trees: tuple[str, str] | None = None
     """The change under the owned paths: between the card's own trees (`base_tree`, `head_tree`:
     its change alone, not what earlier cards left there), else everything uncommitted (`git diff
     HEAD` plus new untracked files)."""
-    parts = []
     if trees:
-        paths = [o.removeprefix("./") for o in owns]
-        diff = subprocess.run(["git", "diff", "--no-color", trees[0], trees[1], "--", *paths], cwd=root,
-                              capture_output=True, text=True)
-        if diff.returncode == 0:
-            return _cut(diff.stdout)
+        own = _own_diff(root, owns, runner.tree_pairs(trees[0]), runner.tree_pairs(trees[1]))
+        if own is not None:
+            return _cut(own)
+    parts = []
     for repo in runner.git_repos(root, owns):
         paths = [os.path.relpath(root / o, repo) for o in owns]
         paths = [p for p in paths if not p.startswith("..")]
@@ -46,6 +44,28 @@ def owned_diff(root: Path, owns: list[str], trees: tuple[str, str] | None = None
             text = (repo / name).read_text(encoding="utf-8", errors="replace")
             parts.append(f"new file: {os.path.relpath(repo / name, root)}\n{text}")
     return _cut("\n".join(parts))
+
+
+def _own_diff(root: Path, owns: list[str], base: dict[str, str], head: dict[str, str]) -> str | None:
+    """`git diff base head` under the owned paths in each repository the trees were taken in,
+    paths shown from `root`; None when the trees do not match or git cannot diff them."""
+    if base.keys() != head.keys():
+        return None
+    parts = []
+    for where, start in base.items():
+        repo = root / where
+        paths = [os.path.relpath(root / o.removeprefix("./"), repo) for o in owns]
+        paths = [p for p in paths if not p.startswith("..")]
+        if not paths:
+            continue
+        prefix = "" if where == "." else f"{where}/"
+        diff = subprocess.run(["git", "diff", "--no-color", f"--src-prefix=a/{prefix}",
+                               f"--dst-prefix=b/{prefix}", start, head[where], "--", *paths],
+                              cwd=repo, capture_output=True, text=True)
+        if diff.returncode != 0:
+            return None
+        parts.append(diff.stdout)
+    return "".join(parts)
 
 
 def _cut(state: str) -> str:

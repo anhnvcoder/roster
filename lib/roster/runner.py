@@ -506,8 +506,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
     # a planned card's own change, kept apart from what earlier cards left in the same paths
-    trees = job.role in PLANNED_ROLES and len(repos) == 1
-    tree_before = worktree_tree(repos[0]) if trees else None
+    tree_repos = owned_repos(root, owns) if job.role in PLANNED_ROLES else []
+    tree_before = trees_of(root, tree_repos)
     started = time.monotonic()
     r, cmd, hops, reason, stopped = job.resolved, job.cmd, [], None, False
     log_start = paths.log.stat().st_size if paths.log.is_file() else 0
@@ -556,7 +556,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         r, (cmd, env) = nxt, plan
     seconds = time.monotonic() - started
     after, head_after = snapshot(root, repos), heads_of(repos)
-    tree_after = worktree_tree(repos[0]) if trees else None
+    tree_after = trees_of(root, tree_repos)
 
     meta, _ = card.read(job.card_path)
     status = meta.get("status")
@@ -618,7 +618,18 @@ def git_repos(root: Path, owns: list[str]) -> list[Path]:
     top = _toplevel(root)
     if top:
         return [top]
-    found = {p.resolve() for p in root.iterdir() if (p / ".git").exists()}
+    return sorted({p.resolve() for p in root.iterdir() if (p / ".git").exists()} | _owned_in(root, owns))
+
+
+def owned_repos(root: Path, owns: list[str]) -> list[Path]:
+    """The repositories the owned paths lie in: the one `root` lies in, or in a folder of
+    repositories each one an owned path lies in."""
+    top = _toplevel(root)
+    return [top] if top else sorted(_owned_in(root, owns))
+
+
+def _owned_in(root: Path, owns: list[str]) -> set[Path]:
+    found = set()
     for pattern in owns:
         base = root / pattern.split("*")[0]
         while not base.is_dir():
@@ -626,7 +637,7 @@ def git_repos(root: Path, owns: list[str]) -> list[Path]:
         top = _toplevel(base) if base != root else None
         if top:
             found.add(top)
-    return sorted(found)
+    return found
 
 
 def heads_of(repos: list[Path]) -> dict[Path, str]:
@@ -673,6 +684,25 @@ def worktree_tree(repo: Path) -> str | None:
             if proc.returncode != 0:
                 return None
         return proc.stdout.strip() or None
+
+
+def trees_of(root: Path, repos: list[Path]) -> str | None:
+    """The working trees of `repos` for a card's frontmatter: the tree id when `root` lies in one
+    repository, else `<repository>=<tree id>` for each, space-separated. None when there is no
+    repository or git cannot build a tree."""
+    workspace = _toplevel(root) is None
+    pairs = []
+    for repo in repos:
+        tree = worktree_tree(repo)
+        if tree is None:
+            return None
+        pairs.append(f"{os.path.relpath(repo, root)}={tree}" if workspace else tree)
+    return " ".join(pairs) or None
+
+
+def tree_pairs(value: str) -> dict[str, str]:
+    """`trees_of`'s value as {repository relative to the root: tree id}, "." for the one repository."""
+    return dict(p.split("=", 1) if "=" in p else (".", p) for p in value.split())
 
 
 def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:

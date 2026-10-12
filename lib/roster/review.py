@@ -236,8 +236,9 @@ Paths under review:
 - `{dev_path}` (the dev card: what was asked, and its Result)
 - the diff of this card's own change: `git diff <base_tree> <head_tree> -- <paths above>`, with
   the two tree ids from the dev card's frontmatter (earlier cards may have changed the same
-  paths; that is not this card's change). A dev card without them: `git diff` of the paths
-  above, plus any new files there
+  paths; that is not this card's change). In a folder of repositories they read
+  `<repository>=<tree id>`: run the diff inside each repository, on the paths that lie in it.
+  A dev card without them: `git diff` of the paths above, plus any new files there
 
 ## Edge cases
 - Changes outside these paths are findings, not part of the work.

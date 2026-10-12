@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import card, cli, config, runner
+from roster import card, cli, config, gate, runner
 from tests.test_config import World
 
 # A stand-in for `claude -p`: it finds the card in its last argument and plays the scenario
@@ -647,6 +647,18 @@ class WorkspaceTest(unittest.TestCase):
         code, out = self.run_card("ws")
         self.assertEqual(code, 0, out)
         self.assertIn("→ done · reply ok · owns ok", out)
+
+    def test_the_cards_own_change_is_kept_per_repository(self):
+        root = self.w.project
+        (root / "repo-a" / "src" / "earlier.py").write_text("left by an earlier card\n")
+        self.run_card("ws")
+        meta = card.read(self.card)[0]
+        self.assertRegex(meta["base_tree"], r"^repo-a=[0-9a-f]{40}$")  # repo-b holds nothing it owns
+        self.assertNotEqual(meta["base_tree"], meta["head_tree"])
+        diff = gate.owned_diff(root, meta["owns"], (meta["base_tree"], meta["head_tree"]))
+        self.assertIn("--- a/repo-a/src/a.py\n+++ b/repo-a/src/a.py", diff)
+        self.assertIn("-original\n+changed", diff)
+        self.assertNotIn("earlier", diff)
 
     def test_change_in_another_repository_is_outside_owns(self):
         code, out = self.run_card("ws-outside")

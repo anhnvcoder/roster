@@ -243,12 +243,16 @@ def last_card_end(root: Path, run_dir: Path) -> float | None:
 
 def changed_after_run(root: Path, run_dir: Path) -> list[str]:
     """Uncommitted files changed after the run's last card ended: work that no card did and no
-    review saw (roster's own files left out). Nothing while a card of the run still runs."""
+    review saw (roster's own files left out). The whole repository when the project is one; in a
+    folder of repositories, which other tickets and task records share, only the paths the run's
+    cards own. Nothing while a card of the run still runs."""
     end = last_card_end(root, run_dir)
     if end is None:
         return []
+    owns = [o for p in sorted((run_dir / "cards").glob("*.md")) for o in card.read(p)[0].get("owns") or []]
+    whole = bool(runner.owned_repos(root, []))  # the repository the root lies in, if it does
     late = []
-    for repo in runner.git_repos(root, []):
+    for repo in runner.owned_repos(root, owns):
         try:
             paths = runner.status_paths(repo)
         except subprocess.CalledProcessError:
@@ -256,6 +260,8 @@ def changed_after_run(root: Path, run_dir: Path) -> list[str]:
         for path in paths:
             rel = os.path.relpath(path, root)
             if rel.startswith(".roster/") or rel == ".roster.json":
+                continue
+            if not whole and not any(runner.owned(rel, o) for o in owns):
                 continue
             if path.is_file() and path.stat().st_mtime > end + 2:  # the log's times are whole seconds
                 late.append(rel)

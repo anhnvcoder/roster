@@ -105,7 +105,8 @@ Anh: "dùng roster cho …"
 Trong lúc một run đang chạy, phiên chính không tự sửa code, cấu hình hay tài liệu của sản phẩm, kể
 cả sửa nhỏ: mọi thay đổi đi qua card và review (nhiều sửa nhỏ gom chung một card). `roster status`
 liệt kê file chưa commit bị sửa sau khi card cuối của run kết thúc, tức là không card nào làm và
-không ai review.
+không ai review. Ở thư mục nhiều repo, nơi các ticket khác và ghi chép công việc dùng chung repo, nó
+chỉ xét các đường dẫn mà card của run sở hữu.
 
 Phiên chính nạp `session.md` một lần lúc mở phiên. Khi file đổi sau khi một run đã bắt đầu,
 `roster run`/`review`/`status` của run đó in một dòng nhắc đọc lại (mỗi lần đổi nhắc một lần).
@@ -251,7 +252,8 @@ roster tự lo những gì code làm được:
 - **Diff riêng của card:** card dev chụp cây thư mục làm việc trước lần chạy đầu và sau lần chạy
   mới nhất (`base_tree`, `head_tree`, dựng bằng index tạm, không đụng index thật hay HEAD). Gate và
   reviewer dùng `git diff <base_tree> <head_tree> -- <owns>`, nên card sau không bị tính cả thay đổi
-  card trước để lại ở cùng đường dẫn.
+  card trước để lại ở cùng đường dẫn. Ở thư mục chứa nhiều repo (Acme), mỗi repo mà `owns` nằm
+  trong có một cặp, ghi dạng `<repo>=<tree id>`.
 - **Giới hạn:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Lần chạy dừng
   `blocked` (để hỏi) không tính, và lần sau giữ nguyên hạng.
 - **Vòng sửa:** nếu review mới nhất yêu cầu sửa, roster chép phát hiện vào card thành mục
