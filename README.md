@@ -363,7 +363,9 @@ của run < cờ dòng lệnh. Dict trộn theo từng khoá; giá trị khác (
 
 **`.roster.json` của project** thường chỉ có: `allow_providers`; `sandbox: false` nếu công cụ của
 project bị sandbox chặn; `profile` nếu muốn ghim; `profiles` riêng (ví dụ `company-hands`); câu hỏi
-gate riêng; mô tả hạng riêng. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được
+gate riêng; mô tả hạng riêng; `shared` là các đường dẫn mà phiên khác cũng sửa trong lúc card chạy
+(Acme: `["plans/"]`, ghi chép của mọi ticket), nơi thay đổi ngoài `owns` chỉ tính cho worker khi
+chính nó nhắc tới file. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được
 thay đổi của `roster.json` sau này.
 
 | Engine | Chạy | Dùng với |

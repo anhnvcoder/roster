@@ -108,6 +108,10 @@ if scenario in ("ws-commit-b", "ws-commit-meanwhile"):  # a commit in a reposito
     Path("repo-b/b.txt").write_text("committed\n")
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
                    cwd="repo-b", check=True)
+if scenario == "ws-notes":  # another session writes its notes in the card's own repository
+    Path("repo-a/notes").mkdir(exist_ok=True)
+    with open("repo-a/notes/other-ticket.md", "a") as fh:
+        fh.write("their notes\n")
 if scenario == "ws-commit":
     import subprocess
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
@@ -715,6 +719,16 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("HEAD MOVED", out)
         self.assertIn("(repo-a HEAD ", card.read(self.card)[1])
+
+    def test_shared_paths_count_only_what_the_worker_named(self):
+        code, out = self.run_card("ws-notes")  # its own repository: strict
+        self.assertEqual(code, 1)
+        self.assertIn("OUTSIDE owns: repo-a/notes/other-ticket.md", out)
+        (self.w.project / ".roster.json").write_text(json.dumps({"shared": ["repo-a/notes/"]}))
+        self.card.write_text(CARD.format(attempts=0).replace("  - src/", "  - repo-a/src/"))
+        code, out = self.run_card("ws-notes")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not by this worker: repo-a/notes/other-ticket.md", out)
 
     def test_a_commit_in_another_repository_counts_when_the_worker_ran_it(self):
         code, out = self.run_card("ws-commit-b")

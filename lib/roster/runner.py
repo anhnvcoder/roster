@@ -105,6 +105,7 @@ class Job:
     cmd: engines.Command
     staffing: str = ""
     tier: str | None = None
+    shared: list[str] = field(default_factory=list)  # paths other sessions change while cards run
 
     @property
     def exhausted(self) -> bool:
@@ -201,7 +202,8 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     cmd = engines.build(r, project=root, card=rel(card_path, root), prompt=prompt,
                         prompt_file=rel(paths.prompt_file, root),
                         last_message=rel(paths.last_message, root))
-    return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd, note, seated)
+    return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd, note, seated,
+               list(cfg.data.get("shared") or []))
 
 
 def show(job: Job, out=print) -> None:
@@ -586,7 +588,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
     asked = tool_inputs(segment) if engines_used == {"claude"} else segment
     own_repos = owned_repos(root, owns)
-    meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked)]
+    meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked, job.shared)]
     if outside:
         outside = [p for p in outside if p not in meanwhile]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
@@ -815,17 +817,19 @@ def moved_by_worker(root: Path, repo: Path, asked: str) -> bool:
     return any(GIT_HISTORY.search(line) and any(n in line for n in names) for line in asked.splitlines())
 
 
-def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], asked: str) -> bool:
+def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], asked: str,
+              shared: list[str] = ()) -> bool:
     """Whether a file changed outside owns is the worker's doing: it lies in a repository the card
-    owns paths in, or what the worker asked for names it. In a folder of repositories other
-    tickets and sessions work beside the card, so a change elsewhere that the worker never named
-    is theirs."""
+    owns paths in (outside the project's `shared` paths), or what the worker asked for names it.
+    In a folder of repositories other tickets and sessions work beside the card, and in `shared`
+    paths (task notes every ticket writes to) beside it too, so a change there that the worker
+    never named is theirs."""
     full = root / path
 
     def inside(repo: Path) -> bool:
         return not os.path.relpath(full, repo).startswith("..")
 
-    if any(inside(repo) for repo in own_repos):
+    if any(inside(repo) for repo in own_repos) and not any(owned(path, s) for s in shared):
         return True
     names = {path, str(full)} | {os.path.relpath(full, repo) for repo in repos if inside(repo)}
     return any(name in asked for name in names)
