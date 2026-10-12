@@ -177,9 +177,11 @@ contradict each other. A problem inside one card is a finding too.
 Work in two passes:
 1. With fresh eyes: form your own view first, without reading the cards' reviews (`*{sep}review.md`)
    or their "## Fix round" sections. The session that runs you drops what those already reported.
-2. Then read those reviews and fix rounds for one question only: was each fixed problem fixed
+2. Then read those reviews and fix rounds for two questions only. Was each fixed problem fixed
    everywhere it occurs, including in other cards' code? A fix made in one card and missing from
-   the same pattern in another is a finding.
+   the same pattern in another is a finding. Does each finding left unfixed (most often a P2)
+   carry the severity your table gives it? One that is really a security hole, data loss or a
+   departure from the spec is a finding again, at its true severity, saying it was rated lower.
 
 Paths under review (every card's `owns`):
 {scope}

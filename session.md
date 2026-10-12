@@ -64,7 +64,8 @@ until you report it.
    the cards (contracts between parts, code that departs from the decisions, flows that cross
    cards, work no card owned) and writes `<lead id>.final-review.md`. It forms its own view before
    reading the cards' reviews, then reads them only to check each fix was made everywhere it
-   applies; drop what those reviews already reported before you act on it. Its P0/P1 findings are
+   applies and that each finding left unfixed has its true severity; drop what those reviews
+   already reported before you act on it, unless it now names a higher severity. Its P0/P1 findings are
    always fixed: in the run's one follow-up card, with the P2s you choose to fix, or, if that card
    already ran, in one more card for them alone. That card is reviewed as usual; the final review
    is not run again. The plan's final check card proves the code as it ends up: when code changes

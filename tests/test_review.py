@@ -254,7 +254,8 @@ class ReviewCommandTest(RunnerBase):
         self.assertNotIn("D-1.review.md", body)  # the reviews are not part of what it reads first
         self.assertIn("what falls between the cards", body)
         self.assertIn("form your own view first, without reading the cards' reviews", body)
-        self.assertIn("was each fixed problem fixed\n   everywhere it occurs", body)
+        self.assertIn("Was each fixed problem fixed\n   everywhere it occurs", body)
+        self.assertIn("Does each finding left unfixed (most often a P2)\n   carry the severity", body)
         # a second final review is a new round of the same card
         self.roster("review", str(self.card), "--final")
         self.assertEqual(card.read(self.card.with_name("T-1.final-review.md"))[0]["attempts"], "2")
