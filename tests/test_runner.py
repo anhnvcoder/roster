@@ -812,7 +812,8 @@ class WorkspaceTest(unittest.TestCase):
         for segment, reads in (("cat plans/x.md", True), ("sed -n 1,5p x.md", True), ("sed -i s/a/b/ x.md", False),
                                ("echo hi > x.md", False), ("git -C plans log -- x.md", True),
                                ("git -C plans checkout -- x.md", False), ("LC_ALL=C grep a x.md", True),
-                               ("find . -name x.md -delete", False), ("python3 fix.py x.md", False)):
+                               ("find . -name x.md -delete", False), ("python3 fix.py x.md", False),
+                               ('grep -n "a\\|b\\|c" x.md | head -40', True), ("cat x.md 2>&1 > /dev/null", True)):
             self.assertEqual(runner._segment_reads(segment), reads, segment)
 
     def test_a_commit_someone_else_made_in_another_repository_is_not_the_workers(self):

@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -897,12 +898,44 @@ READ_GIT = {"diff", "log", "show", "status", "blame", "ls-files", "rev-parse", "
             "for-each-ref", "diff-tree", "diff-files", "diff-index", "name-rev"}
 
 
-def _segment_reads(segment: str) -> bool:
+SHELL_SEPARATORS = {"|", "||", "&&", ";", "&", "(", ")", ";;", "|&"}
+
+
+def _shell_commands(text: str) -> list[list[str]]:
+    """The simple commands of a shell script, as words with quotes resolved: split at pipes, `&&`,
+    `;` and newlines, but not at those characters inside quotes. A line shell syntax cannot read
+    (a heredoc's prose) stays one opaque command."""
+    commands = []
+    for line in text.split("\n"):
+        try:
+            lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+            lexer.whitespace_split = True
+            tokens = list(lexer)
+        except ValueError:
+            commands.append([line])
+            continue
+        words = []
+        for token in tokens:
+            if token in SHELL_SEPARATORS:
+                if words:
+                    commands.append(words)
+                words = []
+            else:
+                words.append(token)
+        if words:
+            commands.append(words)
+    return commands
+
+
+def _command_reads(words: list[str]) -> bool:
     """Whether one simple shell command only reads: a known reading command, without a redirect
     into a file or an in-place flag."""
-    if ">" in segment:
-        return False
-    words = segment.split()
+    for i, word in enumerate(words):  # `> file` writes; `2>&1` and `> /dev/null` do not
+        if ">" in word and word.strip("0123456789") in (">", ">>", ">|", "&>", "&>>"):
+            target = words[i + 1] if i + 1 < len(words) else ""
+            if target != "/dev/null":
+                return False
+    words = [w for w in words if not (">" in w or w == "/dev/null" or w.isdigit())]
     while words and re.match(r"^[A-Za-z_]\w*=", words[0]):  # VAR=value before the command
         words = words[1:]
     if not words:
@@ -920,6 +953,11 @@ def _segment_reads(segment: str) -> bool:
     return cmd in READ_COMMANDS
 
 
+def _segment_reads(segment: str) -> bool:
+    """Whether every simple command in a piece of shell only reads."""
+    return all(_command_reads(words) for words in _shell_commands(segment))
+
+
 def _only_reads(tool: str, text: str, names: set[str]) -> bool:
     """Whether a call that names one of `names` only reads it: a reading tool, or a shell command
     each of whose parts that names it only reads."""
@@ -927,8 +965,8 @@ def _only_reads(tool: str, text: str, names: set[str]) -> bool:
         return True
     if tool != "Bash":
         return False
-    parts = re.split(r"&&|\|\||;|\||\n", text)
-    return all(_segment_reads(part) for part in parts if any(n in part for n in names))
+    return all(_command_reads(words) for words in _shell_commands(text)
+               if any(n in " ".join(words) for n in names))
 
 
 def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],
