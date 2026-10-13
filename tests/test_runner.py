@@ -106,6 +106,15 @@ if scenario == "ws-note-meanwhile":  # its own card names a file another session
         {"type": "tool_use", "name": "Edit", "input": {"file_path": str(card.resolve()),
          "old_string": "## Result", "new_string": "## Result\nrepo-b/b.txt changed, not by the card"}}]}}))
     Path("repo-b/b.txt").write_text("someone else\n")
+if scenario in ("ws-late-note", "ws-early-script"):  # a script that names a file another session changed
+    import datetime, time
+    Path("repo-b/b.txt").write_text("someone else\n")
+    changed = time.time() - 30
+    os.utime("repo-b/b.txt", (changed, changed))
+    when = changed + 20 if scenario == "ws-late-note" else changed - 20  # after the change, or before it
+    print(json.dumps({"type": "assistant", "timestamp": datetime.datetime.fromtimestamp(
+        when, datetime.timezone.utc).isoformat().replace("+00:00", "Z"), "message": {"content": [
+        {"type": "tool_use", "name": "Bash", "input": {"command": "python3 - <<'EOF'\nnote = 'repo-b/b.txt is not mine'\nEOF"}}]}}))
 if scenario == "ws-meanwhile":  # another session edits its own repository while the card runs
     print(json.dumps({"type": "user", "message": {"content": [
         {"type": "tool_result", "content": " M repo-b/b.txt"}]}}))  # seen in a tool's output only
@@ -788,6 +797,16 @@ class WorkspaceTest(unittest.TestCase):
         code, out = self.run_card("ws-note-meanwhile")
         self.assertEqual(code, 0, out)
         self.assertIn("not by this worker: repo-b/b.txt", out)
+
+    def test_a_call_made_after_the_files_last_change_did_not_make_it(self):
+        code, out = self.run_card("ws-late-note")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not by this worker: repo-b/b.txt", out)
+
+    def test_a_script_that_names_the_file_before_it_changed_may_have_changed_it(self):
+        code, out = self.run_card("ws-early-script")
+        self.assertEqual(code, 1, out)
+        self.assertIn("OUTSIDE owns: repo-b/b.txt", out)
 
     def test_a_shell_command_reads_only_without_a_redirect_or_in_place_flag(self):
         for segment, reads in (("cat plans/x.md", True), ("sed -n 1,5p x.md", True), ("sed -i s/a/b/ x.md", False),

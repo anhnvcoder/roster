@@ -7,6 +7,7 @@ the card is the result.
 """
 from __future__ import annotations
 
+import datetime as dt
 import functools
 import hashlib
 import json
@@ -834,28 +835,32 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
                   if p != card_rel and not p.startswith(".roster/") and not any(owned(p, o) for o in owns))
 
 
-def tool_inputs(text: str) -> list[tuple[str, str]]:
+def tool_inputs(text: str) -> list[tuple[str, str, float | None]]:
     """What a claude worker asked its tools for in `text`, without what they answered (a tool's
-    output may list files that someone else changed): (tool, what it acts on) per call — the
-    command for Bash, the path of the file for a tool that edits one (not the text it writes:
-    a review may name a file it only looked at), else the input as JSON."""
+    output may list files that someone else changed): (tool, what it acts on, when it was asked)
+    per call — the command for Bash, the path of the file for a tool that edits one (not the text
+    it writes: a review may name a file it only looked at), else the input as JSON."""
     calls = []
     for event in _events(text):
         if event.get("type") != "assistant":
             continue
+        try:
+            when = dt.datetime.fromisoformat(str(event.get("timestamp")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            when = None
         for block in (event.get("message") or {}).get("content") or []:
             if isinstance(block, dict) and block.get("type") == "tool_use":
                 given = block.get("input") or {}
                 target = given.get("command") if block.get("name") == "Bash" else (
                     given.get("file_path") or given.get("notebook_path"))
                 calls.append((block.get("name") or "", target if isinstance(target, str)
-                              else json.dumps(given, ensure_ascii=False)))
+                              else json.dumps(given, ensure_ascii=False), when))
     return calls
 
 
-def log_lines(text: str) -> list[tuple[str, str]]:
+def log_lines(text: str) -> list[tuple[str, str, float | None]]:
     """An engine's log read as calls of an unknown tool, one per line: every mention counts."""
-    return [("", line) for line in text.splitlines()]
+    return [("", line, None) for line in text.splitlines()]
 
 
 GIT_HISTORY = re.compile(r"\bgit\b.*\b(commit|reset|rebase|merge|cherry-pick|checkout|switch|pull|am|revert)\b")
@@ -868,18 +873,18 @@ def _inside(path: Path, repo: Path) -> bool:
 REMOVAL = re.compile(r"\b(rm|rmdir|worktree)\b")
 
 
-def removed_by_worker(root: Path, repo: Path, asked: list[tuple[str, str]]) -> bool:
+def removed_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float | None]]) -> bool:
     """Whether the worker may have removed `repo`: one of its tool calls removes files or
     worktrees and names the repository."""
     names = (os.path.relpath(repo, root), str(repo))
-    return any(REMOVAL.search(text) and any(n in text for n in names) for _, text in asked)
+    return any(REMOVAL.search(text) and any(n in text for n in names) for _, text, _ in asked)
 
 
-def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str]]) -> bool:
+def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float | None]]) -> bool:
     """Whether the worker may have moved HEAD in `repo`, a repository it owns no path in: one of
     its tool calls runs a git command that changes history and names the repository."""
     names = (os.path.relpath(repo, root), str(repo))
-    return any(GIT_HISTORY.search(text) and any(n in text for n in names) for _, text in asked)
+    return any(GIT_HISTORY.search(text) and any(n in text for n in names) for _, text, _ in asked)
 
 
 READ_TOOLS = ("Read", "Grep", "Glob", "LS", "NotebookRead")
@@ -888,7 +893,8 @@ READ_COMMANDS = {"cat", "head", "tail", "less", "grep", "rg", "egrep", "fgrep", 
                  "md5", "md5sum", "shasum", "sha1sum", "sha256sum", "jq", "tree", "realpath", "test",
                  "cd"}
 READ_GIT = {"diff", "log", "show", "status", "blame", "ls-files", "rev-parse", "cat-file", "grep",
-            "shortlog", "describe"}
+            "shortlog", "describe", "hash-object", "ls-tree", "rev-list", "merge-base", "show-ref",
+            "for-each-ref", "diff-tree", "diff-files", "diff-index", "name-rev"}
 
 
 def _segment_reads(segment: str) -> bool:
@@ -925,7 +931,8 @@ def _only_reads(tool: str, text: str, names: set[str]) -> bool:
     return all(_segment_reads(part) for part in parts if any(n in part for n in names))
 
 
-def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], asked: list[tuple[str, str]],
+def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],
+              asked: list[tuple[str, str, float | None]],
               shared: list[str] = ()) -> bool:
     """Whether a file changed outside owns is the worker's doing: it lies in a repository the card
     owns paths in (outside the project's `shared` paths), or what the worker asked for names it.
@@ -940,7 +947,14 @@ def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path], a
     if any(inside(repo) for repo in own_repos) and not any(owned(path, s) for s in shared):
         return True
     names = {path, str(full)} | {os.path.relpath(full, repo) for repo in repos if inside(repo)}
-    return any(any(n in text for n in names) and not _only_reads(tool, text, names) for tool, text in asked)
+    try:
+        changed_at = full.stat().st_mtime
+    except OSError:  # deleted: when is unknown
+        changed_at = None
+    # a call made after the file's last change cannot have made it
+    return any(any(n in text for n in names) and not _only_reads(tool, text, names)
+               and (when is None or changed_at is None or when <= changed_at + 1)
+               for tool, text, when in asked)
 
 
 def _events(text: str):
