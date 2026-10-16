@@ -72,7 +72,7 @@ Anh: "dùng roster cho …"
 ⑤ reviewer security  Opus 5.5 xhigh          Sol 6.1 xhigh
            judgment  Opus 5.5 high           Sol 6.1 high
            pattern   Sonnet 5.5 high         Sol 6.1 medium
-                     + reviewer của profile khác khi anh bảo (--also <profile>), chạy song song
+                     + reviewer của profile khác khi anh bảo (--also <profile>), chạy lần lượt
  │
  ├─ approve ─────────────────────────────────▶ ⑦
  ▼  changes-requested
@@ -276,7 +276,7 @@ roster tự lo những gì code làm được:
 Review lần sau của cùng card chuyển kết quả cũ xuống mục `## Previous review`, và reviewer nói từng
 phát hiện cũ đã sửa chưa. Muốn review chéo (Claude viết, Codex review cùng): `--also <profile>` thêm
 reviewer ngồi ghế cùng mức của profile đó (`--also codex-sub` với card `security` là Sol xhigh),
-chạy song song, card riêng `<id>.review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
+chạy lần lượt (chạy cùng lúc thì hai lượt test đụng nhau ở DB test và Redis dùng chung), card riêng `<id>.review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
 sửa nhận phát hiện của mọi reviewer đòi sửa. Chưa bật tự động: chờ eval cho thấy reviewer codex bắt
 được lỗi mà Claude bỏ sót. Reviewer soi 6 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
 performance, phạm vi, test sẽ chập chờn (phụ thuộc thời gian hay trạng thái dùng chung). Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,

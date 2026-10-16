@@ -205,13 +205,14 @@ class ReviewCommandTest(RunnerBase):
         self.assertIn("advisor → claude/max/opus:xhigh (profile second)", out)
         self.assertEqual(sorted(p.name for p in self.card.parent.glob("*-review*")), [])
 
-    def test_more_reviewers_review_a_change_side_by_side_each_in_its_own_card(self):
+    def test_more_reviewers_review_a_change_one_after_another_each_in_its_own_card(self):
         self.with_a_second_profile()
         self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
         started = time.monotonic()
         code, out, err = self.roster("review", str(self.card), "--also", "second", scenario="review-slow")
         self.assertEqual(code, 0, err)
-        self.assertLess(time.monotonic() - started, 3.5)  # each takes 2s: they ran together
+        # each takes 2s: in turn, so that their test runs do not share a test database at once
+        self.assertGreaterEqual(time.monotonic() - started, 4)
         # each on its own profile's seat for the same level: here the security seat
         self.assertIn("T-1.review reviewer claude/max/opus:xhigh → done · review judgment (tag security) (main)", out)
         self.assertIn("T-1.review-second reviewer claude/max/sonnet:max → done · review judgment (tag security) "

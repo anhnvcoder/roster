@@ -310,7 +310,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     workers = _workers(cfg, meta, "reviewer", seat, override, also)
     return _side_by_side(workers, "reviewer", lambda name: review_card(dev_path, meta, name),
                          _target(dev_path), f"scope: {', '.join(meta.get('owns') or []) or 'none'}",
-                         why, dry_run, out)
+                         why, dry_run, out, one_by_one=True)
 
 
 def _tags(meta: dict) -> list[str]:
@@ -338,9 +338,12 @@ def _workers(cfg: Config, meta: dict, role: str, seat_of, override: dict | None,
     return workers
 
 
-def _side_by_side(workers, role: str, write, target, what: str, note: str, dry_run: bool, out) -> int:
+def _side_by_side(workers, role: str, write, target, what: str, note: str, dry_run: bool, out,
+                  one_by_one: bool = False) -> int:
     """Run each worker on its own card (`write(name)` writes or refreshes it), side by side when
-    there are several, none seeing another's verdict. The exit code is the worst one."""
+    there are several, none seeing another's verdict. The exit code is the worst one.
+    `one_by_one` runs them in turn instead: reviewers of a dev card run its tests, and two runs
+    of one test suite at once collide on what the tests share (a test database, a cache db)."""
     if dry_run:
         return max(_dry_run(c, role, write, target(name), name, o, seat, what, note, out)
                    for name, c, o, seat in workers)
@@ -348,6 +351,9 @@ def _side_by_side(workers, role: str, write, target, what: str, note: str, dry_r
     if len(workers) == 1:
         _, c, o, seat = workers[0]
         return runner.run(c, role, paths[0], o, False, out, seat, note)
+    if one_by_one:
+        return max(runner.run(c, role, path, o, False, out, seat, f"{note} ({name or 'main'})")
+                   for (name, c, o, seat), path in zip(workers, paths))
     with ThreadPoolExecutor(len(workers)) as pool:
         futures = [pool.submit(runner.run, c, role, path, o, False, out, seat, f"{note} ({name or 'main'})")
                    for (name, c, o, seat), path in zip(workers, paths)]

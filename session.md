@@ -49,8 +49,8 @@ until you report it.
    card's risk calls for (a security tag, otherwise the higher of the gate and the card's own
    `review:` line; write `review: judgment` in a card when you know it needs one). Do not write
    reviewer cards yourself and do not pick the reviewer's model. When the user asks for a second
-   reviewer, `--also <profile>` adds one on that profile's seat for the same level, side by side,
-   in `<id>.review-<profile>.md`. The card passes when every reviewer approves; a fix round gets
+   reviewer, `--also <profile>` adds one on that profile's seat for the same level, run after the
+   first (their test runs would share test databases), in `<id>.review-<profile>.md`. The card passes when every reviewer approves; a fix round gets
    the findings of every reviewer that asked for changes.
 6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
