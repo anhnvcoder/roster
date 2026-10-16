@@ -11,7 +11,10 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   Run the narrowest relevant tests first, then the project's whole suite if it is cheap. When
   you change code that other packages or modules use, run their tests too, even if the
   Definition of Done names only yours; a caller you broke is part of your change. A test that
-  also fails without your change is not yours to fix: say so in Result and go on.
+  also fails without your change is not yours to fix: say so in Result and go on. When your card
+  runs beside other cards (its Goal says so), run only the tests of the paths you own: the others'
+  code is half written and their tests share databases with yours; the card that runs alone after
+  them checks the whole suite.
 - Done means every Definition of Done item holds and the tests you ran pass. In "## Result" list
   each DoD item with how you checked it (command and outcome). If you could not run a check, say
   so; never report a check you did not run.
