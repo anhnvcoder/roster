@@ -343,7 +343,9 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
   `session.md`. Roster đánh dấu tiến trình worker (`ROSTER_WORKER`) và từ chối `roster run`/`review`
   gọi từ bên trong; đầu `session.md` cũng dặn worker bỏ qua file đó.
 - **Luật của project thắng:** worker coi CLAUDE.md, AGENTS.md và các file luật chúng trỏ tới là chỉ
-  thị cao hơn prompt vai, và dừng `blocked` nếu card đòi điều luật cấm.
+  thị cao hơn prompt vai, và dừng `blocked` nếu card đòi điều luật cấm. Codex chỉ tự nạp
+  `AGENTS.md`: project chỉ có `CLAUDE.md` (như svp) thì prompt của worker codex có thêm một dòng bảo
+  đọc `CLAUDE.md` trước khi làm. Luật chung của anh tới codex qua `~/.codex/AGENTS.md`.
 - **Ngân sách:** provider có thể đặt `max_budget_usd`; hiện không đặt, vì cắt ngang lúc đang chạy
   tốn hơn là tiết kiệm.
 

@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -114,6 +115,19 @@ class EngineTest(unittest.TestCase):
             "-c", 'model_provider="gw"', "--json", "-o", str(LAST), "-"])
         self.assertEqual(cmd.stdin, f"ROLE PROMPT\n\nCard: {CARD}\n")
         self.assertEqual((cmd.env_set, cmd.env_unset), ({}, []))
+
+    def test_codex_is_pointed_at_claude_md_when_the_project_has_no_agents_md(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            r = config.resolve(config.deep_merge(self.data, {"profile": "company"}), "reviewer")
+            build = lambda: engines.build(r, project=project, card=CARD, prompt="ROLE PROMPT",
+                                          prompt_file=PROMPT_FILE, last_message=LAST).stdin
+            self.assertEqual(build(), f"ROLE PROMPT\n\nCard: {CARD}\n")  # neither file
+            (project / "CLAUDE.md").write_text("rules\n")
+            self.assertIn("keeps its rules in `CLAUDE.md`", build())
+            self.assertTrue(build().endswith(f"AGENTS.md would.\n\nCard: {CARD}\n"))
+            (project / "AGENTS.md").write_text("rules\n")  # codex reads this one itself
+            self.assertEqual(build(), f"ROLE PROMPT\n\nCard: {CARD}\n")
 
     def test_pi(self):
         cmd = self.build("pi", "openrouter", "deepseek", "medium")

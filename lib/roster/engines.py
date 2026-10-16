@@ -93,9 +93,20 @@ def codex(r: Resolved, *, project: Path, card: Path, prompt: str, prompt_file: P
     cmd.argv += ["-c", f'model_provider="{r.provider_cfg["codex_provider"]}"', "--json",
                  "-o", str(last_message), "-"]
     # codex exec has no system-prompt flag: the role prompt and the card line go in on stdin
-    cmd.stdin = f"{prompt}\n\n{card_message(card)}\n"
-    cmd.stdin_note = f"{prompt_file} + '{card_message(card)}'"
+    rules = project_rules_note(project)
+    cmd.stdin = f"{prompt}\n\n{rules + chr(10) + chr(10) if rules else ''}{card_message(card)}\n"
+    cmd.stdin_note = f"{prompt_file} + {'the CLAUDE.md note + ' if rules else ''}'{card_message(card)}'"
     return cmd
+
+
+def project_rules_note(project: Path) -> str:
+    """For an engine that loads only AGENTS.md: where the project's rules are when it keeps them
+    in CLAUDE.md alone (Claude Code's name for the same file)."""
+    if (project / "AGENTS.md").exists() or not (project / "CLAUDE.md").exists():
+        return ""
+    return ("This project keeps its rules in `CLAUDE.md` at its root, which your tool does not load "
+            "on its own (it loads AGENTS.md). Read it, and the files it points to, before you start: "
+            "it binds you as an AGENTS.md would.")
 
 
 def pi(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
