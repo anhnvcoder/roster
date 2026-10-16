@@ -4,6 +4,7 @@ import json
 import os
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from roster import card, cli, config, review
@@ -15,6 +16,25 @@ SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "e
          "security": {"engine": "claude", "provider": "max", "model": "opus", "effort": "xhigh"},
          "final": {"engine": "claude", "provider": "max", "model": "opus", "effort": "max"},
          "borderline": [0.35, 0.65]}
+
+
+# A stand-in for `codex exec`: it reads the card line from stdin, approves, or plays out of quota.
+FAKE_CODEX = r'''#!/usr/bin/env python3
+import json, os, re, sys
+from pathlib import Path
+if "login" in sys.argv:
+    print("Logged in using ChatGPT")
+    sys.exit(0)
+card = Path(re.search(r"Card: (\S+)", sys.stdin.read()).group(1))
+if os.environ.get("FAKE_CODEX") == "quota":
+    print(json.dumps({"type": "turn.failed", "error": {"message": "429 Too Many Requests: usage limit reached"}}))
+    sys.exit(1)
+text = card.read_text()
+card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
+                .replace("## Result\n", "## Result\nVerdict: approve\n"))
+Path(sys.argv[sys.argv.index("-o") + 1]).write_text("STATUS: done — approve\nFILES: none\nOPEN: none")
+print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 10, "output_tokens": 5}}))
+'''
 
 
 class LevelTest(unittest.TestCase):
@@ -168,6 +188,68 @@ class ReviewCommandTest(RunnerBase):
             code, out, err = self.roster("review", str(self.card))
             self.assertEqual(code, 0, err)
         self.assertEqual(card.read(self.review_card)[0]["attempts"], "4")
+
+    def cross_setup(self, writer="claude", run=None):
+        """The dev card's log says who wrote it; cross review maps the other family to profile `cx`,
+        whose reviewers run on a fake codex."""
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["review"] = {**SEATS, "cross": {"levels": ["judgment"], "profiles": {"claude": "cx", "codex": "default"}}}
+        sol = {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
+        data["profiles"] = {"cx": {"extends": "default", "review": {"judgment": sol, "pattern": sol}}}
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        logs = self.card.parent.parent / "logs"
+        logs.mkdir(exist_ok=True)
+        (logs / "T-1.log").write_text(f"# roster run dev .roster/runs/r1/cards/T-1.md · {writer}/x/m:high "
+                                      "(profile x) · 2026-10-17T00:00:00Z\n")
+        if run is not None:
+            (self.card.parent.parent / "run.json").write_text(json.dumps(run))
+        fake = Path(os.environ["PATH"].split(os.pathsep)[0]) / "codex"
+        fake.write_text(FAKE_CODEX)
+        fake.chmod(0o755)
+
+    def test_cross_review_runs_only_when_the_run_turned_it_on(self):
+        self.cross_setup()
+        code, out, err = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertEqual(code, 0, err)
+        self.assertFalse(self.card.with_name("T-1.review-cx.md").exists())  # not asked for
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": True}))
+        code, out, err = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1.review-cx reviewer codex/company-codex/sol:high → done", out)
+        self.assertIn("(cross review: cx)", out)
+        self.assertLess(out.index("T-1.review reviewer"), out.index("T-1.review-cx reviewer"))  # in turn
+        self.assertEqual(card.read(self.card.with_name("T-1.review-cx.md"))[0]["status"], "done")
+        _, out, _ = self.roster("review", str(self.card), "--level", "judgment", "--no-cross")
+        self.assertNotIn("cross review", out)
+
+    def test_cross_review_follows_the_runs_levels(self):
+        self.cross_setup(run={"cross": True})
+        _, out, _ = self.roster("review", str(self.card))  # pattern is not a level it covers
+        self.assertNotIn("cross review", out)
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": ["pattern"]}))
+        _, out, _ = self.roster("review", str(self.card))
+        self.assertIn("(cross review: cx)", out)
+
+    def test_a_card_another_family_wrote_needs_no_extra_reviewer(self):
+        self.cross_setup(writer="codex", run={"cross": True})  # the main reviewer, claude, is the other family
+        _, out, _ = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertNotIn("cross review", out)
+
+    def test_a_cross_reviewer_out_of_quota_leaves_the_main_review_deciding(self):
+        self.cross_setup(run={"cross": True})
+        with mock.patch.dict(os.environ, {"FAKE_CODEX": "quota"}):
+            code, out, err = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertEqual(code, 0, err)
+        self.assertIn("cross review on cx did not run through (rate limit or quota); the main review decides", out)
+
+    def test_a_cross_profile_this_project_does_not_allow_is_skipped_with_a_note(self):
+        self.cross_setup(run={"cross": True})
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["allow_providers"] = ["max"]
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        code, out, _ = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertEqual(code, 0)
+        self.assertIn("# no cross review on cx: provider 'company-codex' is not in allow_providers", out)
 
     def with_a_second_profile(self, **extra):
         data = json.loads((self.w.project / ".roster.json").read_text())

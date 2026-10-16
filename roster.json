@@ -79,7 +79,8 @@
     },
     "floor": {"security": "senior"}
   },
-  "review": {"borderline": [0.35, 0.65]},
+  "review": {"borderline": [0.35, 0.65],
+             "cross": {"levels": ["judgment"], "profiles": {"claude": "codex-sub", "codex": "claude-sub"}}},
   "model_guards": {
     "fable": {"roles": ["reviewer"], "tags": ["security"], "instead": {"model": "opus", "effort": "xhigh"}}
   },

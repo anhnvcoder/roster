@@ -277,7 +277,12 @@ Review lần sau của cùng card chuyển kết quả cũ xuống mục `## Pre
 phát hiện cũ đã sửa chưa. Muốn review chéo (Claude viết, Codex review cùng): `--also <profile>` thêm
 reviewer ngồi ghế cùng mức của profile đó (`--also codex-sub` với card `security` là Sol xhigh),
 chạy lần lượt (chạy cùng lúc thì hai lượt test đụng nhau ở DB test và Redis dùng chung), card riêng `<id>.review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
-sửa nhận phát hiện của mọi reviewer đòi sửa. Chưa bật tự động: chờ eval cho thấy reviewer codex bắt
+sửa nhận phát hiện của mọi reviewer đòi sửa. **Review chéo theo run** (anh chọn khi duyệt plan,
+phiên chính hỏi): `"cross": true` trong `run.json` thì card judgment/security có thêm một reviewer
+thuộc họ model khác với họ đã viết card (Claude viết → Codex soát, và ngược lại; bảng
+`review.cross.profiles`), chạy sau reviewer chính. Thiếu họ kia (project không cho, chưa đăng nhập,
+hết quota) thì roster bỏ qua với một dòng ghi chú, review chính quyết định; `--no-cross` tắt cho
+một lần. Chưa bật tự động: chờ eval cho thấy reviewer codex bắt
 được lỗi mà Claude bỏ sót. Reviewer soi 6 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu,
 performance, phạm vi, test sẽ chập chờn (phụ thuộc thời gian hay trạng thái dùng chung). Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`,
 `--effort` cho riêng lệnh đó.

@@ -64,9 +64,8 @@ def run_paths(project: Path, card_path: Path, card_id: str) -> Paths:
                  run_dir / "logs" / f"{card_id}.last.txt", run_dir / "prompts" / f"{card_id}.md")
 
 
-def run_profile(card_path: Path) -> str | None:
-    """The profile a run was told to use: `profile` in run.json beside its cards/ directory.
-    It sits between the project's .roster.json and the command line's --profile."""
+def run_setting(card_path: Path, key: str):
+    """A setting the run was given in run.json beside its cards/ directory (None when unset)."""
     card_path = card_path.resolve()
     if card_path.parent.name != "cards":
         return None
@@ -74,9 +73,15 @@ def run_profile(card_path: Path) -> str | None:
     if not path.is_file():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8")).get("profile")
+        return json.loads(path.read_text(encoding="utf-8")).get(key)
     except json.JSONDecodeError:
         raise ConfigError(f"{path}: invalid JSON") from None
+
+
+def run_profile(card_path: Path) -> str | None:
+    """The profile a run was told to use: `profile` in run.json beside its cards/ directory.
+    It sits between the project's .roster.json and the command line's --profile."""
+    return run_setting(card_path, "profile")
 
 
 def rel(path: Path, project: Path) -> Path:
