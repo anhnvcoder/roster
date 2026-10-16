@@ -36,8 +36,9 @@ until you report it.
 3. **Stop and show the user** the plan, the advisor's verdict and the review decisions. Run no
    dev card before they approve. When the project allows both model families (`claude-sub` and
    `codex-sub` in `allow_providers`) and `roster doctor` shows both ready, also ask whether this
-   run should have cross review: a reviewer from the other family than the one that wrote each
-   judgment or security card (it spends that family's quota). Yes → add `"cross": true` to the
+   run should have cross review: the other model family also critiques the plan, reviews each
+   judgment or security card the first family wrote, and joins the final review (it spends that
+   family's quota; pattern cards keep one reviewer). Yes → add `"cross": true` to the
    run's `run.json` (keep any `profile` there); no → leave it out. Ask once per run.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked
    by Jev (or the `tier:` the card names), and after it ends `done` the review gate writes
@@ -120,7 +121,7 @@ Turn what the user says into config, and say back what you set:
 | the user names a profile of the project's `.roster.json` | that profile in `run.json` |
 | "run it on Codex", "chạy run này bằng codex" | `{"profile": "codex-sub"}` in `run.json` (Codex on the ChatGPT login: Sol, Astra for the plan critique, Luna for junior cards), if `allow_providers` allows `codex-sub` |
 | "do this card / this review / the plan with Codex", "card này dùng codex", "lead dùng codex" | `--engine codex --provider codex-sub --model sol` (Astra: `--model astra`) on that one `roster run` or `roster review`; a named provider skips staffing |
-| "turn on cross review", "bật review chéo", "có review chéo" | `"cross": true` in `run.json`: judgment and security cards also get a reviewer from the other model family (roster picks it, skips it with a note when that family is not allowed, not logged in or out of quota); `"cross": ["judgment", "pattern"]` for pattern cards too |
+| "turn on cross review", "bật review chéo", "có review chéo" | `"cross": true` in `run.json`: the plan critique, judgment and security cards and the final review also get one from the other model family (roster picks it, skips it with a note when that family is not allowed, not logged in or out of quota); `"cross": ["judgment", "pattern"]` for pattern cards too |
 | "no cross review", "bỏ review chéo", "tiết kiệm codex" | remove `cross` from `run.json`; for one review only, `roster review <card> --no-cross` |
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |
 | "do this card / this review / the plan with company codex", "card này dùng company codex", "lead dùng company claude" | `--engine codex --provider company-codex --model sol` (company claude: `--provider company-claude`) on that one `roster run` or `roster review`; a named provider skips staffing |

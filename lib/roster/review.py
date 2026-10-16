@@ -275,21 +275,35 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     """`override` (--engine, --provider, --model, --effort) names who reviews outright, in place of
     the seat's entry, when the user asked for it; like any explicit --model it is not held back by
     model_guards. `also` names profiles that each add a reviewer (or an advisor, for a plan) on
-    their own seat for the same card."""
+    their own seat for the same card. `cross` lets a run that turned cross review on add one from
+    the other model family (`_cross_reviewer`)."""
     dev_path = dev_path.resolve()
     meta, body = card.read(dev_path)
+    named = any((override or {}).values())  # a reviewer the user named outright: nobody is added
+    cross = cross and not named and bool(runner.run_setting(dev_path, "cross"))
     if meta.get("role") == "lead" and final:
-        workers = _workers(cfg, meta, "reviewer", lambda c: ("review", "final"), override, also)
-        return _side_by_side(workers, "reviewer", lambda name: final_card(dev_path, meta, name),
-                             _target(dev_path, "final-review"), "every card of the run",
-                             "final review", dry_run, out)
+        seat = lambda c: ("review", "final")
+        workers = _workers(cfg, meta, "reviewer", seat, override, also)
+        write, target = (lambda name: final_card(dev_path, meta, name)), _target(dev_path, "final-review")
+        code = _side_by_side(workers, "reviewer", write, target, "every card of the run", "final review",
+                             dry_run, out)
+        # the run's code may come from both families: the other one than the main final reviewer's
+        main = config.resolve(cfg.data, "reviewer", override, _tags(meta), seat(cfg)).engine
+        return _then_cross(cfg, meta, "reviewer", seat, workers, main, write, target, "final review",
+                           code, dry_run, out) if cross else code
     if final:
         raise ConfigError("--final reviews the whole run; it takes the run's lead card")
     if meta.get("role") == "lead":
-        workers = _workers(cfg, meta, "advisor", lambda c: ("review", "plan"), override, also)
-        return _side_by_side(workers, "advisor", lambda name: plan_card(dev_path, meta, name),
-                             _target(dev_path), "the lead card and the cards beside it",
+        seat = lambda c: ("review", "plan")
+        workers = _workers(cfg, meta, "advisor", seat, override, also)
+        write, target = (lambda name: plan_card(dev_path, meta, name)), _target(dev_path)
+        code = _side_by_side(workers, "advisor", write, target, "the lead card and the cards beside it",
                              "plan review", dry_run, out)
+        if not cross:
+            return code
+        writer = writer_engine(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem), ("lead",))
+        return _then_cross(cfg, meta, "advisor", seat, workers, writer, write, target, "plan review",
+                           code, dry_run, out)
     if meta.get("role") != "dev":
         raise ConfigError(f"{dev_path.name} is a '{meta.get('role')}' card; review takes a dev or lead card")
     if level:
@@ -310,69 +324,80 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         return ("review", "security") if secure and "security" in config.section(c.data, "review") else ("review", level)
 
     workers = _workers(cfg, meta, "reviewer", seat, override, also)
-    named = any((override or {}).values())  # a reviewer the user named outright: nobody is added
-    extra, note = (_cross_reviewer(cfg, dev_path, meta, level, seat, workers) if cross and not named
-                   else (None, ""))
-    if note:
-        out(f"# {note}")
-    code = _side_by_side(workers, "reviewer", lambda name: review_card(dev_path, meta, name),
-                         _target(dev_path), f"scope: {', '.join(meta.get('owns') or []) or 'none'}",
-                         why, dry_run, out, one_by_one=True)
-    if extra is None:
+    write, target = (lambda name: review_card(dev_path, meta, name)), _target(dev_path)
+    code = _side_by_side(workers, "reviewer", write, target,
+                         f"scope: {', '.join(meta.get('owns') or []) or 'none'}", why, dry_run, out,
+                         one_by_one=True)
+    if not cross or level not in _cross_levels(cfg, dev_path):
         return code
-    name, c, s = extra
-    if dry_run:
-        return max(code, _dry_run(c, "reviewer", lambda n: review_card(dev_path, meta, n), _target(dev_path)(name),
-                                  name, None, s, "cross review", why, out))
-    path = review_card(dev_path, meta, name)
-    cross_code = runner.run(c, "reviewer", path, None, False, out, s, f"{why} (cross review: {name})")
-    reason = next((r for r in CROSS_UNAVAILABLE if r in card.section(card.read(path)[1], card.BLOCKERS)), None)
-    if cross_code and reason:  # out of quota or unreachable: the main review decides
-        out(f"# cross review on {name} did not run through ({reason}); the main review decides")
-        return code
-    return max(code, cross_code)
+    writer = writer_engine(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem))
+    return _then_cross(cfg, meta, "reviewer", seat, workers, writer, write, target, why, code, dry_run, out)
 
 
 # why a cross reviewer may end without a verdict that says nothing about the change
 CROSS_UNAVAILABLE = ("rate limit or quota", "model unavailable", "api error")
 
 
-def writer_engine(root: Path, dev_path: Path, card_id: str) -> str | None:
-    """The engine that last worked the dev card, from its log ("· claude/claude-sub/opus:high")."""
-    log = runner.run_paths(root, dev_path, card_id).log
+def _cross_levels(cfg: Config, card_path: Path) -> list[str]:
+    """The dev-card review levels a run's cross review covers: `"cross": true` → the configured
+    `review.cross.levels` (judgment, which security cards are too); a list → those levels."""
+    wanted = runner.run_setting(card_path, "cross")
+    if isinstance(wanted, list):
+        return wanted
+    return config.section(cfg.data, "review").get("cross", {}).get("levels") or []
+
+
+def writer_engine(root: Path, card_path: Path, card_id: str, roles=("dev", "tester")) -> str | None:
+    """The engine that last worked a card, from its log ("· claude/claude-sub/opus:high")."""
+    log = runner.run_paths(root, card_path, card_id).log
     try:
         heads = [ln for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
-                 if ln.startswith("# roster run dev ") or ln.startswith("# roster run tester ")]
+                 if any(ln.startswith(f"# roster run {role} ") for role in roles)]
     except OSError:
         return None
     match = re.search(r" · (\w+)/", heads[-1]) if heads else None
     return match.group(1) if match else None
 
 
-def _cross_reviewer(cfg: Config, dev_path: Path, meta: dict, level: str, seat_of, workers):
-    """A reviewer on the other model family than the one that wrote the card, when the user
-    turned cross review on for the run (`"cross": true` in run.json, at `review.cross.levels`, or
-    a list of levels) and no reviewer of that family sits already: each family reviews the
-    other's code harder than its own. None, with a note, when this project or machine cannot seat
-    one (provider not allowed, CLI missing or not logged in)."""
-    settings = config.section(cfg.data, "review").get("cross") or {}
-    wanted = runner.run_setting(dev_path, "cross")
-    levels = (settings.get("levels") or []) if wanted is True else (wanted if isinstance(wanted, list) else [])
-    if level not in levels:
-        return None, ""
-    writer = writer_engine(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem))
-    name = (settings.get("profiles") or {}).get(writer or "")
+def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: str | None, write, target,
+                why: str, code: int, dry_run: bool, out) -> int:
+    """After the main reviewers (or advisors), one from the other model family than `against` (who
+    wrote the card, or the main final reviewer), when none sits already and this project and
+    machine can seat one; out of quota or unreachable, it is skipped and the main review decides."""
+    extra, note = _cross_reviewer(cfg, meta, role, seat_of, workers, against)
+    if note:
+        out(f"# {note}")
+    if extra is None:
+        return code
+    name, c, s = extra
+    if dry_run:
+        return max(code, _dry_run(c, role, write, target(name), name, None, s, "cross review", why, out))
+    path = write(name)
+    cross_code = runner.run(c, role, path, None, False, out, s, f"{why} (cross review: {name})")
+    reason = next((r for r in CROSS_UNAVAILABLE if r in card.section(card.read(path)[1], card.BLOCKERS)), None)
+    if cross_code and reason:
+        out(f"# cross review on {name} did not run through ({reason}); the main review decides")
+        return code
+    return max(code, cross_code)
+
+
+def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, workers, against: str | None):
+    """The profile, config and seat of a reviewer from the other family than `against`
+    (`review.cross.profiles`): each family reviews the other's work harder than its own. None when
+    a reviewer of that family sits already, and None with a note when this project or machine
+    cannot seat one (provider not allowed, CLI missing or not logged in)."""
+    name = (config.section(cfg.data, "review").get("cross", {}).get("profiles") or {}).get(against or "")
     if not name:
         return None, ""
-    engines = {config.resolve(c.data, "reviewer", o, _tags(meta), s).engine for _, c, o, s in workers}
-    if engines - {writer}:  # a reviewer of another family is there already
+    engines = {config.resolve(c.data, role, o, _tags(meta), s).engine for _, c, o, s in workers}
+    if engines - {against}:  # a reviewer of another family is there already
         return None, ""
     extra = Config(config.deep_merge(cfg.data, {"profile": name}), cfg.project_root, cfg.project_file)
     try:
-        r = config.resolve(extra.data, "reviewer", tags=_tags(meta), seat=seat_of(extra))
+        r = config.resolve(extra.data, role, tags=_tags(meta), seat=seat_of(extra))
     except ConfigError as exc:
         return None, f"no cross review on {name}: {exc}"
-    if r.engine == writer:
+    if r.engine == against:
         return None, ""
     problem = (None if shutil.which(r.engine) else f"{r.engine} is not installed") or runner.login_problem(r)
     if problem:

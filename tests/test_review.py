@@ -195,7 +195,8 @@ class ReviewCommandTest(RunnerBase):
         data = json.loads((self.w.project / ".roster.json").read_text())
         data["review"] = {**SEATS, "cross": {"levels": ["judgment"], "profiles": {"claude": "cx", "codex": "default"}}}
         sol = {"engine": "codex", "provider": "company-codex", "model": "sol", "effort": "high"}
-        data["profiles"] = {"cx": {"extends": "default", "review": {"judgment": sol, "pattern": sol}}}
+        data["profiles"] = {"cx": {"extends": "default", "review": {"judgment": sol, "pattern": sol,
+                                                                     "plan": sol, "final": sol}}}
         (self.w.project / ".roster.json").write_text(json.dumps(data))
         logs = self.card.parent.parent / "logs"
         logs.mkdir(exist_ok=True)
@@ -229,6 +230,32 @@ class ReviewCommandTest(RunnerBase):
         (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": ["pattern"]}))
         _, out, _ = self.roster("review", str(self.card))
         self.assertIn("(cross review: cx)", out)
+
+    def lead_for_cross(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: done\nowns: []\n---\n")
+        (self.card.parent.parent / "logs" / "T-1.log").write_text(
+            "# roster run lead .roster/runs/r1/cards/T-1.md · claude/max/opus:high (profile x) · 2026-10-17T00:00:00Z\n")
+
+    def test_a_plan_gets_an_advisor_from_the_other_family_when_the_run_asks(self):
+        self.cross_setup(run={"cross": True})
+        self.lead_for_cross()
+        code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1.review advisor claude/max/fable:high → done", out)
+        self.assertIn("T-1.review-cx advisor codex/company-codex/sol:high → done", out)
+        self.assertIn("(cross review: cx)", out)
+
+    def test_the_final_review_adds_the_other_family_than_its_main_reviewer(self):
+        self.cross_setup(run={"cross": True})
+        self.lead_for_cross()
+        code, out, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1.final-review reviewer claude/max/opus:max → done", out)
+        self.assertIn("T-1.final-review-cx reviewer codex/company-codex/sol:high → done", out)
+        (self.card.parent.parent / "run.json").unlink()  # not asked for: the main reviewer alone
+        _, out, _ = self.roster("review", str(self.card), "--final")
+        self.assertNotIn("cross review", out)
 
     def test_a_card_another_family_wrote_needs_no_extra_reviewer(self):
         self.cross_setup(writer="codex", run={"cross": True})  # the main reviewer, claude, is the other family
