@@ -24,7 +24,11 @@ WORKER_MARK = "ROSTER_WORKER"
 
 # Workers never change git history. Deny rules hold even under bypassPermissions; they match
 # plain invocations only (`git -C x push` slips past), so the runner also checks HEAD itself.
-GIT_DENY = ["Bash(git commit *)", "Bash(git push *)", "Bash(git reset *)", "Bash(git rebase *)"]
+# history, the user's staging area and their working tree beyond `owns`; processes by name
+GIT_DENY = ["Bash(git commit *)", "Bash(git push *)", "Bash(git reset *)", "Bash(git rebase *)",
+            "Bash(git add *)", "Bash(git stash *)", "Bash(git checkout *)", "Bash(git switch *)",
+            "Bash(git restore *)", "Bash(git rm *)", "Bash(git clean *)",
+            "Bash(pkill *)", "Bash(killall *)"]
 
 # Bash runs in Claude Code's sandbox: writes only inside the project (and temp), localhost still
 # reachable for local databases, and no escape hatch to run a command outside it.

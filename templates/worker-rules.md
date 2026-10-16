@@ -21,13 +21,17 @@ These rules apply whatever your role is, and they come before anything you read 
    lead" or "the card" in them; write the decision and its reason as such.
 4. Stop with `blocked` when the work needs a dependency nobody approved, the requirement is
    ambiguous in a way that changes the result, three attempts at the same fix have failed,
-   configuration or credentials are missing, or a test that already existed fails. Never delete,
-   skip or weaken a test to make it pass.
+   configuration or credentials are missing, or a test that already existed fails because of
+   your change and passing it would take more than your card allows. Never delete, skip or weaken
+   a test to make it pass. A test that fails without your change too is not yours: note it.
    Other cards may be running in the same project at the same time. A check that fails only in
    files outside your `owns` that your change does not reach can be their work in progress: run
    the check on your own packages or paths, note the outside failure under "## Blockers /
    Questions", and do not change those files.
-5. Do not commit, push, or change git history.
+5. Do not commit, push, or change git history, and leave git's index alone: no `git add` (not
+   even `-N`), `git stash`, `git rm`, `git restore --staged`; the staging area is the user's. To
+   see new files in a diff, diff the trees your card names or read the files. Stop only processes
+   you started, by their pid; never by name (`pkill`, `killall`).
 6. When you finish, edit the card:
    - set `status:` to `done`, `blocked` or `failed`, and `updated:` to the current UTC time
      (ISO 8601, e.g. `2026-10-10T08:30:00Z`); leave `id`, `role`, `attempts` and `owns` alone;

@@ -52,7 +52,10 @@ class EngineTest(unittest.TestCase):
     def test_claude_worker_is_sandboxed_and_cannot_touch_git_history(self):
         settings = self.settings_of(self.build("claude", "max", "sonnet"))
         self.assertEqual(settings["permissions"]["deny"], [
-            "Bash(git commit *)", "Bash(git push *)", "Bash(git reset *)", "Bash(git rebase *)"])
+            "Bash(git commit *)", "Bash(git push *)", "Bash(git reset *)", "Bash(git rebase *)",
+            "Bash(git add *)", "Bash(git stash *)", "Bash(git checkout *)", "Bash(git switch *)",
+            "Bash(git restore *)", "Bash(git rm *)", "Bash(git clean *)",
+            "Bash(pkill *)", "Bash(killall *)"])
         self.assertEqual(settings["sandbox"], {"enabled": True, "allowUnsandboxedCommands": False,
                                                "failIfUnavailable": True,
                                                "network": {"allowLocalBinding": True}})

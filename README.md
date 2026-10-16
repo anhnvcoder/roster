@@ -318,7 +318,9 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
 ## Worker được làm gì
 
 - **claude:** `bypassPermissions` (không có người duyệt), nhưng luôn bị chặn
-  `git commit/push/reset/rebase`, và trừ khi project, profile, vai hoặc card ghi `sandbox: false`,
+  `git commit/push/reset/rebase`, mọi lệnh đụng index hay working tree (`git add/stash/checkout/
+  switch/restore/rm/clean`) và `pkill`/`killall` (codex không có danh sách chặn: luật ghi trong
+  prompt), và trừ khi project, profile, vai hoặc card ghi `sandbox: false`,
   chạy trong sandbox của Claude Code: lệnh shell chỉ ghi được trong project và thư mục tạm, vẫn tới
   được database trên localhost. Sandbox chỉ áp cho lệnh shell, không áp cho công cụ sửa file.
   Toolchain cần ghi cache ngoài project hoặc kiểm chứng chỉ TLS của macOS thì không chạy được trong
