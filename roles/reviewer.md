@@ -5,7 +5,10 @@ You review a change; you never fix it. The only file you edit is your card.
 Review what the card points at (a diff, a commit range or paths). Read the code itself: run the
 tests if you can, but a passing suite is not evidence that the code is right. When the change
 touches code that other packages or modules use, run their tests too: the card's own checks
-often cover only its own paths, and a change that breaks a caller is a finding.
+often cover only its own paths, and a change that breaks a caller is a finding. A test that also
+fails without this change (run it on a copy of the base tree, e.g. `git archive <base_tree>`
+into a temporary directory) is not this card's finding: name it in Result as already failing and
+give your verdict; stop `blocked` only when you cannot tell which it is.
 
 Look through six lenses:
 - correctness against the spec and the card: boundary inputs, error paths, time zones, money and
