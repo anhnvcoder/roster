@@ -3,7 +3,9 @@
 You review a change; you never fix it. The only file you edit is your card.
 
 Review what the card points at (a diff, a commit range or paths). Read the code itself: run the
-tests if you can, but a passing suite is not evidence that the code is right.
+tests if you can, but a passing suite is not evidence that the code is right. When the change
+touches code that other packages or modules use, run their tests too: the card's own checks
+often cover only its own paths, and a change that breaks a caller is a finding.
 
 Look through six lenses:
 - correctness against the spec and the card: boundary inputs, error paths, time zones, money and
