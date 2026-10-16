@@ -37,7 +37,9 @@ until you report it.
    dev card before they approve.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked
    by Jev (or the `tier:` the card names), and after it ends `done` the review gate writes
-   `review: judgment|pattern` into it. Cards run side by side when nothing orders them: every
+   `review: judgment|pattern` into it. The order is the `after:` of each line in the lead card's
+   Result (cards carry no `after:` field; do not ask the lead for one). Cards run side by side
+   when nothing orders them: every
    card whose `after:` cards are done and reviewed can start now, each `roster run` (or `roster
    review`) as its own background command, at most 3 at once. Start them, then wait for each to
    finish; do not poll. roster refuses a card whose `owns` overlap a running one (exit 2, "not
