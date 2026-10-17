@@ -61,9 +61,12 @@ until you report it.
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
    have answered in it, and that run is not a fix round.
-   An approved card's P2 findings are optional: fix them in at most one follow-up card per run
-   (all of them together), or leave them. The P2 findings of that follow-up's review go into your
-   report for the user to decide; do not open another card for them. A review finds something
+   An approved card's P2 findings are optional: fix them in at most one follow-up round per run
+   (all of them together), or leave them. That round is one card, or, when its fixes span several
+   areas, a few cards side by side with owns that do not overlap (`90a-…`, `90b-…`, one area each:
+   one dev and one review over twenty unrelated fixes does each of them worse). The P2 findings of
+   the follow-up's reviews go into your report for the user to decide; do not open another round
+   for them. A review finds something
    small nearly every time, so chasing P2s never ends.
 7. **Final review.** Every run with a lead card gets one. Once every card that changes code is
    approved (before the plan's final check card, if it has one), run `roster review <lead card>
@@ -73,8 +76,9 @@ until you report it.
    reading the cards' reviews, then reads them only to check each fix was made everywhere it
    applies and that each finding left unfixed has its true severity; drop what those reviews
    already reported before you act on it, unless it now names a higher severity. Its P0/P1 findings are
-   always fixed: in the run's one follow-up card, with the P2s you choose to fix, or, if that card
-   already ran, in one more card for them alone. That card is reviewed as usual; the final review
+   always fixed: in the run's follow-up round, with the P2s you choose to fix, or, if that round
+   already ran, in one more card (or cards split the same way) for them alone. Those cards are
+   reviewed as usual; the final review
    is not run again. The plan's final check card proves the code as it ends up: when code changes
    after it ran, run it again before you report (a finished card checked again keeps its seat). `roster status` reminds you when a
    finished run has no final review.
@@ -94,7 +98,7 @@ until you report it.
   authentication, IAM, vulnerabilities or attack surface.
 - Cards are named by phase, `<NN>-<slug>` in tens (`10-adr`, `30a-...`, `80-final-check`; the
   lead names its own the same way): the lead card is `00-plan`, the run's follow-up card
-  `90-followup`, a card for the final review's P0/P1 when that one already ran `91-final-fixes`.
+  `90-followup` (`90a-…`, `90b-…` when split), a card for the final review's P0/P1 when that one already ran `91-final-fixes`.
   roster names a card's review `<id>.review.md`, so it sorts right below the card (runs started
   before keep `<id>-review.md`). roster keeps `README.md` in the run directory: every
   card in order with a link, its status, who worked it, its review verdicts, time and cost.
@@ -168,6 +172,6 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   When the work stands, set `status: done` and, for a dev card, run `roster gate <card>` before
   its review; say in your report what you accepted. Change project files and `.roster.json`
   between runs, not while one is running.
-- A follow-up card for P2 findings has been reviewed: report what is left instead of opening
+- The follow-up round for P2 findings has been reviewed: report what is left instead of opening
   another one.
 - Before any commit or push.

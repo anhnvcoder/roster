@@ -82,7 +82,7 @@ Anh: "dùng roster cho …"
  │
  ▼  mọi card sửa code đã approve
 ⑦ review cuối        Opus 5.5 xhigh          Sol 6.1 xhigh     cả run như một khối: chỗ giữa các card
-                     P0/P1 → một card bổ sung (cùng các P2 muốn sửa), card đó review như thường
+                     P0/P1 → vòng bổ sung (cùng các P2 muốn sửa), review như thường
  │
  ▼
 ⑧ báo cáo            roster status: ai làm, hạng, review, thời gian, chi phí → anh quyết commit
@@ -298,7 +298,10 @@ card (không bị neo; phiên chính tự bỏ những gì đã biết), rồi m
 kiểm mỗi lỗi đã sửa có được sửa ở mọi chỗ cùng dạng, kể cả card khác, và mỗi finding chưa sửa
 (thường là P2) có đúng mức theo bảng không: lỗ hổng bảo mật bị xếp P2 thì nêu lại với đúng mức.
 Nó chỉ chạy kiểm tra để xác
-nhận một nghi vấn, không chạy lại toàn bộ. P0/P1 của nó phải sửa trong card bổ sung duy nhất của run;
+nhận một nghi vấn, không chạy lại toàn bộ. P0/P1 của nó phải sửa trong vòng bổ sung duy nhất của
+run: một card, hoặc khi việc sửa trải nhiều vùng thì vài card song song có `owns` không chồng nhau
+(`90a-…`, `90b-…`), vì một dev và một review ôm hai chục việc không liên quan thì làm việc nào
+cũng kém;
 `roster status` nhắc khi run đã xong mà chưa có review cuối. `--also` cũng dùng được ở đây.
 
 `roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết
