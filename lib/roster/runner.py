@@ -334,6 +334,39 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     return None
 
 
+# the checks after a run that fail a card whatever its worker said
+CHECK_FAILURES = ("roster: changed outside owns", "roster: a repository is gone",
+                  "roster: the worker changed git history")
+
+
+def accept(cfg: Config, card_path: Path, why: str, out=print) -> int:
+    """The main session found that a roster check failed a card wrongly (a file outside `owns`
+    changed, but not by the worker): the card gets back the status its worker gave in its last
+    reply, and a run that stopped `blocked` again does not count towards the fix rounds."""
+    card_path = card_path.resolve()
+    meta, body = card.read(card_path)
+    cid = str(meta.get("id") or card_path.stem)
+    blockers = card.section(body, card.BLOCKERS)
+    if meta.get("status") != "failed" or not any(f"- {c}" in blockers for c in CHECK_FAILURES):
+        raise ConfigError(f"{cid} was not failed by a roster check (changed outside owns, a repository "
+                          f"gone, git history changed); there is nothing to accept")
+    paths = run_paths(cfg.project_root, card_path, cid)
+    text = paths.log.read_text(encoding="utf-8", errors="replace") if paths.log.is_file() else ""
+    last = re.split(r"(?m)^(?=# roster run )", text)[-1]
+    engine = re.search(r"^# roster run \S+ \S+ · (\w+)/", last, re.M)
+    reply = read_output(engine.group(1), last, paths.last_message).reply if engine else ""
+    said = re.match(r"STATUS:\s*(done|blocked)\b", reply.strip())
+    if not said:
+        raise ConfigError(f"{cid}: its worker's last reply says neither done nor blocked; there is nothing to accept")
+    fields = {"status": said.group(1), "updated": card.now_utc()}
+    if said.group(1) == "blocked":  # as the run would have counted it: a question, not a fix round
+        fields["attempts"] = max(attempts_of(meta) - 1, 0)
+    card.set_fields(card_path, fields)
+    card.add_blocker(card_path, f"roster: accepted by the main session as {said.group(1)}: {why}")
+    out(f"{cid} → {said.group(1)} (its worker's status) · attempts {fields.get('attempts', attempts_of(meta))}")
+    return 0
+
+
 def role_of(path: Path) -> str | None:
     try:
         return card.read(path)[0].get("role")

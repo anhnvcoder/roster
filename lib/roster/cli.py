@@ -55,6 +55,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--gate", choices=["risky", "plain"], help="its diff needed a judgment review (risky) or not")
     p.add_argument("--tier", help="the tier the card really needed")
 
+    p = sub.add_parser("accept", help="give a card a roster check failed wrongly (a change outside owns that "
+                                      "was not its worker's) the status its worker gave")
+    p.add_argument("card", type=Path)
+    p.add_argument("why", help="why the failure was not the worker's (written into the card)")
+
     p = sub.add_parser("status", help="every card of a run on one line: who, how seated, status, time, cost")
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
 
@@ -100,7 +105,7 @@ def note_session(cfg: config.Config, card_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    if args.cmd in ("run", "review") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
+    if args.cmd in ("run", "review", "accept") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
         print(f"roster: `roster {args.cmd}` is for the main session, not a worker; if your card needs "
               f"another card's work, stop `blocked` and say so", file=sys.stderr)
         return 2
@@ -114,6 +119,12 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.dry_run:
                     status.refresh_index(cfg, args.card)
                     note_session(cfg, args.card)
+        if args.cmd == "accept":
+            cfg = config.load(Path.cwd())
+            try:
+                return runner.accept(cfg, args.card, args.why)
+            finally:
+                status.refresh_index(cfg, args.card)
         if args.cmd == "label":
             return evals.label(config.load(Path.cwd()), args.card, args.gate, args.tier)
         if args.cmd == "status":

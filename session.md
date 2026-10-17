@@ -174,8 +174,10 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
     runs writes `.env`, generated code): add the path to the card's `owns` with a line under
     "## Blockers / Questions" saying why, and the work stands;
   - anything else: stop and ask.
-  When the work stands, set `status: done` and, for a dev card, run `roster gate <card>` before
-  its review; say in your report what you accepted. Change project files and `.roster.json`
+  When the work stands, run `roster accept <card> "<why>"`: the card gets back the status its
+  worker gave (a run that stopped `blocked` then does not count as a fix round, so the next run
+  keeps its seat). For a dev card that is done, run `roster gate <card>` before its review; say in
+  your report what you accepted. Change project files and `.roster.json`
   between runs, not while one is running.
 - The follow-up round for P2 findings has been reviewed: report what is left instead of opening
   another one.

@@ -69,11 +69,13 @@ if scenario == "review-ok":  # a reviewer: writes its verdict in the card, touch
                     .replace("## Result\n", "## Result\nVerdict: approve\n"))
     print(json.dumps({"type": "result", "result": "STATUS: done — approve\nFILES: none\nOPEN: none"}))
     sys.exit(0)
-final = "blocked" if scenario == "blocked" else "done"
+final = "blocked" if scenario in ("blocked", "outside-blocked") else "done"
 text = re.sub(r"^status: .*$", "status: " + final, text, count=1, flags=re.M)
 text = re.sub(r"^updated: .*$", "updated: 2099-01-01T00:00:00Z", text, count=1, flags=re.M)
 card.write_text(text.replace("## Result\n", "## Result\nDid it.\n"))
-if scenario == "blocked":
+if scenario == "outside-blocked":  # stops with a question while someone else edits README.md
+    Path("README.md").write_text("someone else\n")
+if final == "blocked":
     print("tool output: the API answered 429 while I was testing the retry code")
     print(json.dumps({"type": "result", "result": "STATUS: blocked — x\nFILES: none\nOPEN: y"}))
     sys.exit(0)
@@ -365,6 +367,35 @@ class RunnerTest(RunnerBase):
         self.assertIn("reply says done, card says failed", out)
         _, body = card.read(self.card)
         self.assertIn("roster: changed outside owns: README.md", body)
+
+    def accept(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["accept", str(self.card), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_card_failed_by_a_change_that_was_not_the_workers_gets_its_status_back(self):
+        self.assertEqual(self.run_card("outside")[0], 1)
+        code, out, err = self.accept("README.md was the user's own edit")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1 → done (its worker's status) · attempts 1", out)
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
+        _, body = card.read(self.card)
+        self.assertIn("roster: accepted by the main session as done: README.md was the user's own edit", body)
+
+    def test_an_accepted_blocked_run_is_not_a_fix_round(self):
+        self.assertEqual(self.run_card("outside-blocked")[0], 1)
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("failed", "1"))
+        code, out, err = self.accept("README.md was another session's")
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("blocked", "0"))
+
+    def test_only_a_card_a_roster_check_failed_can_be_accepted(self):
+        self.run_card("done")
+        code, _, err = self.accept("why")
+        self.assertEqual(code, 2)
+        self.assertIn("T-1 was not failed by a roster check", err)
+        self.assertEqual(self.meta()["status"], "done")
 
     def test_an_ignored_file_like_env_counts_as_outside_owns(self):
         code, out, _ = self.run_card("dotenv")

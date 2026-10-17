@@ -341,7 +341,9 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
 - **codex:** với sandbox thì `-s workspace-write` có mạng; không thì theo `~/.codex/config.toml`.
 - **pi:** không có sandbox; `doctor` và `--dry-run` có cảnh báo.
 - **Sau mỗi lần chạy, mọi engine:** file sửa ngoài `owns` (kể cả file bị ignore như `.env`) hoặc
-  HEAD bị đổi thì card `failed`. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo. Ở đó các
+  HEAD bị đổi thì card `failed`. Phiên chính xác nhận không phải lỗi của worker (anh tự sửa file đó,
+  một phiên khác) thì `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần
+  dừng `blocked` khi đó không tính là vòng sửa. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo. Ở đó các
   ticket và phiên khác làm song song, nên file đổi ở repo mà card không sở hữu đường dẫn nào chỉ
   tính cho worker khi chính lệnh hoặc lần sửa của worker nhắc tới nó (với claude chỉ đọc input
   của tool, không đọc output; lệnh chỉ đọc như Read/Grep, `cat`, `stat`, `git diff`, `sed` không
@@ -422,6 +424,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 | `roster doctor [--profile P] [--live] [-v]` | tóm tắt: công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm, id model, chuỗi dự phòng và lệnh của worker |
 | `roster ask <model[@provider]> "prompt"` | một lần gọi HTTP, không công cụ (hỏi ý kiến, hỏi Jev) |
 | `roster gate <card>` | hỏi lại gate cho một card |
+| `roster accept <card> "<lý do>"` | card bị kiểm `owns`/HEAD đánh `failed` nhầm: trả về trạng thái worker đã báo (`blocked` không tính vòng sửa) |
 | `roster label <card> --gate risky\|plain --tier T` | giữ một card thật làm ca có nhãn trong eval của project |
 | `roster eval <role> [--case C] [--trials N]` | chấm vai trên bộ eval; `eval gate`, `eval staffing`, `eval judge` cho Jev |
 
