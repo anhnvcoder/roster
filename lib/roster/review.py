@@ -126,6 +126,8 @@ lead card's Goal and the code they refer to.
 - A card that asks for something the project's rules forbid is a P1 finding.
 - The run order is the `after:` of each line in the lead card's Result list, not a field of the
   cards; roster itself refuses to start a card whose `owns` overlap a running one.
+- `review:`, `review_p:` and `review_on:` in a card's frontmatter are the gate's guess; roster
+  reviews at the higher of it and the lead's `review:` line, so a lower one there is no finding.
 - Other advisors may critique the same plan on their own: do not read the other
   `{lead_path.stem}{sep}review*.md` cards; your verdict is yours.
 
