@@ -284,11 +284,24 @@ REVIEW_ROLES = ("reviewer", "advisor")
 LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
 
 
+def needs_judgment(meta: dict, body: str) -> bool:
+    """The lead marked the card for a judgment review, or it is tagged security."""
+    tags = meta.get("tags") or []
+    decision = LEAD_DECISION.search(body)
+    return "security" in ([tags] if isinstance(tags, str) else tags) or bool(
+        decision and decision.group(1).lower() == "judgment")
+
+
+def small_plan(judgment: list[bool]) -> bool:
+    """At most two planned cards that need only a pattern review (one flag per card): each card's
+    own review covers it, so the plan needs no critique and the run no final review."""
+    return len(judgment) <= 2 and not any(judgment)
+
+
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     """Why a dev or tester card of a run may not start yet: the run has a lead card whose plan
-    calls for a critique (two or more cards, or one that needs a judgment review or is tagged
-    security) and no advisor has finished one; or this card needs a judgment review and was
-    added after the critique, so no advisor has seen it."""
+    calls for a critique (not a `small_plan`) and no advisor has finished one; or this card needs
+    a judgment review and was added after the critique, so no advisor has seen it."""
     card_path = card_path.resolve()
     if run_paths(root, card_path, card_path.stem).run_id == "adhoc":
         return None
@@ -301,12 +314,9 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
         if meta.get("role") == "lead":
             leads.append(path)
         elif meta.get("role") in PLANNED_ROLES:
-            tags = meta.get("tags") or []
-            decision = LEAD_DECISION.search(body)
-            planned.append("security" in ([tags] if isinstance(tags, str) else tags)
-                           or bool(decision and decision.group(1).lower() == "judgment"))
+            planned.append(needs_judgment(meta, body))
             mine = mine or (path == card_path and planned[-1])
-    if len(planned) < 2 and not any(planned):
+    if small_plan(planned):
         return None
     critiques = []
     for lead in leads:

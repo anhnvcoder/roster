@@ -336,11 +336,15 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
 
 
 def final_review_missing(cards_dir: Path, root: Path) -> list[Path]:
-    """Lead cards whose planned cards are all done while no final review of the run is."""
-    metas = {p: m for p in sorted(cards_dir.glob("*.md"))
-             if (m := card.read(p)[0]).get("role") not in runner.REVIEW_ROLES}
-    planned = [m for m in metas.values() if m.get("role") in runner.PLANNED_ROLES]
-    if not planned or any(m.get("status") != "done" for m in planned):
+    """Lead cards whose planned cards are all done while no final review of the run is. A run of
+    one card, or a small plan (`runner.small_plan`), needs none: nothing falls between its cards
+    that their own reviews did not read."""
+    cards = {p: card.read(p) for p in sorted(cards_dir.glob("*.md"))}
+    metas = {p: m for p, (m, _) in cards.items() if m.get("role") not in runner.REVIEW_ROLES}
+    planned = [p for p, m in metas.items() if m.get("role") in runner.PLANNED_ROLES]
+    if not planned or any(metas[p].get("status") != "done" for p in planned):
+        return []
+    if len(planned) == 1 or runner.small_plan([runner.needs_judgment(*cards[p]) for p in planned]):
         return []
     return [runner.rel(p, root) for p, m in metas.items() if m.get("role") == "lead"
             and not any(card.read(r)[0].get("status") == "done"

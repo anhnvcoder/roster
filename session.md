@@ -21,8 +21,8 @@ until you report it.
    in a new run directory `.roster/runs/<yymmdd>-<slug>/cards/`, whose Goal is
    the request and run `roster run lead <card>`. The lead writes the dev cards and says which ones
    need a judgment review.
-2. **Critique the plan** when it is worth it: two or more dev cards, or any card that needs a
-   judgment review or is tagged `security`. Run `roster review <lead card>`; the advisor writes
+2. **Critique the plan** when it is worth it: three or more dev cards, or any card that needs a
+   judgment review or is tagged `security` (a small plan, at most two pattern cards, needs none). Run `roster review <lead card>`; the advisor writes
    its verdict (`approve` or `revise`) and findings into `<lead id>.review.md`. Fix what it finds
    before showing the plan. When the user asks for more advisors, `--also <profile>` adds each on
    that profile's plan seat, side by side in the same command, each writing
@@ -70,7 +70,8 @@ until you report it.
    the follow-up's reviews go into your report for the user to decide; do not open another round
    for them. A review finds something
    small nearly every time, so chasing P2s never ends.
-7. **Final review.** Every run with a lead card gets one. Once every card that changes code is
+7. **Final review.** Every run with a lead card gets one, except a run of one card or a small
+   plan (at most two pattern cards): their own reviews read all of it. Once every card that changes code is
    approved (before the plan's final check card, if it has one), run `roster review <lead card>
    --final`: a reviewer on the `final` seat reads the run's whole change for what falls between
    the cards (contracts between parts, code that departs from the decisions, flows that cross

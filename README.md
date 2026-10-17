@@ -98,8 +98,8 @@ Anh: "dùng roster cho …"
   của vai (Sonnet 5.5 high / Sol 6.1 medium), mức review theo dòng `review:` của card.
 - ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Hai card chỉ được sửa chung một file (ví dụ
   `go.mod`) khi chạy nối nhau.
-- ② được roster kiểm bằng code: run có card lead mà kế hoạch cần phản biện (≥ 2 card, hoặc có card
-  judgment / security) thì `roster run dev` từ chối (exit 2) cho tới khi có advisor `done`. Card
+- ② được roster kiểm bằng code: run có card lead mà kế hoạch cần phản biện (≥ 3 card, hoặc có card
+  judgment / security; kế hoạch nhỏ tối đa 2 card pattern thì không cần) thì `roster run dev` từ chối (exit 2) cho tới khi có advisor `done`. Card
   judgment / security thêm vào sau khi advisor đã phản biện cũng bị từ chối cho tới khi một vòng
   advisor mới đọc nó (`roster review <lead>` chạy lại thì liệt kê plan hiện tại, đánh dấu card mới
   thêm). `--skip-plan-review` chỉ dùng khi anh bảo bỏ bước này.
@@ -303,7 +303,8 @@ run: một card, hoặc khi việc sửa trải nhiều vùng thì vài card có
 `90b-…`), vì một dev và một review ôm hai chục việc không liên quan thì làm việc nào cũng kém. Các
 card đó chỉ chạy song song khi không card nào build, dựng hay kiểm thứ card khác đang sửa (build
 image từ source, test cả repo); còn lại xếp thứ tự bằng `after:`;
-`roster status` nhắc khi run đã xong mà chưa có review cuối. `--also` cũng dùng được ở đây.
+`roster status` nhắc khi run đã xong mà chưa có review cuối. Run chỉ một card, hoặc kế hoạch nhỏ
+(tối đa 2 card pattern), không cần review cuối: review của từng card đã đọc hết. `--also` cũng dùng được ở đây.
 
 `roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết
 `<id>.review.md`. Muốn thêm ý kiến từ model khác: `--also <profile>` (lặp được) thêm advisor ngồi

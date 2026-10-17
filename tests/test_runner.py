@@ -460,13 +460,13 @@ class RunnerTest(RunnerBase):
 class PlanReviewTest(RunnerBase):
     """A dev card of a run the lead planned waits until an advisor has critiqued the plan."""
 
-    def plan(self, cards=2, judgment=False):
+    def plan(self, cards=3, judgment=False):
         cards_dir = self.card.parent
         (cards_dir / "L-1.md").write_text(
             "---\nid: L-1\nrole: lead\nstatus: done\nupdated: 2026-01-01T00:00:00Z\nattempts: 1\n"
             "owns:\n  - .roster/runs/r1/cards/\n---\n# L-1\n\n## Result\n\n## Blockers / Questions\n")
-        if cards >= 2:
-            (cards_dir / "T-2.md").write_text(CARD.format(attempts=0).replace("T-1", "T-2"))
+        for n in range(2, cards + 1):
+            (cards_dir / f"T-{n}.md").write_text(CARD.format(attempts=0).replace("T-1", f"T-{n}"))
         if judgment:
             self.card.write_text(self.card.read_text().replace("# T-1\n", "# T-1\nreview: judgment — auth\n"))
 
@@ -500,6 +500,13 @@ class PlanReviewTest(RunnerBase):
         self.assertEqual(self.run_card("done")[0], 0)
         self.card.write_text(CARD.format(attempts=0))
         self.plan(cards=1, judgment=True)
+        self.assertEqual(self.run_card("done")[0], 2)
+
+    def test_a_small_plan_of_two_pattern_cards_needs_no_critique(self):
+        self.plan(cards=2)
+        self.assertEqual(self.run_card("done")[0], 0)
+        self.card.write_text(CARD.format(attempts=0))
+        self.plan(cards=2, judgment=True)
         self.assertEqual(self.run_card("done")[0], 2)
 
     def test_a_judgment_card_added_after_the_critique_waits_for_another_round(self):
