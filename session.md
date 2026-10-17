@@ -63,8 +63,10 @@ until you report it.
    have answered in it, and that run is not a fix round.
    An approved card's P2 findings are optional: fix them in at most one follow-up round per run
    (all of them together), or leave them. That round is one card, or, when its fixes span several
-   areas, a few cards side by side with owns that do not overlap (`90a-…`, `90b-…`, one area each:
-   one dev and one review over twenty unrelated fixes does each of them worse). The P2 findings of
+   areas, a few cards with owns that do not overlap (`90a-…`, `90b-…`, one area each: one dev and
+   one review over twenty unrelated fixes does each of them worse). They run side by side only
+   when none builds, starts or checks what another edits (a container build of the source, a
+   whole-repository test): order those with `after:` as the lead would. The P2 findings of
    the follow-up's reviews go into your report for the user to decide; do not open another round
    for them. A review finds something
    small nearly every time, so chasing P2s never ends.

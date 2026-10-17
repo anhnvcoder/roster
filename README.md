@@ -299,9 +299,10 @@ kiểm mỗi lỗi đã sửa có được sửa ở mọi chỗ cùng dạng, k
 (thường là P2) có đúng mức theo bảng không: lỗ hổng bảo mật bị xếp P2 thì nêu lại với đúng mức.
 Nó chỉ chạy kiểm tra để xác
 nhận một nghi vấn, không chạy lại toàn bộ. P0/P1 của nó phải sửa trong vòng bổ sung duy nhất của
-run: một card, hoặc khi việc sửa trải nhiều vùng thì vài card song song có `owns` không chồng nhau
-(`90a-…`, `90b-…`), vì một dev và một review ôm hai chục việc không liên quan thì làm việc nào
-cũng kém;
+run: một card, hoặc khi việc sửa trải nhiều vùng thì vài card có `owns` không chồng nhau (`90a-…`,
+`90b-…`), vì một dev và một review ôm hai chục việc không liên quan thì làm việc nào cũng kém. Các
+card đó chỉ chạy song song khi không card nào build, dựng hay kiểm thứ card khác đang sửa (build
+image từ source, test cả repo); còn lại xếp thứ tự bằng `after:`;
 `roster status` nhắc khi run đã xong mà chưa có review cuối. `--also` cũng dùng được ở đây.
 
 `roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết
