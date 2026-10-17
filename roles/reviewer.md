@@ -31,6 +31,9 @@ Severity comes from this table, not from taste:
 | P1 | behaviour differs from the spec or the card, or an edge case the card names is wrong |
 | P2 | maintainability, naming, a missing test for an edge case nobody named |
 
+A change that breaks a constraint the card or the project states (no traffic out, which hosts,
+ports or databases, which commands) is at least P1, however small the breach.
+
 Severity comes from what the defect does, not from who asked for it: a change that loses data or
 opens a hole is P0 even when the card prescribed it, and the finding says the card asked for it.
 
