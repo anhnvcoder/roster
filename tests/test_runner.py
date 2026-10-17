@@ -400,6 +400,23 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 0)
         self.assertIn("owns ok", out)
 
+    def test_a_symlink_to_an_owned_file_is_not_changed_by_editing_that_file(self):
+        (self.w.project / "src").mkdir(exist_ok=True)
+        (self.w.project / "src" / "T-1.txt").write_text("old\n")
+        (self.w.project / "AGENTS.md").symlink_to("src/T-1.txt")  # like AGENTS.md → CLAUDE.md
+        code, out, err = self.run_card("slow-own")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("owns ok", out)
+
+    def test_repointing_a_symlink_outside_owns_is_a_change(self):
+        (self.w.project / "AGENTS.md").symlink_to("README.md")
+        (self.w.project / "src").mkdir(exist_ok=True)
+        snap = runner.snapshot(self.w.project, [self.w.project])
+        (self.w.project / "AGENTS.md").unlink()
+        (self.w.project / "AGENTS.md").symlink_to("src/other.md")
+        after = runner.snapshot(self.w.project, [self.w.project])
+        self.assertIn("AGENTS.md", runner.changed_outside(snap, after, ["src/"], "card.md", self.w.project))
+
     def test_roster_agent_files_another_tool_writes_are_not_outside_owns(self):
         code, out, _ = self.run_card("agents")
         self.assertEqual(code, 0, out)

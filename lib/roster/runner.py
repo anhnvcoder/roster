@@ -790,8 +790,7 @@ def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:
             continue
         for path in changed:
             try:
-                result[os.path.relpath(path, root)] = (hashlib.sha1(path.read_bytes()).hexdigest()
-                                                       if path.is_file() else "-")
+                result[os.path.relpath(path, root)] = _content_hash(path) if _present(path) else "-"
             except OSError:  # deleted while being read
                 result[os.path.relpath(path, root)] = "-"
         for name in ignored.decode().split("\0"):
@@ -818,11 +817,23 @@ def _kind(fingerprint: str) -> str:
 
 def _fingerprint_like(path: Path, like: str) -> str:
     """What `path` holds now, fingerprinted the way `like` was (content hash or size:mtime)."""
-    if not path.is_file():
+    if not _present(path):
         return "-"
     if _kind(like) == "stat":
         stat = path.lstat()
         return f"{stat.st_size}:{stat.st_mtime_ns}"
+    return _content_hash(path)
+
+
+def _present(path: Path) -> bool:
+    return path.is_symlink() or path.is_file()
+
+
+def _content_hash(path: Path) -> str:
+    """A file's content hash; a symlink's is of where it points, as git stores it, so editing the
+    file it points at (AGENTS.md → CLAUDE.md) does not change the link."""
+    if path.is_symlink():
+        return hashlib.sha1(b"symlink " + os.fsencode(os.readlink(path))).hexdigest()
     return hashlib.sha1(path.read_bytes()).hexdigest()
 
 
