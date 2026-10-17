@@ -85,7 +85,9 @@ until you report it.
    after it ran, run it again before you report (a finished card checked again keeps its seat). `roster status` reminds you when a
    finished run has no final review.
 8. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
-   reviewed, the time and the cost; add the final review's verdict.
+   reviewed, the time and the cost (tokens for a worker without a price, such as codex), then the
+   P2 findings left in the latest reviews; add the final review's verdict and give the user those
+   P2s to decide.
 
 ## Cards
 

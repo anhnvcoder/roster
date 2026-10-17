@@ -60,6 +60,79 @@ class StatusTest(unittest.TestCase):
             status.status(self.cfg, "nope", lines.append)
 
 
+class CodexTokensTest(unittest.TestCase):
+    def test_a_worker_without_a_price_shows_its_tokens(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name).resolve() / ".roster" / "runs" / "r1"
+        (run / "cards").mkdir(parents=True)
+        (run / "logs").mkdir()
+        write_card(run / "cards" / "D-1.md", "D-1", "dev", "done")
+        usage = {"input_tokens": 3_902_612, "cached_input_tokens": 3_715_840, "output_tokens": 12_321}
+        (run / "logs" / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r1/cards/D-1.md · codex/codex-sub/sol:xhigh (profile x) · 2026-10-10T09:00:00Z\n"
+            + json.dumps({"type": "turn.completed", "usage": usage}) + "\n# roster: done after 60s\n"
+            "# roster run dev .roster/runs/r1/cards/D-1.md · codex/codex-sub/sol:xhigh (profile x) · 2026-10-10T10:00:00Z\n"
+            + json.dumps({"type": "turn.completed", "usage": usage}) + "\n# roster: done after 60s\n")
+        lines = []
+        status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
+        self.assertIn("2.0 min · $? · 7.8M in (7.4M cached), 25k out", lines[1])
+        self.assertIn("$0.00 · 1 done · unpriced: 7.8M in (7.4M cached), 25k out", lines[2])
+
+
+class OpenP2Test(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.run = self.root / ".roster" / "runs" / "r1"
+        (self.run / "cards").mkdir(parents=True)
+        (self.run / "logs").mkdir()
+
+    def review(self, cid: str, result: str, started: str):
+        (self.run / "cards" / f"{cid}.md").write_text(
+            f"---\nid: {cid}\nrole: reviewer\nstatus: done\nattempts: 1\nowns: []\n---\n## Result\n{result}\n"
+            "## Blockers / Questions\n")
+        (self.run / "logs" / f"{cid}.log").write_text(
+            f"# roster run reviewer x · claude/max/opus:high (profile x) · {started}\n# roster: done after 60s\n")
+
+    def dev(self, cid: str, started: str):
+        write_card(self.run / "cards" / f"{cid}.md", cid, "dev", "done")
+        (self.run / "logs" / f"{cid}.log").write_text(
+            f"# roster run dev x · claude/max/opus:high (profile x) · {started}\n# roster: done after 60s\n")
+
+    def lines(self):
+        out = []
+        status.status(config.Config({}, self.root, None), "r1", out.append)
+        return out[out.index(next(ln for ln in out if ln.startswith("total "))) + 1:]
+
+    def test_the_p2_findings_of_the_latest_reviews_are_listed_for_the_user(self):
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("10-api.review", "Verdict: approve\nP2 api.go:3 — a name\n"
+                    "Previous review: P1 api.go:9 — resolved", "2026-10-10T09:10:00Z")
+        self.review("10-api.review-codex-sub", "Verdict: approve\n- P2 api_test.go:7 — a flaky sleep",
+                    "2026-10-10T09:20:00Z")
+        self.assertEqual(self.lines(), ["P2 left in the latest reviews (the user decides):",
+                                        "  10-api.review: P2 api.go:3 — a name",
+                                        "  10-api.review-codex-sub: - P2 api_test.go:7 — a flaky sleep"])
+
+    def test_once_a_follow_up_round_ran_only_its_and_later_reviews_count(self):
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("10-api.review", "Verdict: approve\nP2 api.go:3 — a name", "2026-10-10T09:10:00Z")
+        self.dev("90-followup", "2026-10-10T10:00:00Z")
+        self.review("90-followup.review", "Verdict: approve\nP2 db.go:1 — a comment", "2026-10-10T10:30:00Z")
+        self.assertEqual(self.lines(), [
+            "P2 left in the latest reviews (the user decides):",
+            "  90-followup.review: P2 db.go:1 — a comment",
+            "  (1 P2 of reviews before the follow-up round went into it or were left on purpose: "
+            "its cards' Goal says which)"])
+
+    def test_no_p2_no_section(self):
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("10-api.review", "Verdict: approve", "2026-10-10T09:10:00Z")
+        self.assertEqual(self.lines(), [])
+
+
 class FinalReviewReminderTest(unittest.TestCase):
     def test_a_finished_run_without_its_final_review_says_so(self):
         tmp = tempfile.TemporaryDirectory()

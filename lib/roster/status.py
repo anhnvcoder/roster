@@ -39,7 +39,8 @@ def facts(run_dir: Path, path: Path) -> dict:
     minutes and the cost over all of them."""
     meta, body = card.read(path)
     cid = str(meta.get("id") or path.stem)
-    f = {"meta": meta, "body": body, "id": cid, "ran": False, "runs": 0, "label": "?", "minutes": 0.0, "cost": None}
+    f = {"meta": meta, "body": body, "id": cid, "ran": False, "runs": 0, "label": "?", "minutes": 0.0, "cost": None,
+         "tokens": {}}
     log = run_dir / "logs" / f"{cid}.log"
     if not log.is_file():
         return f
@@ -63,16 +64,28 @@ def facts(run_dir: Path, path: Path) -> dict:
         output = runner.read_output(f["label"].split("/")[0], chunk, last)
         if output.cost_usd is not None:
             f["cost"] = (f["cost"] or 0) + output.cost_usd
+        for key, value in output.tokens.items():
+            f["tokens"][key] = f["tokens"].get(key, 0) + value
     f.update(ran=True, runs=len(runs))
     return f
 
 
-def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, float | None]:
+def _count(n: int) -> str:
+    return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e3 else str(n)
+
+
+def tokens_text(tokens: dict) -> str:
+    """What a worker without a price (codex on a ChatGPT login) used, to watch its quota."""
+    cached = f" ({_count(tokens['cache_read'])} cached)" if tokens.get("cache_read") else ""
+    return f"{_count(tokens.get('input', 0))} in{cached}, {_count(tokens.get('output', 0))} out"
+
+
+def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, float | None, dict]:
     f = facts(run_dir, path)
     meta, body = f["meta"], f["body"]
     head = f"{f['id']:{width}} {str(meta.get('role')):8} {str(meta.get('status')):7} attempts {meta.get('attempts', 0)}"
     if not f["ran"]:
-        return f"{head} · not run", 0.0, None
+        return f"{head} · not run", 0.0, None, {}
     if f["runs"] > 1:
         head += f" ({f['runs']} runs)"
     parts = [head, f["label"]]
@@ -82,13 +95,16 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
         parts.append(f"gate {meta['review']} {meta.get('review_p', '')}".rstrip())
     parts.append(f"{f['minutes']:.1f} min")
     parts.append(f"${f['cost']:.2f}" if f["cost"] is not None else "$?")
+    unpriced = f["tokens"] if f["cost"] is None else {}
+    if unpriced:
+        parts.append(tokens_text(unpriced))
     if meta.get("status") in ("blocked", "failed"):
         # why roster failed the card comes first; otherwise the worker's first blocker
         listed = [ln[2:] for ln in card.section(body, card.BLOCKERS).splitlines() if ln.startswith("- ")]
         first = next((ln for ln in listed if ln.startswith("roster:")), listed[0] if listed else "")
         if first:
             parts.append(f"blocker: {first[:90]}")
-    return " · ".join(parts), f["minutes"], f["cost"]
+    return " · ".join(parts), f["minutes"], f["cost"], unpriced
 
 
 def status(cfg: Config, run: str | None = None, out=print) -> int:
@@ -100,16 +116,28 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else ""))
     minutes = cost = 0.0
     counts: dict[str, int] = {}
+    tokens: dict[str, int] = {}
     width = max([16, *(len(p.stem) for p in cards)])
     for path in cards:
-        line, m, c = card_line(run_dir, path, width)
+        line, m, c, t = card_line(run_dir, path, width)
         out(f"  {line}")
         minutes += m
         cost += c or 0
+        for key, value in t.items():
+            tokens[key] = tokens.get(key, 0) + value
         status_ = str(card.read(path)[0].get("status"))
         counts[status_] = counts.get(status_, 0) + 1
     out(f"total {minutes:.1f} min of worker time · ${cost:.2f} · "
-        + ", ".join(f"{n} {s}" for s, n in sorted(counts.items())))
+        + ", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
+        + (f" · unpriced: {tokens_text(tokens)}" if tokens else ""))
+    left, earlier = open_p2(run_dir, cards)
+    if left or earlier:
+        out("P2 left in the latest reviews (the user decides):")
+        for line in left:
+            out(f"  {line}")
+        if earlier:
+            out(f"  ({earlier} P2 of reviews before the follow-up round went into it or were left on purpose: "
+                "its cards' Goal says which)")
     for lead in final_review_missing(run_dir / "cards", cfg.project_root):
         out(f"final review not run: roster review {lead} --final")
     late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
@@ -120,6 +148,38 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
 
 
 PHASED = re.compile(r"^\d{2}[a-z]?-")
+FOLLOW_UP = re.compile(r"^9\d[a-z]?-")  # the run's follow-up round: 90-followup, 90a-…, 91-final-fixes
+P2_LINE = re.compile(r"^\s*[-*]?\s*\**P2\b")
+
+
+def _run_start(run_dir: Path, cid: str, first: bool) -> str | None:
+    """When the card's first (or latest) run started, as its log header writes it (UTC ISO)."""
+    log = run_dir / "logs" / f"{cid}.log"
+    if not log.is_file():
+        return None
+    starts = [m.group(2) for m in map(HEADER.match, log.read_text(encoding="utf-8", errors="replace").splitlines()) if m]
+    return (starts[0] if first else starts[-1]) if starts else None
+
+
+def open_p2(run_dir: Path, cards: list[Path]) -> tuple[list[str], int]:
+    """The P2 findings of each card's latest reviews: no fix round takes them, so they are the
+    user's to decide. Once the run's follow-up round started, the P2s of earlier reviews went into
+    it or were left on purpose (its cards' Goal says which), so those are only counted."""
+    starts = [s for p in cards if FOLLOW_UP.match(p.stem) and runner.role_of(p) not in runner.REVIEW_ROLES
+              for s in [_run_start(run_dir, p.stem, first=True)] if s]
+    since = min(starts) if starts else None
+    left, earlier = [], 0
+    for path in cards:
+        meta, body = card.read(path)
+        if meta.get("role") != "reviewer" or meta.get("status") != "done":
+            continue
+        found = [ln.strip() for ln in card.section(body, "## Result").splitlines() if P2_LINE.match(ln)]
+        cid = str(meta.get("id") or path.stem)
+        if since and (_run_start(run_dir, cid, first=False) or "") < since:
+            earlier += len(found)
+            continue
+        left += [f"{cid}: {ln[:160]}" for ln in found]
+    return left, earlier
 
 
 def run_dir_of_card(cfg: Config, card_path: Path) -> Path | None:
