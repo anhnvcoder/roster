@@ -826,6 +826,12 @@ def _fingerprint_like(path: Path, like: str) -> str:
     return hashlib.sha1(path.read_bytes()).hexdigest()
 
 
+def _agent_file(path: str) -> bool:
+    """A roster role's agent file: `roster build` writes the Claude ones, and Codex Desktop turns
+    them into its own when it opens the project. Tool setup, not the product."""
+    return bool(re.match(r"^\.(claude|codex)/agents/roster-[\w-]+\.(md|toml)$", path))
+
+
 def changed_outside(before: dict | None, after: dict | None, owns: list[str],
                     card_rel: str, root: Path | None = None) -> list[str] | None:
     if before is None or after is None:
@@ -838,7 +844,8 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
                    if not (p in before and (p not in after or _kind(after[p]) != _kind(before[p]))
                            and _fingerprint_like(root / p, before[p]) == before[p])}
     return sorted(p for p in changed
-                  if p != card_rel and not p.startswith(".roster/") and not any(owned(p, o) for o in owns))
+                  if p != card_rel and not p.startswith(".roster/") and not _agent_file(p)
+                  and not any(owned(p, o) for o in owns))
 
 
 def tool_inputs(text: str) -> list[tuple[str, str, float | None]]:

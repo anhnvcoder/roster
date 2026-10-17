@@ -80,6 +80,9 @@ if scenario == "blocked":
 Path("src/a.py").write_text("changed\n")
 if scenario == "outside":
     Path("README.md").write_text("touched\n")
+if scenario == "agents":  # Codex Desktop opens the project and turns roster's agents into its own
+    Path(".codex/agents").mkdir(parents=True, exist_ok=True)
+    Path(".codex/agents/roster-dev.toml").write_text('name = "roster-dev"\n')
 if scenario == "dotenv":
     Path(".env").write_text("SECRET=changed\n")
 if scenario == "exclude":  # someone adds ignore rules while the card runs
@@ -395,6 +398,11 @@ class RunnerTest(RunnerBase):
         (self.w.project / "README.md").write_text("my own edit\n")
         code, out, _ = self.run_card("done")
         self.assertEqual(code, 0)
+        self.assertIn("owns ok", out)
+
+    def test_roster_agent_files_another_tool_writes_are_not_outside_owns(self):
+        code, out, _ = self.run_card("agents")
+        self.assertEqual(code, 0, out)
         self.assertIn("owns ok", out)
 
     def test_malformed_reply_is_reported_but_the_card_decides(self):
