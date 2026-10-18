@@ -17,9 +17,11 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
@@ -552,9 +554,26 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
             raise ConfigError(f"{job.card_id} not started: {busy}")
         entry = active.register(job.root, job.paths.run_id, card_rel, owns)
     try:
-        return _work(job, owns, env, fallback, entry, time.time())
+        with awake():
+            return _work(job, owns, env, fallback, entry, time.time())
     finally:
         active.finish(entry)
+
+
+@contextmanager
+def awake():
+    """macOS sleeps after its idle time even while a worker runs (the session that started it
+    sits waiting), and the worker, its builds and its timings sleep with it: hold the Mac awake
+    until the run ends. `-w` ends the hold with roster too if roster is killed."""
+    tool = shutil.which("caffeinate") if sys.platform == "darwin" else None
+    hold = subprocess.Popen([tool, "-i", "-w", str(os.getpid())], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL) if tool else None
+    try:
+        yield
+    finally:
+        if hold:
+            hold.terminate()
+            hold.wait()
 
 
 def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wall_start: float) -> Outcome:

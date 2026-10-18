@@ -257,6 +257,34 @@ class RunnerTest(RunnerBase):
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
         self.assertIn("# roster: stopped the worker, still running 1s after it finished the card", log)
 
+    def test_the_mac_stays_awake_while_a_worker_runs(self):
+        # macOS sleeps after a minute idle and the worker sleeps with it
+        record = self.w.project / ".roster" / "caffeinate"
+        fake = Path(self.w.tmp.name) / "bin" / "caffeinate"
+        fake.write_text(f'#!/bin/sh\necho "$$ $*" > "{record}"\nwhile :; do sleep 0.1; done\n')
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        with mock.patch.object(runner.sys, "platform", "darwin"), runner.awake():
+            deadline = time.monotonic() + 10
+            while not record.is_file() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            pid, args = record.read_text().split(" ", 1)
+        self.assertEqual(args.strip(), f"-i -w {os.getpid()}")
+        time.sleep(0.2)
+        with self.assertRaises(ProcessLookupError):  # released when the hold ends
+            os.kill(int(pid), 0)
+        held = []
+
+        @contextlib.contextmanager
+        def awake():
+            held.append("start")
+            yield
+            held.append("end")
+
+        with mock.patch.object(runner, "awake", awake):
+            code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(held, ["start", "end"])
+
     def test_a_worker_is_marked_and_cannot_start_workers(self):
         self.run_card("done")
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
