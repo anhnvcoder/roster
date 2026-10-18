@@ -200,11 +200,14 @@ class StaffingTest(RunnerBase):
         _, out, _ = self.run_card("done")  # code elsewhere changed: the card is only checked again
         self.assertIn("claude/max/sonnet:low → done · tier junior again (a finished card checked again)", out)
         self.assertEqual(card.read(self.card)[0]["tier_used"], "junior")
+        # nobody found it wrong: like a run that stopped blocked, it is not a fix round
+        self.assertEqual(card.read(self.card)[0]["attempts"], "1")
         self.card.with_name("T-1-review.md").write_text(
             "---\nid: T-1-review\nrole: reviewer\nstatus: done\nupdated: 2099-01-02T00:00:00Z\nattempts: 1\n"
             "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 x\n")
         _, out, _ = self.run_card("done")
-        self.assertIn("escalated junior → mid (fix round 2)", out)
+        self.assertIn("escalated junior → mid (fix round 1)", out)
+        self.assertEqual(card.read(self.card)[0]["attempts"], "2")
 
     def test_no_staffing_in_config_changes_nothing(self):
         (self.w.project / ".roster.json").write_text("{}")

@@ -257,6 +257,16 @@ class RunnerTest(RunnerBase):
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
         self.assertIn("# roster: stopped the worker, still running 1s after it finished the card", log)
 
+    def test_a_finished_card_run_again_before_a_review_asked_for_changes_is_not_a_fix_round(self):
+        self.run_card("done")
+        self.run_card("done")  # given the answer to its question
+        self.assertEqual(self.meta()["attempts"], "1")
+        self.card.with_name("T-1.review.md").write_text(
+            "---\nid: T-1.review\nrole: reviewer\nstatus: done\nupdated: 2099-01-02T00:00:00Z\nattempts: 1\n"
+            "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 x\n")
+        self.run_card("done")
+        self.assertEqual(self.meta()["attempts"], "2")
+
     def test_the_mac_stays_awake_while_a_worker_runs(self):
         # macOS sleeps after a minute idle and the worker sleeps with it
         record = self.w.project / ".roster" / "caffeinate"

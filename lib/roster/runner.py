@@ -115,6 +115,7 @@ class Job:
     staffing: str = ""
     tier: str | None = None
     shared: list[str] = field(default_factory=list)  # paths other sessions change while cards run
+    recheck: bool = False  # a finished card no review asked to change: not a fix round
 
     @property
     def exhausted(self) -> bool:
@@ -188,10 +189,13 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
     r, note, seated = None, "", None
+    # a finished card run again before any review asked for changes: checked again, or given an
+    # answer to its question
+    recheck = (role in PLANNED_ROLES and meta.get("status") == "done"
+               and not review_asks_changes(card_path, meta))
     if seat:
         where, tier = seat
     elif staff:
-        recheck = meta.get("status") == "done" and not review_asks_changes(card_path, meta)
         tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override,
                                    recheck)
         where = "tiers"
@@ -215,7 +219,7 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
                         prompt_file=rel(paths.prompt_file, root),
                         last_message=rel(paths.last_message, root))
     return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd, note, seated,
-               list(cfg.data.get("shared") or []))
+               list(cfg.data.get("shared") or []), recheck)
 
 
 def show(job: Job, out=print) -> None:
@@ -705,9 +709,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         status = "failed"
         owns_note += " · HEAD MOVED"
     # a model does not know the time; the card gets the real one. A run that stopped blocked
-    # asked a question: it is not a fix round, so it does not count towards the limit.
+    # asked a question, and a finished card run again before any review asked for changes was
+    # wrong in nothing: neither is a fix round, so neither counts towards the limit.
     fields = {"status": status, "updated": card.now_utc()}
-    if status == "blocked":
+    if status == "blocked" or job.recheck:
         fields["attempts"] = attempts_of(job.meta)
     # the card's change from its first run to its latest; a card whose first run recorded no
     # trees (it ended early) keeps none, and its reviewers read the uncommitted change instead

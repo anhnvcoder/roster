@@ -62,7 +62,7 @@ until you report it.
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
    have answered in it, and that run is not a fix round. A card that ended `done` with a question
    whose answer adds work works the same way: write your answer in the card and run it again
-   before its review (it keeps its seat), then review once. Do not pass the answer to a reviewer
+   before its review (it keeps its seat and is not a fix round), then review once. Do not pass the answer to a reviewer
    to ask for: its findings make the next run a fix round, one seat up.
    An approved card's P2 findings are optional: fix them in at most one follow-up round per run
    (all of them together), or leave them. That round is one card, or, when its fixes span several
