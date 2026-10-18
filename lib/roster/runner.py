@@ -568,9 +568,10 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
 def awake():
     """macOS sleeps after its idle time even while a worker runs (the session that started it
     sits waiting), and the worker, its builds and its timings sleep with it: hold the Mac awake
-    until the run ends. `-w` ends the hold with roster too if roster is killed."""
+    until the run ends. `-i` alone did not keep it from idle sleep on AC power; `-s` does. `-w`
+    ends the hold with roster too if roster is killed."""
     tool = shutil.which("caffeinate") if sys.platform == "darwin" else None
-    hold = subprocess.Popen([tool, "-i", "-w", str(os.getpid())], stdout=subprocess.DEVNULL,
+    hold = subprocess.Popen([tool, "-i", "-s", "-w", str(os.getpid())], stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL) if tool else None
     try:
         yield

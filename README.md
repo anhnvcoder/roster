@@ -358,7 +358,7 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
 - **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh
   con treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng
   worker.
-- **Mac không ngủ giữa chừng:** trên macOS, roster giữ máy thức (`caffeinate -i`) trong lúc worker
+- **Mac không ngủ giữa chừng:** trên macOS, roster giữ máy thức (`caffeinate -i -s`; `-s` chỉ có tác dụng khi cắm sạc) trong lúc worker
   chạy, vì phiên chính ngồi chờ thì máy ngủ theo thời gian rảnh và worker ngủ theo. Gập máy thì vẫn ngủ.
 - **Worker không gọi worker:** worker đọc `CLAUDE.md`/`CLAUDE.local.md` của project, nên thấy cả
   `session.md`. Roster đánh dấu tiến trình worker (`ROSTER_WORKER`) và từ chối `roster run`/`review`

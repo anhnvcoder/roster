@@ -278,7 +278,7 @@ class RunnerTest(RunnerBase):
             while not record.is_file() and time.monotonic() < deadline:
                 time.sleep(0.05)
             pid, args = record.read_text().split(" ", 1)
-        self.assertEqual(args.strip(), f"-i -w {os.getpid()}")
+        self.assertEqual(args.strip(), f"-i -s -w {os.getpid()}")
         time.sleep(0.2)
         with self.assertRaises(ProcessLookupError):  # released when the hold ends
             os.kill(int(pid), 0)
