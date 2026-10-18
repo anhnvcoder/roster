@@ -261,6 +261,8 @@ roster tự lo những gì code làm được:
 - **Vòng sửa:** nếu review mới nhất yêu cầu sửa, roster chép phát hiện vào card thành mục
   `## Fix round N — review findings` rồi nâng một hạng. Card đã `done` mà không review nào đòi sửa,
   chạy lại chỉ để kiểm lại (ví dụ card kiểm cuối sau khi code chỗ khác đổi), thì giữ nguyên hạng.
+  Card `done` kèm câu hỏi mà câu trả lời thêm việc cũng vậy: phiên chính ghi câu trả lời vào card
+  và chạy lại trước khi review, không nhờ reviewer đòi phần đó (sẽ thành vòng sửa, nâng hạng).
 - **Log:** mọi lần chạy của card được ghi nối vào `.roster/runs/<run>/logs/<id>.log`;
   `roster status` cộng thời gian và chi phí của tất cả.
 
