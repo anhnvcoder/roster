@@ -209,6 +209,9 @@ class RunnerBase(unittest.TestCase):
         patch = mock.patch.object(config, "GLOBAL_CONFIG", self.w.global_path)
         patch.start()
         self.addCleanup(patch.stop)
+        power = mock.patch.object(runner, "power_problem", return_value=None)  # whatever this machine runs on
+        power.start()
+        self.addCleanup(power.stop)
         cwd = os.getcwd()
         os.chdir(p)
         self.addCleanup(os.chdir, cwd)
@@ -266,6 +269,14 @@ class RunnerTest(RunnerBase):
             "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 x\n")
         self.run_card("done")
         self.assertEqual(self.meta()["attempts"], "2")
+
+    def test_a_run_on_battery_or_low_power_says_so_before_it_starts(self):
+        with mock.patch.object(runner, "power_problem", return_value="this Mac is on battery"):
+            code, out, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+        first, summary = out.splitlines()
+        self.assertEqual(first, "# warning: this Mac is on battery")
+        self.assertIn("T-1 dev claude/max/sonnet:medium → done", summary)
 
     def test_the_mac_stays_awake_while_a_worker_runs(self):
         # macOS sleeps after a minute idle and the worker sleeps with it
@@ -612,6 +623,30 @@ class PlanReviewTest(RunnerBase):
     def test_cards_without_a_lead_run_as_before(self):
         (self.card.parent / "T-2.md").write_text(CARD.format(attempts=0).replace("T-1", "T-2"))
         self.assertEqual(self.run_card("done")[0], 0)
+
+
+class PowerTest(unittest.TestCase):
+    def test_power_problem_reads_pmset(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        pmset = Path(tmp.name) / "pmset"
+        env = mock.patch.dict(os.environ, {"PATH": f"{tmp.name}{os.pathsep}{os.environ['PATH']}"})
+        env.start()
+        self.addCleanup(env.stop)
+        for batt, lpm, want in (("AC Power", 0, None), ("Battery Power", 0, "on battery"),
+                                ("AC Power", 1, "in Low Power Mode"),
+                                ("Battery Power", 1, "on battery and in Low Power Mode")):
+            pmset.write_text(f'#!/bin/sh\nif [ "$2" = batt ]; then echo "Now drawing from \'{batt}\'"; '
+                             f'else echo " lowpowermode         {lpm}"; fi\n')
+            pmset.chmod(pmset.stat().st_mode | stat.S_IEXEC)
+            with mock.patch.object(runner.sys, "platform", "darwin"):
+                got = runner.power_problem()
+            if want is None:
+                self.assertIsNone(got)
+            else:
+                self.assertTrue(got.startswith(f"this Mac is {want}:"), got)
+        with mock.patch.object(runner.sys, "platform", "linux"):
+            self.assertIsNone(runner.power_problem())
 
 
 class OwnsTest(unittest.TestCase):

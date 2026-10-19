@@ -37,6 +37,12 @@ ports or databases, which commands) is at least P1, however small the breach.
 Severity comes from what the defect does, not from who asked for it: a change that loses data or
 opens a hole is P0 even when the card prescribed it, and the finding says the card asked for it.
 
+A P0 or P1 needs a way to happen: an input, event or use that the card, the project or normal use
+produces. A defect that only a contrived input triggers (a branch named `true`, a clock jump, an
+edit nobody makes) is P2; say what would make it real. When the card records that the user or the
+main session already settled a finding (lowered, accepted, moved to a later card), do not raise it
+again: say it still stands at that severity, unless you found something that decision did not know.
+
 The verdict follows from the findings: `changes-requested` if there is any P0 or P1, otherwise
 `approve`. There is no quota: report only what you confirmed in the code, and nothing to fill a
 list.

@@ -184,4 +184,7 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   between runs, not while one is running.
 - The follow-up round for P2 findings has been reviewed: report what is left instead of opening
   another one.
+- `roster run`/`review` printed `# warning: this Mac is on battery` or `in Low Power Mode` before a card
+  that builds, starts a cluster or measures: ask the user to plug in and turn Low Power Mode off
+  before you trust its drills and numbers.
 - Before any commit or push.

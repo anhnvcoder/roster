@@ -268,6 +268,9 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     if dry_run:
         show(job, out)
         return 0
+    power = power_problem()
+    if power:
+        out(f"# warning: {power}")
     if job.exhausted:
         out(f"{job.card_id} {role} → refused: attempts {job.meta.get('attempts')}, the "
             f"{MAX_ATTEMPTS - 1} fix rounds are used up; decide what happens to this card")
@@ -458,6 +461,26 @@ def codex_login() -> str:
         return "none"
     text = proc.stdout + proc.stderr
     return "chatgpt" if "ChatGPT" in text else "api key" if "API key" in text else "none"
+
+
+def power_problem() -> str | None:
+    """A Mac on battery or in Low Power Mode runs builds, drills and timings several times slower,
+    so probes time out and drills fail for reasons that are not the code's; on battery `caffeinate
+    -s` does not hold the Mac awake either."""
+    if sys.platform != "darwin" or not shutil.which("pmset"):
+        return None
+    try:
+        batt = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=5).stdout
+        settings = subprocess.run(["pmset", "-g"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = [what for what, hit in (("on battery", "'Battery Power'" in batt),
+                                    ("in Low Power Mode", re.search(r"^\s*lowpowermode\s+1\b", settings, re.M)))
+             if hit]
+    if not found:
+        return None
+    return (f"this Mac is {' and '.join(found)}: builds, drills and timings run slower and may fail for "
+            "that alone; plug it in and turn Low Power Mode off")
 
 
 def login_problem(r: Resolved) -> str | None:

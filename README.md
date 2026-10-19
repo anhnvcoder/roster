@@ -277,7 +277,9 @@ roster tự lo những gì code làm được:
   `review: none` thì bỏ qua, trừ khi gate hay `--level` đòi.
 
 Review lần sau của cùng card chuyển kết quả cũ xuống mục `## Previous review`, và reviewer nói từng
-phát hiện cũ đã sửa chưa. Muốn review chéo (Claude viết, Codex review cùng): `--also <profile>` thêm
+phát hiện cũ đã sửa chưa. P0/P1 phải có đường xảy ra thật (input hay sự kiện mà card, project hay cách dùng bình
+thường tạo ra); lỗi chỉ input gượng ép mới gây ra là P2. Phát hiện mà card ghi anh hay phiên chính đã chốt (hạ
+mức, nhận, dời sang card sau) thì reviewer không nêu lại ở mức cao hơn. Muốn review chéo (Claude viết, Codex review cùng): `--also <profile>` thêm
 reviewer ngồi ghế cùng mức của profile đó (`--also codex-sub` với card `security` là Sol xhigh),
 chạy lần lượt (chạy cùng lúc thì hai lượt test đụng nhau ở DB test và Redis dùng chung), card riêng `<id>.review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
 sửa nhận phát hiện của mọi reviewer đòi sửa. **Review chéo theo run** (anh chọn khi duyệt plan,
@@ -360,6 +362,8 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
   worker.
 - **Mac không ngủ giữa chừng:** trên macOS, roster giữ máy thức (`caffeinate -i -s`; `-s` chỉ có tác dụng khi cắm sạc) trong lúc worker
   chạy, vì phiên chính ngồi chờ thì máy ngủ theo thời gian rảnh và worker ngủ theo. Gập máy thì vẫn ngủ.
+  Máy chạy pin hay bật Low Power Mode thì `roster run`/`review` in `# warning: this Mac is …` trước khi chạy:
+  build, diễn tập, số đo chậm vài lần và có thể fail chỉ vì thế.
 - **Worker không gọi worker:** worker đọc `CLAUDE.md`/`CLAUDE.local.md` của project, nên thấy cả
   `session.md`. Roster đánh dấu tiến trình worker (`ROSTER_WORKER`) và từ chối `roster run`/`review`
   gọi từ bên trong; đầu `session.md` cũng dặn worker bỏ qua file đó.
