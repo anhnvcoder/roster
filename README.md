@@ -11,6 +11,7 @@ Python 3.11+, chỉ dùng thư viện chuẩn. Cần `claude` (đăng nhập gó
 `OPENROUTER_API_KEY` (cho Jev) là tuỳ chọn.
 
 ```bash
+git clone git@github.com:anhnvcoder/roster.git ~/Dev/anhnv/tools/roster   # repo private
 ln -s ~/Dev/anhnv/tools/roster/bin/roster ~/.local/bin/roster
 roster doctor              # CLI, đăng nhập, key, model mỗi provider có thật không, ai ngồi ghế nào
 python3 -m unittest        # chạy ở thư mục repo
