@@ -100,8 +100,9 @@ until you report it.
   its review (several small fixes can share one card). You write cards and your own task
   records. A change no card made has no review and no record; `roster status` names the files
   changed after the run's last card ended.
-- Work goes out only as a task card, never as chat. Write cards from
-  `~/Dev/anhnv/tools/roster/templates/card.md` to `.roster/runs/<run-id>/cards/<id>.md`, with
+- Work goes out only as a task card, never as chat. Write cards from `templates/card.md` of the
+  roster checkout (the folder of this file, named in the `@…/session.md` line of the project's
+  `CLAUDE.local.md`) to `.roster/runs/<run-id>/cards/<id>.md`, with
   `owns` listing exactly the paths the card may change. Add `tags: [security]` to any card about
   authentication, IAM, vulnerabilities or attack surface.
 - Cards are named by phase, `<NN>-<slug>` in tens (`10-adr`, `30a-...`, `80-final-check`; the
