@@ -255,7 +255,9 @@ Paths under review:
   A dev card without them: `git diff` of the paths above, plus any new files there
 
 ## Edge cases
-- Changes outside these paths are findings, not part of the work.
+- Between the two trees, paths outside the ones above also hold what other cards changed (cards
+  run side by side and between fix rounds): that is not this card's change and no finding.
+  roster already fails a card whose worker changed a path outside its `owns`.
 - Other reviewers may review the same change on their own: do not read the other
   `{dev_path.stem}{sep}review*.md` cards; your verdict is yours.
 
