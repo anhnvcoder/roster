@@ -40,7 +40,7 @@ def facts(run_dir: Path, path: Path) -> dict:
     meta, body = card.read(path)
     cid = str(meta.get("id") or path.stem)
     f = {"meta": meta, "body": body, "id": cid, "ran": False, "runs": 0, "label": "?", "minutes": 0.0, "cost": None,
-         "tokens": {}}
+         "tokens": {}, "reply": ""}
     log = run_dir / "logs" / f"{cid}.log"
     if not log.is_file():
         return f
@@ -62,12 +62,16 @@ def facts(run_dir: Path, path: Path) -> dict:
             f["minutes"] += (log.stat().st_mtime - started.timestamp()) / 60
         last = run_dir / "logs" / f"{cid}.last.txt" if i == len(runs) - 1 else Path("/nonexistent")
         output = runner.read_output(f["label"].split("/")[0], chunk, last)
+        f["reply"] = output.reply
         if output.cost_usd is not None:
             f["cost"] = (f["cost"] or 0) + output.cost_usd
         for key, value in output.tokens.items():
             f["tokens"][key] = f["tokens"].get(key, 0) + value
     f.update(ran=True, runs=len(runs))
     return f
+
+
+OPEN_LINE = re.compile(r"^OPEN:\s*(?!none\b)(\S.*)$", re.M | re.I)
 
 
 def _count(n: int) -> str:
@@ -99,9 +103,12 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
     if unpriced:
         parts.append(tokens_text(unpriced))
     if meta.get("status") in ("blocked", "failed"):
-        # why roster failed the card comes first; otherwise the worker's first blocker
+        # why roster failed the card comes first; then the OPEN line of the worker's last reply (the
+        # section also holds the main session's notes); then the section's first line
         listed = [ln[2:] for ln in card.section(body, card.BLOCKERS).splitlines() if ln.startswith("- ")]
-        first = next((ln for ln in listed if ln.startswith("roster:")), listed[0] if listed else "")
+        said = OPEN_LINE.search(f["reply"])
+        first = next((ln for ln in listed if ln.startswith("roster:")),
+                     said.group(1) if said else listed[0] if listed else "")
         if first:
             parts.append(f"blocker: {first[:90]}")
     return " · ".join(parts), f["minutes"], f["cost"], unpriced

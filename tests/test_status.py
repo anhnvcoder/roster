@@ -60,6 +60,24 @@ class StatusTest(unittest.TestCase):
             status.status(self.cfg, "nope", lines.append)
 
 
+class BlockerLineTest(unittest.TestCase):
+    def test_a_blocked_card_shows_the_open_line_of_its_worker_not_the_first_note(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name).resolve() / ".roster" / "runs" / "r1"
+        (run / "cards").mkdir(parents=True)
+        (run / "logs").mkdir()
+        write_card(run / "cards" / "D-1.md", "D-1", "dev", "blocked",
+                   blockers="- Main session: ADR-0014 is the standard for this card\n- BLOCKER: pdb.sh is outside owns\n")
+        reply = "STATUS: blocked — the drill needs a file outside owns\nFILES: none\nOPEN: pdb.sh:105 reads a Deployment; add it to owns"
+        (run / "logs" / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r1/cards/D-1.md · claude/max/opus:high (profile x) · 2026-10-10T09:00:00Z\n"
+            + json.dumps({"type": "result", "result": reply, "total_cost_usd": 0.1}) + "\n# roster: blocked after 60s\n")
+        lines = []
+        status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
+        self.assertIn("blocker: pdb.sh:105 reads a Deployment; add it to owns", lines[1])
+
+
 class CodexTokensTest(unittest.TestCase):
     def test_a_worker_without_a_price_shows_its_tokens(self):
         tmp = tempfile.TemporaryDirectory()
