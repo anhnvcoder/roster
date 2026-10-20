@@ -145,6 +145,13 @@ class OpenP2Test(unittest.TestCase):
             "  (1 P2 of reviews before the follow-up round went into it or were left on purpose: "
             "its cards' Goal says which)"])
 
+    def test_a_note_about_earlier_p2s_is_not_a_finding(self):
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("10-api.review", "Verdict: approve\n- P2 of the last round resolved: the name is fixed\n"
+                    "P2 api.go:3 — a name", "2026-10-10T09:10:00Z")
+        self.assertEqual(self.lines(), ["P2 left in the latest reviews (the user decides):",
+                                        "  10-api.review: P2 api.go:3 — a name"])
+
     def test_no_p2_no_section(self):
         self.dev("10-api", "2026-10-10T09:00:00Z")
         self.review("10-api.review", "Verdict: approve", "2026-10-10T09:10:00Z")

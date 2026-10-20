@@ -156,7 +156,8 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
 
 PHASED = re.compile(r"^\d{2}[a-z]?-")
 FOLLOW_UP = re.compile(r"^9\d[a-z]?-")  # the run's follow-up round: 90-followup, 90a-…, 91-final-fixes
-P2_LINE = re.compile(r"^\s*[-*]?\s*\**P2\b")
+# a finding as the reviewer writes it, `P2 path:line — what`; a note about earlier P2s has no dash
+P2_LINE = re.compile(r"^\s*[-*]?\s*\**P2\**\s+\S.*?\s[—–]\s")
 
 
 def _run_start(run_dir: Path, cid: str, first: bool) -> str | None:
