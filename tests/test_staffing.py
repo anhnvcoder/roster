@@ -209,6 +209,17 @@ class StaffingTest(RunnerBase):
         self.assertIn("escalated junior → mid (fix round 1)", out)
         self.assertEqual(card.read(self.card)[0]["attempts"], "2")
 
+    def test_a_fix_round_that_stopped_blocked_keeps_its_escalated_seat(self):
+        self.run_card("done")
+        self.card.with_name("T-1-review.md").write_text(
+            "---\nid: T-1-review\nrole: reviewer\nstatus: done\nupdated: 2099-01-02T00:00:00Z\nattempts: 1\n"
+            "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 x\n")
+        _, out, _ = self.run_card("blocked")
+        self.assertIn("escalated junior → mid (fix round 1)", out)
+        _, out, _ = self.run_card("done")  # the question answered: the same fix round, the same seat
+        self.assertIn("tier mid again (the last run stopped blocked)", out)
+        self.assertEqual(card.read(self.card)[0]["attempts"], "2")
+
     def test_no_staffing_in_config_changes_nothing(self):
         (self.w.project / ".roster.json").write_text("{}")
         code, out, _ = self.run_card("done")
