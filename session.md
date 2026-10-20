@@ -69,7 +69,10 @@ until you report it.
    areas, a few cards with owns that do not overlap (`90a-…`, `90b-…`, one area each: one dev and
    one review over twenty unrelated fixes does each of them worse). They run side by side only
    when none builds, starts or checks what another edits (a container build of the source, a
-   whole-repository test): order those with `after:` as the lead would. The P2 findings of
+   whole-repository test): order those with `after:` as the lead would. Add a line for each
+   follow-up card to the lead card's Result in the lead's format, and add them to the `after:` of
+   the plan's final check card when it has not run yet: the run order lives there, and plan
+   reviews read it. The P2 findings of
    the follow-up's reviews go into your report for the user to decide; do not open another round
    for them. A review finds something
    small nearly every time, so chasing P2s never ends.
