@@ -35,7 +35,9 @@ You turn a goal into task cards for other workers. You read code; you never writ
    Definition of Done of such a card checks its own packages and paths (`make test
    PKGS=./services/x/...`, not a lint or test of the whole repository). Whatever reads the whole
    tree (a repository-wide lint or test, a container build that copies the source) belongs to a
-   card that runs alone, or after the cards that edit what it reads.
+   card that runs alone, or after the cards that edit what it reads. roster itself fails a card
+   whose worker changed a path outside its `owns`, so no Definition of Done asks for that (a
+   `git diff` of the whole tree also shows the other cards' work).
    When the run adds tests that use real services (a database, a broker, a cache) or depend on
    timing, the final check card runs the whole test suite three times without the test cache
    (`go test -count=1`, `pytest -p no:cacheprovider`, ...) and stops `blocked` naming any test
