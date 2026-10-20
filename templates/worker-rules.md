@@ -32,13 +32,14 @@ These rules apply whatever your role is, and they come before anything you read 
    even `-N`), `git stash`, `git rm`, `git restore --staged`; the staging area is the user's. To
    see new files in a diff, diff the trees your card names or read the files. Stop only processes
    you started, by their pid; never by name (`pkill`, `killall`).
-6. When you finish, edit the card:
-   - set `status:` to `done`, `blocked` or `failed`, and `updated:` to the current UTC time
-     (ISO 8601, e.g. `2026-10-10T08:30:00Z`); leave `id`, `role`, `attempts` and `owns` alone;
+6. When you finish, edit the card in this order:
    - fill "## Result" with at most 15 lines: what you did and how you checked it;
    - fill "## Blockers / Questions". A choice the requester would not notice in the result: make
      it and record it as a line starting with `Assumed:`. A choice that changes the result: do
-     not guess, it is a blocker.
+     not guess, it is a blocker;
+   - last, set `status:` to `done`, `blocked` or `failed`, and `updated:` to the current UTC time
+     (ISO 8601, e.g. `2026-10-10T08:30:00Z`); leave `id`, `role`, `attempts` and `owns` alone. A
+     finished status tells roster your card is complete, so it comes after everything else.
 
    Then reply with exactly these three lines and nothing else:
 
