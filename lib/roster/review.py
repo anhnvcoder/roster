@@ -346,7 +346,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
 
 
 # why a cross reviewer may end without a verdict that says nothing about the change
-CROSS_UNAVAILABLE = ("rate limit or quota", "model unavailable", "api error")
+CROSS_UNAVAILABLE = runner.ENGINE_STOPS
 
 
 def _cross_levels(cfg: Config, card_path: Path) -> list[str]:

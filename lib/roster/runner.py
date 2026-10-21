@@ -189,7 +189,8 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     card_id = str(meta.get("id") or card_path.stem)
     if meta.get("status") == "doing" and not active.running(cfg.project_root, str(rel(card_path, cfg.project_root))):
         # its last run was stopped from outside (killed, the machine went down) before roster could
-        # record its end: like a run that stopped blocked, it is not a fix round and keeps its seat
+        # record its end, or its engine could not work (login, quota, outage): like a run that
+        # stopped blocked, it is not a fix round and keeps its seat
         meta = {**meta, "attempts": str(max(attempts_of(meta) - 1, 0))}
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
@@ -704,9 +705,18 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if status not in FINISHED:
         why = f": {reason}" if reason else ""
         tried = f" after {' → '.join(a.model for a, _, _ in hops)} → {r.model}" if hops else ""
-        card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
-                                        f"without updating this card{why}{tried}")
-        status = "failed"
+        if reason in ENGINE_STOPS:
+            # the model could not work at all (login, quota, outage): its card is cut off, not
+            # wrong, so it stays `doing` and the next run keeps its seat and attempt
+            card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
+                                            f"without updating this card{why}{tried}; that is the "
+                                            f"engine's doing, not the card's: fix it, then run the "
+                                            f"card again (same seat, not a fix round)")
+            status = "doing"
+        else:
+            card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
+                                            f"without updating this card{why}{tried}")
+            status = "failed"
     # what the cards running alongside changed under their own owns is theirs, not this card's
     others = active.alongside(root, entry, wall_start, time.time())
     outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root)
@@ -1223,6 +1233,10 @@ MODEL_GONE = re.compile(r"unrecognized_model|model_not_found|unknown model|issue
                         r"not supported|no access)", re.I)
 RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\b|\b402\b|"
                         r"payment required|insufficient (credits|funds|balance)|deactivated_workspace", re.I)
+LOGIN = re.compile(r"failed to authenticate|oauth (session|token)[^\n]{0,40}expired|not logged in|"
+                   r"please run /login|invalid (api key|x-api-key)|unauthorized", re.I)
+# reasons a model could not work at all; refusal is not one (another seat may answer differently)
+ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error")
 API_ERROR = re.compile(r"api error|internal server error|overloaded|service unavailable|bad gateway|"
                        r"\b5\d\d\b|connection (error|refused|reset)", re.I)
 REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help|assist|do|comply|"
@@ -1235,7 +1249,7 @@ def budget_reached(segment: str) -> bool:
 
 def failure_reason(segment: str, reply: str) -> str | None:
     """Why a worker that left its card unfinished could not work, when it is a reason another
-    model might not have: model unavailable, rate limit or quota, API error, refusal. None when
+    model might not have: model unavailable, login failed, rate limit or quota, API error, refusal. None when
     nothing says so (then the card simply failed and no fallback runs)."""
     errors = []
     for event in _events(segment):
@@ -1245,6 +1259,8 @@ def failure_reason(segment: str, reply: str) -> str | None:
             return "refusal"
         if error == "model_not_found" or status == 404:
             return "model unavailable"
+        if error == "authentication_failed" or status == 401:
+            return "login failed"
         if error in ("rate_limit", "billing_error") or status in (402, 429):
             return "rate limit or quota"
         if event.get("is_error") or (isinstance(status, int) and status >= 500):
@@ -1258,6 +1274,8 @@ def failure_reason(segment: str, reply: str) -> str | None:
     text = "\n".join(errors)
     if MODEL_GONE.search(text):
         return "model unavailable"
+    if LOGIN.search(text):
+        return "login failed"
     if RATE_LIMIT.search(text):
         return "rate limit or quota"
     if errors and API_ERROR.search(text):

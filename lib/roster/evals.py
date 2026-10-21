@@ -99,9 +99,11 @@ def eval_role(role: str, only: str | None = None, trials: int = 1, profile: str 
                 result.setdefault("notes", []).append(f"judge unavailable ({judged['error']}); "
                                                       f"score is the regex grader's")
             r, o = job.resolved, outcome.output
+            # a trial whose engine could not work leaves its card `doing`; in an eval it just failed
+            status = "failed" if outcome.status == "doing" else outcome.status
             trial = {"case": case.name, "trial": n, "at": card.now_utc(), "label": r.label,
                      "model_id": r.model_id, "model_seen": o.model_seen, "score": result["score"],
-                     "max": result["max"], "status": outcome.status,
+                     "max": result["max"], "status": status,
                      "seconds": round(outcome.seconds, 1), "cost_usd": o.cost_usd,
                      "tokens": o.tokens, "notes": result.get("notes", []), "workspace": str(ws),
                      "score_regex": result.get("score_regex"), "judge": result.get("judge")}
@@ -109,7 +111,7 @@ def eval_role(role: str, only: str | None = None, trials: int = 1, profile: str 
             rows.append(trial)
             tokens = sum(o.tokens.values())
             out(f"{case.name} #{n} · {r.label} ({o.model_seen or r.model_id}) · "
-                f"score {result['score']}/{result['max']} · {outcome.status} · "
+                f"score {result['score']}/{result['max']} · {status} · "
                 f"{runner.duration(outcome.seconds)} · {outcome.cost} · {tokens / 1000:.1f}k tok · {ws}")
             for note in result.get("notes", []):
                 out(f"    {note}")
