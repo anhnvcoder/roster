@@ -351,7 +351,8 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
 - **Lượt chạy bị dừng từ bên ngoài** (giết tiến trình, máy treo): card còn `doing`, `roster status`
   ghi "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa.
 - **Sau mỗi lần chạy, mọi engine:** file sửa ngoài `owns` (kể cả file bị ignore như `.env`) hoặc
-  HEAD bị đổi thì card `failed`. Phiên chính xác nhận không phải lỗi của worker (anh tự sửa file đó,
+  HEAD bị đổi thì card `failed`. File bị ignore mà công cụ build ghi lại mỗi lần chạy (ví dụ
+  `web/*.tsbuildinfo`, `web/next-env.d.ts`) thì khai vào `shared` của `.roster.json`. Phiên chính xác nhận không phải lỗi của worker (anh tự sửa file đó,
   một phiên khác) thì `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần
   dừng `blocked` khi đó không tính là vòng sửa. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo. Ở đó các
   ticket và phiên khác làm song song, nên file đổi ở repo mà card không sở hữu đường dẫn nào chỉ

@@ -187,6 +187,8 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   - the card's own Goal asked for it and the plan left the path out of `owns` (a command the card
     runs writes `.env`, generated code): add the path to the card's `owns` with a line under
     "## Blockers / Questions" saying why, and the work stands;
+  - an ignored file a build tool rewrites on every run (`*.tsbuildinfo`, `next-env.d.ts`): the
+    work stands; between runs, add its path to `shared` in `.roster.json` so it stops failing cards;
   - anything else: stop and ask.
   When the work stands, run `roster accept <card> "<why>"`: the card gets back the status its
   worker gave (a run that stopped `blocked` then does not count as a fix round, so the next run
