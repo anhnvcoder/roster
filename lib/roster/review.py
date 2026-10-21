@@ -64,6 +64,13 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
     return level, f"review {level} ({'; '.join(reasons)})"
 
 
+def _uses_line(meta: dict) -> str:
+    """A review runs the dev card's checks, so it holds what the dev card uses."""
+    uses = meta.get("uses") or []
+    uses = [uses] if isinstance(uses, str) else uses
+    return f"uses: [{', '.join(uses)}]\n" if uses else ""
+
+
 def _tags_line(meta: dict) -> str:
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
@@ -234,7 +241,7 @@ role: reviewer
 status: todo
 updated: {card.now_utc()}
 attempts: 0
-{_tags_line(meta)}owns: []
+{_tags_line(meta)}{_uses_line(meta)}owns: []
 ---
 # {meta.get('id', dev_path.stem)}{suffix} — review the change of card {meta.get('id', dev_path.stem)}
 

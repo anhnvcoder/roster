@@ -107,7 +107,11 @@ until you report it.
   roster checkout (the folder of this file, named in the `@…/session.md` line of the project's
   `CLAUDE.local.md`) to `.roster/runs/<run-id>/cards/<id>.md`, with
   `owns` listing exactly the paths the card may change. Add `tags: [security]` to any card about
-  authentication, IAM, vulnerabilities or attack surface.
+  authentication, IAM, vulnerabilities or attack surface. When the project's `.roster.json` lists
+  `resources` (a cluster, a compose stack, a heavy build), a card whose commands start, stop,
+  change or measure one names it in `uses: [<names>]`: roster refuses it (exit 2, naming the card
+  that holds it) while any card on the machine, in another project or another worktree of this
+  one, holds the same name; run it after that one ends.
 - Cards are named by phase, `<NN>-<slug>` in tens (`10-adr`, `30a-...`, `80-final-check`; the
   lead names its own the same way): the lead card is `00-plan`, the run's follow-up card
   `90-followup` (`90a-…`, `90b-…` when split), a card for the final review's P0/P1 when that one already ran `91-final-fixes`.

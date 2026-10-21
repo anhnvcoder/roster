@@ -160,6 +160,16 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card), "--level", "pattern", "--dry-run")
         self.assertIn("reviewer → claude/max/sonnet:medium", out)  # a level asked outright is kept
 
+    def test_a_review_holds_what_its_dev_card_uses(self):
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        (self.w.project / ".roster.json").write_text(json.dumps({**data, "resources": {"k3d-svp": "the cluster"}}))
+        self.card.write_text(self.card.read_text().replace("owns:", "uses: [k3d-svp]\nowns:"))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertIn("# uses: k3d-svp (held machine-wide while it runs)", out)
+        code, _, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(card.read(self.review_card)[0]["uses"], ["k3d-svp"])
+
     def test_a_security_risk_the_gate_found_gets_the_security_seat(self):
         meta = self.card.read_text()
         self.card.write_text(meta.replace("review: pattern\nreview_p: 0.02\n",

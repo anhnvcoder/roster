@@ -6,6 +6,8 @@ import time
 import unittest
 from pathlib import Path
 
+from unittest import mock
+
 from roster import active
 
 
@@ -60,3 +62,30 @@ class ActiveTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MachineTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = mock.patch.dict(os.environ, {"XDG_STATE_HOME": tmp.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_a_resource_is_held_machine_wide_until_its_run_ends(self):
+        other = Path("/elsewhere/proj-web/.roster/runs/w1/cards/20-web.md")
+        held = active.hold(["k3d-svp", "compose"], other)
+        mine = Path("/elsewhere/proj/.roster/runs/r1/cards/80-drill.md")
+        self.assertEqual(active.in_use(["k3d-svp"], mine),
+                         f"k3d-svp is in use by {other}, which is running; run it after that one")
+        self.assertIsNone(active.in_use(["docker-build"], mine))
+        held.unlink()
+        self.assertIsNone(active.in_use(["k3d-svp"], mine))
+
+    def test_a_dead_holder_holds_nothing(self):
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        path = active.machine_directory() / f"{dead.pid}.json"
+        path.write_text(json.dumps({"card": "/x/c.md", "uses": ["k3d-svp"], "pid": dead.pid, "start": 1.0}))
+        self.assertIsNone(active.in_use(["k3d-svp"], Path("/y/d.md")))
+        self.assertFalse(path.exists())

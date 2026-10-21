@@ -5,6 +5,10 @@ refused while another one that owns an overlapping path (or the same card) is ru
 a run ends, the paths owned by every card that ran alongside it are not counted as changed
 outside its `owns`: those changes are theirs, and their own check covers them. A change outside
 every card's `owns` is still blamed on each card that was running.
+
+What a card `uses` (a cluster, a compose stack, a heavy build: names the project lists in
+`resources`) lives outside the project, so it is held machine-wide: a card is refused while a
+card of any project or worktree on this machine holds one of the same names.
 """
 from __future__ import annotations
 
@@ -100,3 +104,43 @@ def finish(path: Path) -> None:
     entry = json.loads(path.read_text(encoding="utf-8"))
     entry["end"] = time.time()
     path.write_text(json.dumps(entry), encoding="utf-8")
+
+
+def machine_directory() -> Path:
+    path = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "roster" / "uses"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+@contextmanager
+def machine_lock():
+    with open(machine_directory() / ".lock", "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def in_use(uses: list[str], card_path: Path) -> str | None:
+    """Why a card that uses these cannot start now, or None. Entries of dead runs are removed."""
+    for path in machine_directory().glob("*.json"):
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not _alive(entry.get("pid", 0)):
+            path.unlink(missing_ok=True)
+            continue
+        clash = [u for u in uses if u in entry.get("uses", [])]
+        if clash and entry.get("card") != str(card_path):
+            return (f"{', '.join(clash)} {'is' if len(clash) == 1 else 'are'} in use by {entry['card']}, "
+                    f"which is running; run it after that one")
+    return None
+
+
+def hold(uses: list[str], card_path: Path) -> Path:
+    path = machine_directory() / f"{os.getpid()}.json"
+    path.write_text(json.dumps({"card": str(card_path), "uses": uses, "pid": os.getpid(),
+                                "start": time.time()}), encoding="utf-8")
+    return path

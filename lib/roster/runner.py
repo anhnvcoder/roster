@@ -21,7 +21,7 @@ import sys
 import tempfile
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
@@ -116,6 +116,7 @@ class Job:
     tier: str | None = None
     shared: list[str] = field(default_factory=list)  # paths other sessions change while cards run
     recheck: bool = False  # a finished card no review asked to change: not a fix round
+    uses: list[str] = field(default_factory=list)  # machine-wide resources it holds while it runs
 
     @property
     def exhausted(self) -> bool:
@@ -188,6 +189,13 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     card_id = str(meta.get("id") or card_path.stem)
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
+    uses = meta.get("uses") or []
+    uses = [uses] if isinstance(uses, str) else uses
+    resources = cfg.data.get("resources") or {}
+    unknown = [u for u in uses if u not in resources]
+    if unknown:
+        raise ConfigError(f"{card_path.name} uses {', '.join(unknown)}, which `resources` in .roster.json "
+                          f"does not list (known: {', '.join(resources) or 'none'})")
     r, note, seated = None, "", None
     # a finished card run again before any review asked for changes: checked again, or given an
     # answer to its question
@@ -215,11 +223,14 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     root = cfg.project_root
     paths = run_paths(root, card_path, card_id)
     prompt = compose_prompt(role)
+    if role == "lead" and resources:
+        prompt += ("\nShared resources of this project, the names a card's `uses:` takes:\n"
+                   + "".join(f"- `{name}`: {what}\n" for name, what in resources.items()))
     cmd = engines.build(r, project=root, card=rel(card_path, root), prompt=prompt,
                         prompt_file=rel(paths.prompt_file, root),
                         last_message=rel(paths.last_message, root))
     return Job(role, card_path, card_id, meta, root, r, paths, prompt, cmd, note, seated,
-               list(cfg.data.get("shared") or []), recheck)
+               list(cfg.data.get("shared") or []), recheck, uses)
 
 
 def show(job: Job, out=print) -> None:
@@ -227,6 +238,8 @@ def show(job: Job, out=print) -> None:
     out(f"# {job.card_id} {job.role} → {r.label} (profile {r.profile}) · log {rel(job.paths.log, job.root)}")
     if job.staffing:
         out(f"# {job.staffing}")
+    if job.uses:
+        out(f"# uses: {', '.join(job.uses)} (held machine-wide while it runs)")
     out(engines.render(job.cmd))
     if r.fallbacks:
         out(f"# fallback if it cannot work: {' → '.join(f.label for f in r.fallbacks)}")
@@ -575,16 +588,21 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     if problem:
         raise ConfigError(problem)
     card_rel = str(rel(job.card_path, job.root))
-    with active.lock(job.root):  # other cards may be running in this project right now
-        busy = active.conflict(job.root, card_rel, owns)
+    with active.lock(job.root), (active.machine_lock() if job.uses else nullcontext()):
+        # other cards may be running in this project right now, and cards of any project may
+        # hold what this one uses
+        busy = active.conflict(job.root, card_rel, owns) or (job.uses and active.in_use(job.uses, job.card_path))
         if busy:
             raise ConfigError(f"{job.card_id} not started: {busy}")
         entry = active.register(job.root, job.paths.run_id, card_rel, owns)
+        held = active.hold(job.uses, job.card_path) if job.uses else None
     try:
         with awake():
             return _work(job, owns, env, fallback, entry, time.time())
     finally:
         active.finish(entry)
+        if held:
+            held.unlink(missing_ok=True)
 
 
 @contextmanager

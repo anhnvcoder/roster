@@ -401,6 +401,21 @@ commit, amend trong lúc card chạy (Acme: mọi folder không phải code, nh�
 chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run. Không chép bảng mặc định
 vào đây, nếu không project sẽ không nhận được thay đổi của `roster.json` sau này.
 
+**Tài nguyên dùng chung giữa các project và worktree.** `owns` chỉ chặn hai card cùng project sửa
+một file. Cluster k3d, stack compose, port cố định hay một lần build nặng thì nằm ngoài project:
+hai worktree của một repo (svp và `svp-web`) hay hai project khác nhau vẫn có thể giẫm lên nhau.
+Khai báo các tài nguyên đó trong `.roster.json` của project, mỗi tên kèm một dòng mô tả:
+
+```json
+"resources": {"k3d-svp": "cluster k3d svp và registry của nó", "compose": "stack compose của repo"}
+```
+
+Card dùng tài nguyên nào thì ghi `uses: [k3d-svp]` (lead được roster đưa danh sách này và tự ghi;
+card review thừa hưởng `uses` của card dev). Tên phải có trong `resources`, gõ sai là exit 2. Trong
+lúc card chạy, roster giữ các tên đó trong sổ chung của cả máy (`~/.local/state/roster/uses/`), và
+từ chối (exit 2, nêu card đang giữ) mọi card khác ở bất kỳ project hay worktree nào cần cùng tên.
+Hai worktree dùng chung tên tài nguyên khi `.roster.json` của chúng khai báo giống nhau.
+
 | Engine | Chạy | Dùng với |
 |---|---|---|
 | `claude` | `claude -p` | `claude-sub`, hoặc provider có `api: anthropic` |

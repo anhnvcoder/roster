@@ -54,7 +54,8 @@ class World:
         codex_home = base / "codex"
         codex_home.mkdir()
         (codex_home / "config.toml").write_text('[model_providers.gw]\nname = "gw"\n')
-        self.env = mock.patch.dict(os.environ, {"CODEX_HOME": str(codex_home)})
+        # machine-wide state (resources cards hold) stays in the temp dir too
+        self.env = mock.patch.dict(os.environ, {"CODEX_HOME": str(codex_home), "XDG_STATE_HOME": str(base / "state")})
         self.env.start()
 
     def load(self, cwd: Path | None = None, profile: str | None = None):

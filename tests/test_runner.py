@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import card, cli, config, gate, runner
+from roster import active, card, cli, config, gate, runner
 from tests.test_config import World
 
 # A stand-in for `claude -p`: it finds the card in its last argument and plays the scenario
@@ -259,6 +259,40 @@ class RunnerTest(RunnerBase):
             os.kill(child, 0)
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
         self.assertIn("# roster: stopped the worker, still running 1s after it finished the card", log)
+
+    def uses(self, resources: dict, uses: str):
+        (self.w.project / ".roster.json").write_text(json.dumps({"resources": resources}))
+        self.card.write_text(self.card.read_text().replace("owns:", f"uses: [{uses}]\nowns:"))
+
+    def test_a_card_waits_for_what_a_card_of_another_project_uses(self):
+        self.uses({"k3d-svp": "the cluster svp", "compose": "the compose stack"}, "k3d-svp")
+        holder = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        other = Path("/elsewhere/web/.roster/runs/w1/cards/20-web.md")
+        (active.machine_directory() / "other.json").write_text(json.dumps(
+            {"card": str(other), "uses": ["compose", "k3d-svp"], "pid": holder.pid, "start": 1.0}))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn(f"T-1 not started: k3d-svp is in use by {other}, which is running", err)
+        self.assertEqual(self.meta()["status"], "todo")  # refused before the card is touched
+        holder.kill()
+        holder.wait()
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(list(active.machine_directory().glob("*.json")), [])  # released at the end
+
+    def test_a_card_uses_only_resources_the_project_lists(self):
+        self.uses({"k3d-svp": "the cluster svp"}, "cluster")
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("T-1.md uses cluster, which `resources` in .roster.json does not list (known: k3d-svp)", err)
+
+    def test_the_lead_is_told_the_resources_cards_can_use(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"resources": {"k3d-svp": "the cluster svp"}}))
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        job = runner.prepare(self.w.load(), "lead", self.card)
+        self.assertIn("names a card's `uses:` takes:\n- `k3d-svp`: the cluster svp\n", job.prompt)
 
     def test_a_finished_card_run_again_before_a_review_asked_for_changes_is_not_a_fix_round(self):
         self.run_card("done")
