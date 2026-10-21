@@ -4,7 +4,8 @@ Every run registers its card and `owns` in `.roster/active/` for as long as it r
 refused while another one that owns an overlapping path (or the same card) is running, and when
 a run ends, the paths owned by every card that ran alongside it are not counted as changed
 outside its `owns`: those changes are theirs, and their own check covers them. A change outside
-every card's `owns` is still blamed on each card that was running.
+every card's `owns` is still blamed on each card that was running, unless a card alongside asked
+its tools to change it and this card's worker never named it.
 
 What a card `uses` (a cluster, a compose stack, a heavy build: names the project lists in
 `resources`) lives outside the project, so it is held machine-wide: a card is refused while a

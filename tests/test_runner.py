@@ -1,4 +1,5 @@
 import contextlib
+import datetime as dt
 import io
 import json
 import os
@@ -741,6 +742,21 @@ class ParallelTest(RunnerBase):
         code, out, _ = self.run_card("outside")
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
+
+    def test_a_change_a_card_alongside_made_is_not_this_cards(self):
+        # web 261021: a dev card's worker edited a test outside every owns while a review ran; the
+        # review was failed for it although only the dev worker's tool call named the file
+        self.running("X-1", ["docs/"])
+        log = self.w.project / ".roster/runs/r9/logs/X-1.log"
+        log.parent.mkdir(parents=True)
+        edit = {"type": "assistant", "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "message": {"content": [{"type": "tool_use", "name": "Edit",
+                                         "input": {"file_path": str(self.w.project / "README.md")}}]}}
+        log.write_text("# roster run dev .roster/runs/r9/cards/X-1.md · claude/max/sonnet:medium (profile x) · "
+                       "2026-10-21T00:00:00Z\n" + json.dumps(edit) + "\n")
+        code, out, err = self.run_card("outside")  # README.md changes; this worker's calls never name it
+        self.assertEqual(code, 0, err)
+        self.assertIn("owns ok (alongside X-1) · changed by a card alongside, not by this worker: README.md (X-1)", out)
 
     def test_two_cards_run_together(self):
         cards = []

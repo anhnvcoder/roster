@@ -328,7 +328,9 @@ cùng lúc như gọi subagent. Trong lúc chạy, card và `owns` của nó n�
 - card có `owns` trùng card đang chạy (hoặc chính nó đang chạy) bị từ chối trước khi bắt đầu
   (exit 2, "not started");
 - khi kiểm `owns`, thay đổi nằm trong `owns` của card chạy cùng lúc được tính là của card đó;
-  thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt.
+  thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt, trừ khi worker (claude)
+  của một card chạy cùng lúc đã gọi tool sửa đúng file đó còn worker của card này không nhắc tới:
+  khi đó chỉ card kia bị bắt (kết quả ghi "changed by a card alongside, not by this worker").
 
 Card dùng chung thứ ngoài file (database, port, dev server, render nặng) phải được lead xếp nối
 nhau bằng `after:` trong danh sách Result của card lead (card không có trường `after:`). File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.

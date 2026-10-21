@@ -714,6 +714,12 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked, job.shared)]
     if outside:
         outside = [p for p in outside if p not in meanwhile]
+    # a file outside every owns that a card alongside asked its tools to change, and this worker
+    # never named, is that card's: its own owns check fails it, not this one
+    claimed = {p: e for p in outside or [] if not by_worker(root, p, repos, [], asked)
+               for e in others if claimed_by(root, e, p, repos)}
+    if claimed:
+        outside = [p for p in outside if p not in claimed]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -723,6 +729,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         owns_note = f"OUTSIDE owns{with_others}: {', '.join(outside)}"
     else:
         owns_note = f"owns ok{with_others}"
+    if claimed:
+        owns_note += (" · changed by a card alongside, not by this worker: "
+                      + ", ".join(f"{p} ({Path(e['card']).stem})" for p, e in claimed.items()))
     if meanwhile:
         owns_note += (f" · changed meanwhile in other repositories, not by this worker: "
                       f"{', '.join(meanwhile[:3])}{f' and {len(meanwhile) - 3} more' if len(meanwhile) > 3 else ''}")
@@ -1125,6 +1134,18 @@ def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],
     return any(any(n in text for n in names) and not _only_reads(tool, text, names)
                and (when is None or changed_at is None or when <= changed_at + 1)
                for tool, text, when in asked)
+
+
+def claimed_by(root: Path, entry: dict, path: str, repos: list[Path]) -> bool:
+    """Whether the claude worker of a card that ran alongside asked its tools to change `path` in
+    its latest run. Other engines' logs mix calls with their output, so they claim nothing."""
+    card_path = root / entry["card"]
+    log = run_paths(root, card_path, card_path.stem).log
+    if not log.is_file():
+        return False
+    last = re.split(r"(?m)^(?=# roster run )", log.read_text(encoding="utf-8", errors="replace"))[-1]
+    engine = re.search(r"^# roster run \S+ \S+ · (\w+)/", last, re.M)
+    return bool(engine and engine.group(1) == "claude" and by_worker(root, path, repos, [], tool_inputs(last)))
 
 
 def _events(text: str):
