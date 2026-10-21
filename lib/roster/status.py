@@ -102,6 +102,9 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
     unpriced = f["tokens"] if f["cost"] is None else {}
     if unpriced:
         parts.append(tokens_text(unpriced))
+    root = run_dir.parents[2]
+    if meta.get("status") == "doing" and not active.running(root, os.path.relpath(path, root)):
+        parts.append("not running: its last run was cut off (the next run keeps its seat and attempt)")
     if meta.get("status") in ("blocked", "failed"):
         # why roster failed the card comes first; then the OPEN line of the worker's last reply (the
         # section also holds the main session's notes); then the section's first line

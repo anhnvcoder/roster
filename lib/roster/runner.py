@@ -187,6 +187,10 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     if meta.get("role") != role:
         raise ConfigError(f"{card_path.name} is a '{meta.get('role')}' card, not '{role}'")
     card_id = str(meta.get("id") or card_path.stem)
+    if meta.get("status") == "doing" and not active.running(cfg.project_root, str(rel(card_path, cfg.project_root))):
+        # its last run was stopped from outside (killed, the machine went down) before roster could
+        # record its end: like a run that stopped blocked, it is not a fix round and keeps its seat
+        meta = {**meta, "attempts": str(max(attempts_of(meta) - 1, 0))}
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
     uses = meta.get("uses") or []

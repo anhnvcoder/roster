@@ -78,6 +78,21 @@ class BlockerLineTest(unittest.TestCase):
         self.assertIn("blocker: pdb.sh:105 reads a Deployment; add it to owns", lines[1])
 
 
+class CutOffTest(unittest.TestCase):
+    def test_a_doing_card_no_run_holds_says_its_run_was_cut_off(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name).resolve() / ".roster" / "runs" / "r1"
+        (run / "cards").mkdir(parents=True)
+        (run / "logs").mkdir()
+        write_card(run / "cards" / "D-1.md", "D-1", "dev", "doing")
+        (run / "logs" / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r1/cards/D-1.md · claude/max/opus:high (profile x) · 2026-10-10T09:00:00Z\n")
+        lines = []
+        status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
+        self.assertIn("not running: its last run was cut off", lines[1])
+
+
 class CodexTokensTest(unittest.TestCase):
     def test_a_worker_without_a_price_shows_its_tokens(self):
         tmp = tempfile.TemporaryDirectory()

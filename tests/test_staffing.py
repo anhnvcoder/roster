@@ -209,6 +209,15 @@ class StaffingTest(RunnerBase):
         self.assertIn("escalated junior → mid (fix round 1)", out)
         self.assertEqual(card.read(self.card)[0]["attempts"], "2")
 
+    def test_a_run_cut_off_from_outside_is_not_a_fix_round(self):
+        # svp 261021: the user stopped card 80 mid-run (the machine swapped); roster was killed with
+        # it, so the card stayed `doing` with its attempt counted
+        self.card.write_text(self.card.read_text().replace("status: todo", "status: doing")
+                             .replace("attempts: 0", "attempts: 2").replace("owns:", "tier_used: mid\nowns:"))
+        _, out, _ = self.run_card("done")
+        self.assertIn("tier mid again (the last run was cut off)", out)
+        self.assertEqual(card.read(self.card)[0]["attempts"], "2")
+
     def test_a_fix_round_that_stopped_blocked_keeps_its_escalated_seat(self):
         self.run_card("done")
         self.card.with_name("T-1-review.md").write_text(

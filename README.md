@@ -348,6 +348,8 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
   (thử ngày 2026-10-11). Project kiểu đó đặt `"sandbox": false` trong `.roster.json`.
 - **codex:** với sandbox thì `-s workspace-write` có mạng; không thì theo `~/.codex/config.toml`.
 - **pi:** không có sandbox; `doctor` và `--dry-run` có cảnh báo.
+- **Lượt chạy bị dừng từ bên ngoài** (giết tiến trình, máy treo): card còn `doing`, `roster status`
+  ghi "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa.
 - **Sau mỗi lần chạy, mọi engine:** file sửa ngoài `owns` (kể cả file bị ignore như `.env`) hoặc
   HEAD bị đổi thì card `failed`. Phiên chính xác nhận không phải lỗi của worker (anh tự sửa file đó,
   một phiên khác) thì `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần

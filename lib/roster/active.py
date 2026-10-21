@@ -71,6 +71,11 @@ def overlap(a: str, b: str) -> bool:
             or fnmatch(a, b) or fnmatch(b, a))
 
 
+def running(root: Path, card_rel: str) -> bool:
+    """Whether a live roster process runs this card now."""
+    return any(entry.get("end") is None and entry["card"] == card_rel for _, entry in _entries(root))
+
+
 def conflict(root: Path, card_rel: str, owns: list[str]) -> str | None:
     """Why this card cannot start now, or None."""
     for _, entry in _entries(root):

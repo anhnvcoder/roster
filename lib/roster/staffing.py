@@ -40,9 +40,11 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         name, note = meta["tier"], f"tier {meta['tier']} (card)"
     elif recheck and meta.get("tier_used") in tiers:
         name, note = meta["tier_used"], f"tier {meta['tier_used']} again (a finished card checked again)"
-    elif meta.get("status") == "blocked" and meta.get("tier_used") in tiers:
-        # the last run, a fix round or not, stopped on a question: whoever sat there was not wrong
-        name, note = meta["tier_used"], f"tier {meta['tier_used']} again (the last run stopped blocked)"
+    elif meta.get("status") in ("blocked", "doing") and meta.get("tier_used") in tiers:
+        # the last run, a fix round or not, stopped on a question, or was cut off from outside (a
+        # card still `doing` is staffed only when no run holds it): whoever sat there was not wrong
+        how = "stopped blocked" if meta["status"] == "blocked" else "was cut off"
+        name, note = meta["tier_used"], f"tier {meta['tier_used']} again (the last run {how})"
     elif fix_round and meta.get("tier_used") in tiers:
         # the card is back for a fix: whoever sat there last time did not get it right
         previous = meta["tier_used"]
