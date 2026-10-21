@@ -893,8 +893,8 @@ def tree_pairs(value: str) -> dict[str, str]:
 def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:
     """A fingerprint of every file git sees as changed or untracked (content hash), and of every
     ignored file such as .env (size and mtime), in each repository, by path relative to `root`.
-    Ignored directories (node_modules/, build output) are left out. None when there is no git
-    repository to look at."""
+    Ignored directories (node_modules/, build output) are left out, listed only by name with a
+    trailing `/`. None when there is no git repository to look at."""
     if not repos:
         return None
     result = {}
@@ -912,7 +912,9 @@ def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:
             except OSError:  # deleted while being read
                 result[os.path.relpath(path, root)] = "-"
         for name in ignored.decode().split("\0"):
-            if name and not name.endswith("/"):
+            if name.endswith("/"):
+                result[os.path.relpath(repo / name, root) + "/"] = "dir"
+            elif name:
                 path = repo / name
                 try:
                     stat = path.lstat()
@@ -965,7 +967,11 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
                     card_rel: str, root: Path | None = None) -> list[str] | None:
     if before is None or after is None:
         return None
-    changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+    # what lies in a directory ignored when the run ended (packages installed, then ignored) is
+    # left out like the directory itself
+    dirs = [p for p in after if p.endswith("/")]
+    changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)
+               and not p.endswith("/") and not any(p.startswith(d) for d in dirs)}
     if root:
         # a file whose git status changed (it became ignored, or is no longer listed) while its
         # content did not, such as after an ignore rule was added mid-run, is not a change

@@ -93,6 +93,10 @@ if scenario == "exclude":  # someone adds ignore rules while the card runs
         fh.write("notes.txt\nnotes/\n")
 if scenario == "ignored-dir":
     Path("node_modules/pkg/new.js").write_text("generated\n")
+if scenario == "ignored-dir-mid-run":  # a card alongside reinstalls packages, then ignores them
+    Path("web/pkgs/.bin/eslint").write_text("#!/bin/sh\nexec eslint2\n")
+    with open(".git/info/exclude", "a") as fh:
+        fh.write("web/pkgs/\n")
 if scenario == "commit":
     import subprocess
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "worker"], check=True)
@@ -491,6 +495,16 @@ class RunnerTest(RunnerBase):
         (self.w.project / "notes").mkdir()
         (self.w.project / "notes" / "a.md").write_text("mine\n")
         code, out, err = self.run_card("exclude")
+        self.assertEqual(code, 0, err)
+        self.assertIn("owns ok", out)
+
+    def test_a_directory_ignored_by_the_end_of_the_run_is_not_watched(self):
+        # web 261021: node_modules was untracked when a review started; a card alongside reinstalled
+        # its packages and added the ignore rule, and the review was failed for the .bin shims
+        shim = self.w.project / "web" / "pkgs" / ".bin" / "eslint"
+        shim.parent.mkdir(parents=True)
+        shim.write_text("#!/bin/sh\nexec eslint\n")
+        code, out, err = self.run_card("ignored-dir-mid-run")
         self.assertEqual(code, 0, err)
         self.assertIn("owns ok", out)
 
