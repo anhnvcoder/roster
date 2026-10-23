@@ -110,7 +110,10 @@ until you report it.
 - Work goes out only as a task card, never as chat. Write cards from `templates/card.md` of the
   roster checkout (the folder of this file, named in the `@…/session.md` line of the project's
   `CLAUDE.local.md`) to `.roster/runs/<run-id>/cards/<id>.md`, with
-  `owns` listing exactly the paths the card may change. Add `tags: [security]` to any card about
+  `owns` listing exactly the paths the card may change, as the lead's do: with the files its
+  commands write and, found by a search before you write the card, the tests that assert what it
+  changes and the files that import or copy what it renames or moves (a worker that stops
+  `blocked` for one of those costs a run). Add `tags: [security]` to any card about
   authentication, IAM, vulnerabilities or attack surface. When the project's `.roster.json` lists
   `resources` (a cluster, a compose stack, a heavy build), a card whose commands start, stop,
   change or measure one names it in `uses: [<names>]`: roster refuses it (exit 2, naming the card
