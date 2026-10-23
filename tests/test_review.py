@@ -278,6 +278,9 @@ class ReviewCommandTest(RunnerBase):
             code, out, err = self.roster("review", str(self.card), "--level", "judgment")
         self.assertEqual(code, 0, err)
         self.assertIn("cross review on cx did not run through (rate limit or quota); the main review decides", out)
+        # closed, so the run does not wait on it as a card cut off
+        cross = next(self.card.parent.glob("T-1.review-cx.md"))
+        self.assertEqual(card.read(cross)[0]["status"], "failed")
 
     def test_a_cross_profile_this_project_does_not_allow_is_skipped_with_a_note(self):
         self.cross_setup(run={"cross": True})

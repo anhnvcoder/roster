@@ -388,6 +388,8 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
     reason = next((r for r in CROSS_UNAVAILABLE if r in card.section(card.read(path)[1], card.BLOCKERS)), None)
     if cross_code and reason:
         out(f"# cross review on {name} did not run through ({reason}); the main review decides")
+        # roster leaves a card whose engine could not work `doing`, to be run again; this one is not
+        card.set_fields(path, {"status": "failed"})
         return code
     return max(code, cross_code)
 
