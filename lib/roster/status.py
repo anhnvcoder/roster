@@ -105,6 +105,12 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
     root = run_dir.parents[2]
     if meta.get("status") == "doing" and not active.running(root, os.path.relpath(path, root)):
         parts.append("not running: its last run was cut off (the next run keeps its seat and attempt)")
+    if meta.get("status") == "done" and meta.get("role") in runner.PLANNED_ROLES:
+        # a reviewer (a cross one, often) that asked for changes the card has not had yet; a plan's
+        # critique is not one, the main session applies it to the cards
+        asked = [Path(name).stem for name, _ in runner.changes_asked(path, meta)]
+        if asked:
+            parts.append(f"changes requested by {', '.join(asked)}, not run again")
     if meta.get("status") in ("blocked", "failed"):
         # why roster failed the card comes first; then the OPEN line of the worker's last reply (the
         # section also holds the main session's notes); then the section's first line

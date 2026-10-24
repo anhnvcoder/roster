@@ -93,6 +93,31 @@ class CutOffTest(unittest.TestCase):
         self.assertIn("not running: its last run was cut off", lines[1])
 
 
+class ChangesAskedTest(unittest.TestCase):
+    def test_a_done_card_a_review_asked_changes_of_says_so_until_it_runs_again(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name).resolve() / ".roster" / "runs" / "r1"
+        (run / "cards").mkdir(parents=True)
+        (run / "logs").mkdir()
+        write_card(run / "cards" / "D-1.md", "D-1", "dev", "done", "updated: 2026-10-10T09:10:00Z\n")
+        write_card(run / "cards" / "D-1.review.md", "D-1.review", "reviewer", "done", "updated: 2026-10-10T09:20:00Z\n")
+        write_card(run / "cards" / "D-1.review-cx.md", "D-1.review-cx", "reviewer", "done", "updated: 2026-10-10T09:30:00Z\n")
+        review = run / "cards" / "D-1.review-cx.md"
+        review.write_text(review.read_text().replace("## Result\n", "## Result\nVerdict: changes-requested\nP1 a.go:1 — x\n"))
+        (run / "logs" / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r1/cards/D-1.md · claude/max/opus:high (profile x) · 2026-10-10T09:00:00Z\n")
+        lines = []
+        status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
+        self.assertIn("changes requested by D-1.review-cx, not run again", lines[1])
+        self.assertNotIn("changes requested", lines[2])  # the review card itself
+        dev = run / "cards" / "D-1.md"
+        dev.write_text(dev.read_text().replace("2026-10-10T09:10:00Z", "2026-10-10T09:40:00Z"))
+        lines = []
+        status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
+        self.assertNotIn("changes requested", lines[1])
+
+
 class CodexTokensTest(unittest.TestCase):
     def test_a_worker_without_a_price_shows_its_tokens(self):
         tmp = tempfile.TemporaryDirectory()
