@@ -352,7 +352,9 @@ nhau bằng `after:` trong danh sách Result của card lead (card không có tr
   đăng nhập hết hạn, hết quota, API lỗi, sau khi đã thử hết fallback): card còn `doing`, `roster status`
   ghi "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa.
 - **Sau mỗi lần chạy, mọi engine:** file sửa ngoài `owns` (kể cả file bị ignore như `.env`) hoặc
-  HEAD bị đổi thì card `failed`. File bị ignore mà công cụ build ghi lại mỗi lần chạy (ví dụ
+  HEAD bị đổi bởi một lệnh git commit/reset/rebase/checkout/… của worker thì card `failed`; HEAD đổi
+  mà worker không chạy lệnh nào như vậy (phiên chính commit card khác trong lúc card chạy) thì tóm
+  tắt ghi `HEAD moved meanwhile, not by this worker` và card không fail. File bị ignore mà công cụ build ghi lại mỗi lần chạy (ví dụ
   `web/*.tsbuildinfo`, `web/next-env.d.ts`) thì khai vào `shared` của `.roster.json`. Phiên chính xác nhận không phải lỗi của worker (anh tự sửa file đó,
   một phiên khác) thì `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần
   dừng `blocked` khi đó không tính là vòng sửa. Thư mục chứa nhiều repo cạnh nhau thì kiểm từng repo. Ở đó các

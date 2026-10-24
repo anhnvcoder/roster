@@ -103,8 +103,11 @@ if scenario == "ignored-dir-mid-run":  # a card alongside reinstalls packages, t
     Path("web/pkgs/.bin/eslint").write_text("#!/bin/sh\nexec eslint2\n")
     with open(".git/info/exclude", "a") as fh:
         fh.write("web/pkgs/\n")
-if scenario == "commit":
+if scenario in ("commit", "commit-meanwhile"):  # by the worker, or by another session meanwhile
     import subprocess
+    if scenario == "commit":
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": {"command": "git commit -qam worker"}}]}}))
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "worker"], check=True)
 if scenario.startswith("ws"):
     Path("repo-a/src/a.py").write_text("changed\n")
@@ -155,6 +158,8 @@ if scenario == "ws-notes":  # another session writes its notes in the card's own
         fh.write("their notes\n")
 if scenario == "ws-commit":
     import subprocess
+    print(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash", "input": {"command": "cd repo-a && git commit -qam w"}}]}}))
     subprocess.run(["git", "-c", "user.email=w@w", "-c", "user.name=w", "commit", "-qam", "w"],
                    cwd="repo-a", check=True)
 reply = "STATUS: done — did it\nFILES: src/a.py\nOPEN: none"
@@ -540,6 +545,13 @@ class RunnerTest(RunnerBase):
         self.assertIn("owns ok · HEAD MOVED", out)
         _, body = card.read(self.card)
         self.assertIn(f"roster: the worker changed git history (HEAD {head[:8]} → ", body)
+
+    def test_a_commit_another_session_makes_meanwhile_is_not_blamed(self):
+        # the main session commits a finished card while this one runs; this worker ran no git
+        code, out, _ = self.run_card("commit-meanwhile")
+        self.assertEqual(code, 0, out)
+        self.assertIn("owns ok · HEAD moved meanwhile, not by this worker", out)
+        self.assertNotIn("roster:", card.read(self.card)[1])
 
     def test_a_file_already_dirty_before_the_run_is_not_blamed(self):
         (self.w.project / "README.md").write_text("my own edit\n")

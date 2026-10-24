@@ -752,11 +752,14 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     moved = [repo for repo in repos if head_after[repo] != head_before[repo]]
     # a repository under a shared path (task notes others amend) counts as one the card does not own
     strict = [repo for repo in own_repos if not any(owned(os.path.relpath(repo, root) + "/", s) for s in job.shared)]
-    moved_meanwhile = [repo for repo in moved if repo not in strict and not moved_by_worker(root, repo, asked)]
+    # the main session commits finished cards while others run: a HEAD that moved is this worker's
+    # doing only when one of its tool calls changes history (in a repository it owns no path in,
+    # one that also names that repository)
+    moved_meanwhile = [repo for repo in moved if not moved_by_worker(root, repo, asked, named=repo not in strict)]
     moved = [repo for repo in moved if repo not in moved_meanwhile]
     if moved_meanwhile:
-        owns_note += (f" · HEAD moved meanwhile, not by this worker: "
-                      f"{', '.join(os.path.relpath(repo, root) for repo in moved_meanwhile)}")
+        where = ", ".join(os.path.relpath(repo, root) for repo in moved_meanwhile if repo != root)
+        owns_note += f" · HEAD moved meanwhile, not by this worker{f': {where}' if where else ''}"
     removed = [repo for repo in gone if repo in strict or removed_by_worker(root, repo, asked)]
     if removed:
         card.add_blocker(job.card_path, "roster: a repository is gone after the run: "
@@ -1042,11 +1045,13 @@ def removed_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float 
     return any(REMOVAL.search(text) and any(n in text for n in names) for _, text, _ in asked)
 
 
-def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float | None]]) -> bool:
-    """Whether the worker may have moved HEAD in `repo`, a repository it owns no path in: one of
-    its tool calls runs a git command that changes history and names the repository."""
+def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float | None]],
+                    named: bool = True) -> bool:
+    """Whether the worker may have moved HEAD in `repo`: one of its tool calls runs a git command
+    that changes history and, with `named` (a repository it owns no path in), names the repository."""
     names = (os.path.relpath(repo, root), str(repo))
-    return any(GIT_HISTORY.search(text) and any(n in text for n in names) for _, text, _ in asked)
+    return any(GIT_HISTORY.search(text) and (not named or any(n in text for n in names))
+               for _, text, _ in asked)
 
 
 READ_TOOLS = ("Read", "Grep", "Glob", "LS", "NotebookRead")
