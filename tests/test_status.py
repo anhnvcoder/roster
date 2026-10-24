@@ -117,6 +117,23 @@ class ChangesAskedTest(unittest.TestCase):
         status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
         self.assertNotIn("changes requested", lines[1])
 
+    def test_a_follow_up_card_written_after_the_review_takes_the_request(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name).resolve() / ".roster" / "runs" / "r1"
+        (run / "cards").mkdir(parents=True)
+        (run / "logs").mkdir()
+        write_card(run / "cards" / "10-a.md", "10-a", "dev", "done", "updated: 2026-10-10T09:10:00Z\n")
+        write_card(run / "cards" / "10-a.review.md", "10-a.review", "reviewer", "done", "updated: 2026-10-10T09:30:00Z\n")
+        review = run / "cards" / "10-a.review.md"
+        review.write_text(review.read_text().replace("## Result\n", "## Result\nVerdict: changes-requested\nP1 a.go:1 — x\n"))
+        write_card(run / "cards" / "90a-followup.md", "90a-followup", "dev", "todo", "updated: 2026-10-10T09:50:00Z\n")
+        (run / "logs" / "10-a.log").write_text(
+            "# roster run dev .roster/runs/r1/cards/10-a.md · claude/max/opus:high (profile x) · 2026-10-10T09:00:00Z\n")
+        lines = []
+        status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
+        self.assertNotIn("changes requested", "\n".join(lines))
+
 
 class CodexTokensTest(unittest.TestCase):
     def test_a_worker_without_a_price_shows_its_tokens(self):

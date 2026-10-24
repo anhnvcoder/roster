@@ -108,7 +108,11 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
     if meta.get("status") == "done" and meta.get("role") in runner.PLANNED_ROLES:
         # a reviewer (a cross one, often) that asked for changes the card has not had yet; a plan's
         # critique is not one, the main session applies it to the cards
-        asked = [Path(name).stem for name, _ in runner.changes_asked(path, meta)]
+        # a follow-up card written after the review took the request over (or the user left it)
+        later = [str(card.read(p)[0].get("updated", "")) for p in path.parent.glob("*.md")
+                 if FOLLOW_UP.match(p.stem) and runner.role_of(p) in runner.PLANNED_ROLES]
+        asked = [Path(name).stem for name, _ in runner.changes_asked(path, meta)
+                 if not any(u > str(card.read(path.parent / name)[0].get("updated", "")) for u in later)]
         if asked:
             parts.append(f"changes requested by {', '.join(asked)}, not run again")
     if meta.get("status") in ("blocked", "failed"):
