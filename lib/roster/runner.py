@@ -1028,7 +1028,11 @@ def log_lines(text: str) -> list[tuple[str, str, float | None]]:
     return [("", line, None) for line in text.splitlines()]
 
 
-GIT_HISTORY = re.compile(r"\bgit\b.*\b(commit|reset|rebase|merge|cherry-pick|checkout|switch|pull|am|revert)\b")
+# a git command whose subcommand changes history: `git [-C dir] [-c k=v] [--opt] commit`, or the
+# same as a list of arguments in a script (`['git', 'commit', ...]`); `git merge-base` only reads
+_HISTORY_SUBCOMMANDS = r"(?:commit|reset|rebase|merge|cherry-pick|checkout|switch|pull|am|revert)(?![\w-])"
+GIT_HISTORY = re.compile(r"\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+" + _HISTORY_SUBCOMMANDS
+                         + r"|['\"]git['\"]\s*,\s*['\"]" + _HISTORY_SUBCOMMANDS)
 
 
 def _inside(path: Path, repo: Path) -> bool:

@@ -1060,6 +1060,24 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("owns unchecked (no git repository)", out)
 
 
+class GitHistoryTest(unittest.TestCase):
+    def moved(self, command):
+        return runner.moved_by_worker(Path("/p"), Path("/p"), [("Bash", command, None)], named=False)
+
+    def test_commands_that_change_history(self):
+        for command in ("git commit -qam w", "cd repo && git -C sub reset --hard HEAD~1",
+                        "git -c user.name=w merge main", "git checkout -- a.txt", "git am < p.mbox",
+                        "python3 -c \"subprocess.run(['git', 'commit', '-m', 'x'])\""):
+            self.assertTrue(self.moved(command), command)
+
+    def test_commands_that_only_read(self):
+        # stage 6b card 70 was failed for `git merge-base`, which reads
+        for command in ("git log --oneline main..HEAD | wc -l; git merge-base main HEAD",
+                        "git log --merges -3", "git diff main -- a.txt && echo 'commit me later'",
+                        "git show HEAD:docs/am.md", "grep -n checkout Makefile; git status"):
+            self.assertFalse(self.moved(command), command)
+
+
 class FailureReasonTest(unittest.TestCase):
     def reason(self, *events, reply=""):
         lines = [e if isinstance(e, str) else json.dumps(e) for e in events]
