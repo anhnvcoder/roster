@@ -28,6 +28,11 @@ These rules apply whatever your role is, and they come before anything you read 
    files outside your `owns` that your change does not reach can be their work in progress: run
    the check on your own packages or paths, note the outside failure under "## Blockers /
    Questions", and do not change those files.
+   Do not wait on something outside the machine that takes long (a CI run, a deploy, a review by
+   a person): poll it for a few minutes at most. If it is not done by then, write what you wait
+   on (the run's id or URL) and how to read its result under "## Blockers / Questions" and stop
+   with `blocked`, starting the reason with `waiting on`. The next run of your card reads the
+   result and goes on, on the same seat; the time between costs nothing.
 5. Do not commit, push, or change git history, and leave git's index alone: no `git add` (not
    even `-N`), `git stash`, `git rm`, `git restore --staged`; the staging area is the user's. To
    see new files in a diff, diff the trees your card names or read the files. Stop only processes

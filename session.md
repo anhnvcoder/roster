@@ -50,6 +50,11 @@ until you report it.
    finish; do not poll. roster refuses a card whose `owns` overlap a running one (exit 2, "not
    started"): run it when that one ends. Cards that share something outside their files (a
    database, a port, a dev server, a heavy render) run one after the other even without `after:`.
+   A card that stops `blocked` waiting on something outside the machine (a CI run, a deploy)
+   leaves the machine idle: while it waits, run every card whose `after:` does not need that
+   card's result and whose `owns` the wait does not check, then look at the wait again between
+   cards, and run the waiting card again once its result is there (same seat, not a fix round).
+   A CI run checks the commit it started from, so local work meanwhile does not disturb it.
 5. **Review.** `roster review <dev card>` writes `<id>.review.md` and runs it on the seat the
    card's risk calls for (a security tag, otherwise the higher of the gate and the card's own
    `review:` line; write `review: judgment` in a card when you know it needs one). Do not write
