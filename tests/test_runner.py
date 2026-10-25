@@ -388,6 +388,19 @@ class RunnerTest(RunnerBase):
                          "Verdict: changes-requested\nP1 src/a.py:1 — off by one — 2 → 3")
         self.assertLess(body.index(heading), body.index("## Result"))
 
+    def test_findings_on_a_card_whose_runs_all_stopped_blocked_still_reach_it(self):
+        # stage 6b card 91b: work done, stopped `waiting on` CI, reviewed, review asked for changes
+        self.review_says("Verdict: changes-requested\nP1 src/a.py:1 — off by one")
+        self.card.write_text(self.card.read_text().replace("status: done", "status: blocked")
+                             .replace("attempts: 1", "attempts: 0"))
+        _, out, _ = self.run_card("blocked")
+        self.assertIn("review findings added", out)
+        _, body = card.read(self.card)
+        self.assertEqual(card.section(body, "## Review findings (from `T-1-review.md`)"),
+                         "Verdict: changes-requested\nP1 src/a.py:1 — off by one")
+        self.run_card("blocked")
+        self.assertEqual(self.card.read_text().count("P1 src/a.py:1 — off by one"), 1)
+
     def test_every_advisors_findings_go_into_the_round(self):
         self.review_says("Verdict: revise\nP1 D-1 — add tags: [security]")
         self.card.with_name("T-1-review-codex-sub.md").write_text(
