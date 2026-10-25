@@ -120,8 +120,10 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
         # section also holds the main session's notes); then the section's first line
         listed = [ln[2:] for ln in card.section(body, card.BLOCKERS).splitlines() if ln.startswith("- ")]
         said = OPEN_LINE.search(f["reply"])
-        first = next((ln for ln in listed if ln.startswith("roster:")),
-                     said.group(1) if said else listed[0] if listed else "")
+        # roster's latest note, unless the main session accepted the failure it named
+        noted = [ln for ln in listed if ln.startswith("roster:")]
+        first = (noted[-1] if noted and not noted[-1].startswith("roster: accepted ")
+                 else said.group(1) if said else listed[0] if listed else "")
         if first:
             parts.append(f"blocker: {first[:90]}")
     return " · ".join(parts), f["minutes"], f["cost"], unpriced

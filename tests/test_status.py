@@ -77,6 +77,23 @@ class BlockerLineTest(unittest.TestCase):
         status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
         self.assertIn("blocker: pdb.sh:105 reads a Deployment; add it to owns", lines[1])
 
+    def test_a_roster_failure_the_main_session_accepted_is_not_the_blocker(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        run = Path(tmp.name).resolve() / ".roster" / "runs" / "r1"
+        (run / "cards").mkdir(parents=True)
+        (run / "logs").mkdir()
+        write_card(run / "cards" / "D-1.md", "D-1", "dev", "blocked",
+                   blockers="- roster: changed outside owns: values.yaml\n"
+                            "- roster: accepted by the main session as blocked: the note allowed it\n")
+        reply = "STATUS: blocked — needs CI\nFILES: none\nOPEN: dispatch dev-k3d again"
+        (run / "logs" / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r1/cards/D-1.md · claude/max/opus:high (profile x) · 2026-10-10T09:00:00Z\n"
+            + json.dumps({"type": "result", "result": reply, "total_cost_usd": 0.1}) + "\n# roster: blocked after 60s\n")
+        lines = []
+        status.status(config.Config({}, run.parents[2], None), "r1", lines.append)
+        self.assertIn("blocker: dispatch dev-k3d again", lines[1])
+
 
 class CutOffTest(unittest.TestCase):
     def test_a_doing_card_no_run_holds_says_its_run_was_cut_off(self):
