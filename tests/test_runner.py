@@ -1066,7 +1066,8 @@ class GitHistoryTest(unittest.TestCase):
 
     def test_commands_that_change_history(self):
         for command in ("git commit -qam w", "cd repo && git -C sub reset --hard HEAD~1",
-                        "git -c user.name=w merge main", "git checkout -- a.txt", "git am < p.mbox",
+                        "git checkout main && git log -1 -- a.txt", "git checkout -b fix; echo -- done",
+                        "git -c user.name=w merge main", "git switch main", "git am < p.mbox",
                         "python3 -c \"subprocess.run(['git', 'commit', '-m', 'x'])\""):
             self.assertTrue(self.moved(command), command)
 
@@ -1074,7 +1075,10 @@ class GitHistoryTest(unittest.TestCase):
         # stage 6b card 70 was failed for `git merge-base`, which reads
         for command in ("git log --oneline main..HEAD | wc -l; git merge-base main HEAD",
                         "git log --merges -3", "git diff main -- a.txt && echo 'commit me later'",
-                        "git show HEAD:docs/am.md", "grep -n checkout Makefile; git status"):
+                        "git show HEAD:docs/am.md", "grep -n checkout Makefile; git status",
+                        # a path after `--` restores files; HEAD stays (stage 6b card 91b)
+                        "cd web && git checkout -- lib/format.ts 2>&1; git status --short",
+                        "git reset -q -- a.txt", "git checkout HEAD -- a.txt b.txt"):
             self.assertFalse(self.moved(command), command)
 
 

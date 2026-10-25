@@ -1054,8 +1054,19 @@ def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float | 
     """Whether the worker may have moved HEAD in `repo`: one of its tool calls runs a git command
     that changes history and, with `named` (a repository it owns no path in), names the repository."""
     names = (os.path.relpath(repo, root), str(repo))
-    return any(GIT_HISTORY.search(text) and (not named or any(n in text for n in names))
+    return any(_changes_history(text) and (not named or any(n in text for n in names))
                for _, text, _ in asked)
+
+
+def _changes_history(text: str) -> bool:
+    """A git command in `text` that moves HEAD. `checkout` and `reset` with paths after `--` only
+    restore files (`git checkout -- a.txt`, `git checkout HEAD -- a.txt`, `git reset -- a.txt`)."""
+    for match in GIT_HISTORY.finditer(text):
+        rest = re.split(r"[;&|\n]", text[match.end():], maxsplit=1)[0]
+        if match.group(0).rstrip().endswith(("checkout", "reset")) and re.search(r"(^|\s)--(\s|$)", rest):
+            continue
+        return True
+    return False
 
 
 READ_TOOLS = ("Read", "Grep", "Glob", "LS", "NotebookRead")
