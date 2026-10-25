@@ -202,15 +202,17 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
         raise ConfigError(f"{card_path.name} uses {', '.join(unknown)}, which `resources` in .roster.json "
                           f"does not list (known: {', '.join(resources) or 'none'})")
     r, note, seated = None, "", None
-    # a finished card run again before any review asked for changes: checked again, or given an
-    # answer to its question
-    recheck = (role in PLANNED_ROLES and meta.get("status") == "done"
-               and not review_asks_changes(card_path, meta))
+    # a finished card run again before any review asked for changes: checked again, given an
+    # answer to its question, or back with the result of the CI run its last run waited on
+    asked = role in PLANNED_ROLES and review_asks_changes(card_path, meta)
+    waited = (meta.get("status") == "blocked"
+              and bool(WAITING.match(last_reply(cfg.project_root, card_path, card_id).strip())))
+    recheck = role in PLANNED_ROLES and (meta.get("status") == "done" or waited) and not asked
     if seat:
         where, tier = seat
     elif staff:
         tier, note = staffing.pick(cfg.data, role, meta, card_path.read_text(encoding="utf-8"), override,
-                                   recheck)
+                                   recheck, asked)
         where = "tiers"
     else:
         where = tier = None
@@ -366,6 +368,15 @@ CHECK_FAILURES = ("roster: changed outside owns", "roster: a repository is gone"
                   "roster: the worker changed git history")
 
 
+def last_reply(project: Path, card_path: Path, cid: str) -> str:
+    """The reply of the card's last run, from its log ('' when there is none)."""
+    paths = run_paths(project, card_path, cid)
+    text = paths.log.read_text(encoding="utf-8", errors="replace") if paths.log.is_file() else ""
+    last = re.split(r"(?m)^(?=# roster run )", text)[-1]
+    engine = re.search(r"^# roster run \S+ \S+ · (\w+)/", last, re.M)
+    return read_output(engine.group(1), last, paths.last_message).reply if engine else ""
+
+
 def accept(cfg: Config, card_path: Path, why: str, out=print) -> int:
     """The main session found that a roster check failed a card wrongly (a file outside `owns`
     changed, but not by the worker): the card gets back the status its worker gave in its last
@@ -377,16 +388,12 @@ def accept(cfg: Config, card_path: Path, why: str, out=print) -> int:
     if meta.get("status") != "failed" or not any(f"- {c}" in blockers for c in CHECK_FAILURES):
         raise ConfigError(f"{cid} was not failed by a roster check (changed outside owns, a repository "
                           f"gone, git history changed); there is nothing to accept")
-    paths = run_paths(cfg.project_root, card_path, cid)
-    text = paths.log.read_text(encoding="utf-8", errors="replace") if paths.log.is_file() else ""
-    last = re.split(r"(?m)^(?=# roster run )", text)[-1]
-    engine = re.search(r"^# roster run \S+ \S+ · (\w+)/", last, re.M)
-    reply = read_output(engine.group(1), last, paths.last_message).reply if engine else ""
+    reply = last_reply(cfg.project_root, card_path, cid)
     said = re.match(r"STATUS:\s*(done|blocked)\b", reply.strip())
     if not said:
         raise ConfigError(f"{cid}: its worker's last reply says neither done nor blocked; there is nothing to accept")
     fields = {"status": said.group(1), "updated": card.now_utc()}
-    if said.group(1) == "blocked":  # as the run would have counted it: a question, not a fix round
+    if said.group(1) == "blocked" and not WAITING.match(reply.strip()):  # as the run would have counted it
         fields["attempts"] = max(attempts_of(meta) - 1, 0)
     card.set_fields(card_path, fields)
     card.add_blocker(card_path, f"roster: accepted by the main session as {said.group(1)}: {why}")
@@ -464,6 +471,9 @@ def carry_review(job: Job) -> str:
     return f"review findings added (fix round {rounds})"
 
 
+# a worker that did its work and stops only to wait on something outside (CI, a deploy) says so
+# (worker rule 4): its run counts like a finished one, a review of it makes the next a fix round
+WAITING = re.compile(r"STATUS:\s*blocked\W+waiting on\b", re.I)
 VERDICT_CHANGES = re.compile(r"Verdict:\s*(changes-requested|revise)\b", re.I)
 FINISHED = ("done", "blocked", "failed")
 # A worker still running this long after its card is finished (and unchanged) is held open by
@@ -781,11 +791,13 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         card.add_blocker(job.card_path, f"roster: the worker changed git history ({where})")
         status = "failed"
         owns_note += " · HEAD MOVED"
-    # a model does not know the time; the card gets the real one. A run that stopped blocked
-    # asked a question, and a finished card run again before any review asked for changes was
-    # wrong in nothing: neither is a fix round, so neither counts towards the limit.
+    output = read_output(r.engine, paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace"),
+                         paths.last_message)
+    # a model does not know the time; the card gets the real one. A run that stopped blocked on a
+    # question, and a finished card run again before any review asked for changes was wrong in
+    # nothing: neither is a fix round, so neither counts towards the limit.
     fields = {"status": status, "updated": card.now_utc()}
-    if status == "blocked" or job.recheck:
+    if (status == "blocked" and not WAITING.match(output.reply.strip())) or job.recheck:
         fields["attempts"] = attempts_of(job.meta)
     # the card's change from its first run to its latest; a card whose first run recorded no
     # trees (it ended early) keeps none, and its reviewers read the uncommitted change instead
@@ -796,9 +808,6 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     card.set_fields(job.card_path, fields)
     with open(paths.log, "a", encoding="utf-8") as log:
         log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
-
-    output = read_output(r.engine, paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace"),
-                         paths.last_message)
     return Outcome(job, r, status, proc.returncode, check_reply(output.reply, status), owns_note,
                    seconds, output, hops, stopped)
 

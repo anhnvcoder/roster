@@ -65,7 +65,8 @@ until you report it.
 6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
-   have answered in it, and that run is not a fix round. A card whose run was stopped from
+   have answered in it, and that run is not a fix round. A card that stopped `blocked` waiting on
+   CI did its work: a review that asks for changes makes its next run a fix round. A card whose run was stopped from
    outside (you or the user killed it, the machine went down), or whose engine could not work
    (login expired, quota, outage: its Blockers say which), stays `doing`, and `roster status`
    says `not running: its last run was cut off`: run it again when you can (after the user logs

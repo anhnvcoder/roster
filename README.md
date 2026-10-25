@@ -258,8 +258,10 @@ roster tự lo những gì code làm được:
   card trước để lại ở cùng đường dẫn. Ở thư mục chứa nhiều repo (Acme), mỗi repo mà `owns` nằm
   trong có một cặp, ghi dạng `<repo>=<tree id>`.
 - **Giới hạn:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Lần chạy dừng
-  `blocked` (để hỏi) không tính, và lần sau giữ nguyên hạng. Chạy lại card đã `done` khi chưa review
-  nào đòi sửa (kiểm lại, hoặc nhận câu trả lời cho câu hỏi của nó) cũng không tính.
+  `blocked` (để hỏi) không tính, và lần sau giữ nguyên hạng. Lần chạy làm xong việc rồi dừng `blocked`
+  chỉ để chờ CI (`STATUS: blocked — waiting on …`) thì tính như `done`: review sau đó đòi sửa thì lần
+  sau là vòng sửa và lên hạng, còn chạy lại chỉ để đọc kết quả CI thì không tính. Chạy lại card đã
+  `done` khi chưa review nào đòi sửa (kiểm lại, hoặc nhận câu trả lời cho câu hỏi của nó) cũng không tính.
 - **Vòng sửa:** nếu review mới nhất yêu cầu sửa, roster chép phát hiện vào card thành mục
   `## Fix round N — review findings` rồi nâng một hạng. Card đã `done` mà không review nào đòi sửa,
   chạy lại chỉ để kiểm lại (ví dụ card kiểm cuối sau khi code chỗ khác đổi), thì giữ nguyên hạng.

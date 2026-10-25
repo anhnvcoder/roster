@@ -23,10 +23,11 @@ def tier_order(data: dict) -> list[str]:
 
 
 def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | None,
-         recheck: bool = False) -> tuple[str | None, str]:
+         recheck: bool = False, asked: bool = False) -> tuple[str | None, str]:
     """The tier for this card and a note saying how it was chosen ("" when staffing is off).
     `recheck`: the card finished and no review asked for changes since, so this run checks it
-    again (code elsewhere changed) and keeps its seat."""
+    again (code elsewhere changed) and keeps its seat. `asked`: a review asked for changes since
+    the card's last run, which then was no question: it stopped waiting on CI, say."""
     settings, tiers = data.get("staffing"), config.section(data, "tiers")
     if not settings or role not in settings.get("roles", []) or not tiers:
         return None, ""
@@ -40,7 +41,7 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         name, note = meta["tier"], f"tier {meta['tier']} (card)"
     elif recheck and meta.get("tier_used") in tiers:
         name, note = meta["tier_used"], f"tier {meta['tier_used']} again (a finished card checked again)"
-    elif meta.get("status") in ("blocked", "doing") and meta.get("tier_used") in tiers:
+    elif meta.get("status") in ("blocked", "doing") and not asked and meta.get("tier_used") in tiers:
         # the last run, a fix round or not, stopped on a question, or was cut off from outside (a
         # card still `doing` is staffed only when no run holds it): whoever sat there was not wrong
         how = "stopped blocked" if meta["status"] == "blocked" else "was cut off"

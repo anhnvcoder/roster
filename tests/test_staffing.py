@@ -225,8 +225,20 @@ class StaffingTest(RunnerBase):
             "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 x\n")
         _, out, _ = self.run_card("blocked")
         self.assertIn("escalated junior → mid (fix round 1)", out)
+        review = self.card.with_name("T-1-review.md")  # dated in the future above: now older than the run
+        review.write_text(review.read_text().replace("2099-01-02", "2000-01-02"))
         _, out, _ = self.run_card("done")  # the question answered: the same fix round, the same seat
         self.assertIn("tier mid again (the last run stopped blocked)", out)
+        self.assertEqual(card.read(self.card)[0]["attempts"], "2")
+
+    def test_a_review_after_a_run_that_waits_on_ci_moves_the_card_up(self):
+        # svp 261025 card 10a: the work was done and reviewed; waiting on CI is not a question
+        self.run_card("waiting")
+        self.card.with_name("T-1-review.md").write_text(
+            "---\nid: T-1-review\nrole: reviewer\nstatus: done\nupdated: 2099-01-02T00:00:00Z\nattempts: 1\n"
+            "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 x\n")
+        _, out, _ = self.run_card("waiting")
+        self.assertIn("escalated junior → mid (fix round 1) · review findings added (fix round 1)", out)
         self.assertEqual(card.read(self.card)[0]["attempts"], "2")
 
     def test_no_staffing_in_config_changes_nothing(self):

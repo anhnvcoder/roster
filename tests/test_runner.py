@@ -76,12 +76,16 @@ if scenario == "review-ok":  # a reviewer: writes its verdict in the card, touch
                     .replace("## Result\n", "## Result\nVerdict: approve\n"))
     print(json.dumps({"type": "result", "result": "STATUS: done — approve\nFILES: none\nOPEN: none"}))
     sys.exit(0)
-final = "blocked" if scenario in ("blocked", "outside-blocked") else "done"
+final = "blocked" if scenario in ("blocked", "outside-blocked", "waiting", "outside-waiting") else "done"
 text = re.sub(r"^status: .*$", "status: " + final, text, count=1, flags=re.M)
 text = re.sub(r"^updated: .*$", "updated: 2099-01-01T00:00:00Z", text, count=1, flags=re.M)
 card.write_text(text.replace("## Result\n", "## Result\nDid it.\n"))
-if scenario == "outside-blocked":  # stops with a question while someone else edits README.md
+if scenario in ("outside-blocked", "outside-waiting"):  # stops while someone else edits README.md
     Path("README.md").write_text("someone else\n")
+if scenario in ("waiting", "outside-waiting"):  # did the work, then stops to wait on CI
+    Path("src/a.py").write_text("changed\n")
+    print(json.dumps({"type": "result", "result": "STATUS: blocked — waiting on CI run 42\nFILES: src/a.py\nOPEN: y"}))
+    sys.exit(0)
 if final == "blocked":
     print("tool output: the API answered 429 while I was testing the retry code")
     print(json.dumps({"type": "result", "result": "STATUS: blocked — x\nFILES: none\nOPEN: y"}))
@@ -371,6 +375,14 @@ class RunnerTest(RunnerBase):
         self.run_card("done")
         self.assertEqual(self.meta()["attempts"], "1")
 
+    def test_a_run_that_did_its_work_and_waits_on_ci_counts_like_a_finished_one(self):
+        # svp 261025 card 10a: each run fixed the review's findings, then stopped `waiting on` CI;
+        # counted as questions, its fix rounds had no limit and never moved it up a seat
+        code, _, _ = self.run_card("waiting")
+        self.assertEqual((code, self.meta()["status"], self.meta()["attempts"]), (1, "blocked", "1"))
+        self.run_card("done")  # CI passed: reading its result is no fix round
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
+
     def review_says(self, result, updated="2026-02-01T00:00:00Z"):
         self.card.write_text(CARD.format(attempts=1).replace("status: todo", "status: done"))
         self.card.with_name("T-1-review.md").write_text(
@@ -506,6 +518,12 @@ class RunnerTest(RunnerBase):
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
         _, body = card.read(self.card)
         self.assertIn("roster: accepted by the main session as done: README.md was the user's own edit", body)
+
+    def test_an_accepted_run_that_waits_on_ci_counts(self):
+        self.assertEqual(self.run_card("outside-waiting")[0], 1)
+        code, _, err = self.accept("README.md was another session's")
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("blocked", "1"))
 
     def test_an_accepted_blocked_run_is_not_a_fix_round(self):
         self.assertEqual(self.run_card("outside-blocked")[0], 1)
