@@ -399,6 +399,11 @@ def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
         if tree:
             fields["head_tree"] = tree
     card.set_fields(card_path, fields)
+    changed = tree_changes(cfg.project_root, meta.get("head_tree") or "", fields.get("head_tree") or "")
+    if changed:
+        times = [(cfg.project_root / p).stat().st_mtime for p in changed if (cfg.project_root / p).exists()]
+        active.note_main_fix(cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id,
+                             str(rel(card_path, cfg.project_root)), changed, min(times, default=time.time()))
     heading = "## Main session fixes"
     done = card.section(body, heading)
     card.set_section(card_path, heading, f"{done}\n- {now} {what}".strip(), before="## Result")
@@ -948,6 +953,24 @@ def trees_of(root: Path, repos: list[Path]) -> str | None:
 def tree_pairs(value: str) -> dict[str, str]:
     """`trees_of`'s value as {repository relative to the root: tree id}, "." for the one repository."""
     return dict(p.split("=", 1) if "=" in p else (".", p) for p in value.split())
+
+
+def tree_changes(root: Path, old: str, new: str) -> list[str]:
+    """The files that differ between two of `trees_of`'s values, relative to `root`."""
+    if not old or not new or old == new:
+        return []
+    workspace = _toplevel(root) is None
+    before, after = tree_pairs(old), tree_pairs(new)
+    out = []
+    for repo, tree in after.items():
+        if before.get(repo) in (None, tree):
+            continue
+        cwd = root / repo if workspace else root
+        proc = subprocess.run(["git", "diff", "--name-only", before[repo], tree], cwd=cwd,
+                              capture_output=True, text=True)
+        top = (root / repo) if workspace else (_toplevel(root) or root)
+        out += [os.path.relpath(top / name, root) for name in proc.stdout.split("\n") if name]
+    return sorted(out)
 
 
 def snapshot(root: Path, repos: list[Path]) -> dict[str, str] | None:

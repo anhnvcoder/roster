@@ -100,6 +100,15 @@ def register(root: Path, run_id: str, card_rel: str, owns: list[str]) -> Path:
     return path
 
 
+def note_main_fix(root: Path, run_id: str, card_rel: str, paths: list[str], start: float) -> None:
+    """A fix the main session made itself in a card's paths (`roster fixed`), kept as a run that
+    went from the fix's first write to now: a card running meanwhile is not blamed for it."""
+    now = time.time()
+    path = directory(root) / f"{run_id}--{Path(card_rel).stem}--main-fix-{now:.0f}.json"
+    path.write_text(json.dumps({"card": card_rel, "owns": paths, "pid": 0, "start": min(start, now),
+                                "end": now, "main": True}), encoding="utf-8")
+
+
 def alongside(root: Path, mine: Path, start: float, end: float) -> list[dict]:
     """The other cards whose runs overlapped [start, end]."""
     return [entry for path, entry in _entries(root)

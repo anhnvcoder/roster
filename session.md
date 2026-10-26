@@ -113,7 +113,9 @@ until you report it.
   spelled out (a finding that names the line and the change, a few lines in one or two files of a
   finished card's `owns`, nothing to design or search for) you make yourself, when no running card
   owns those files. Run the narrow check the card names, then `roster fixed <card> "<finding>:
-  <what you changed>"`: it writes the fix into the card and moves the card's own change to now.
+  <what you changed>"` right away: it writes the fix into the card, moves the card's own change
+  to now, and tells the cards running meanwhile that those files were yours (one that ended in
+  between and was failed for them: `roster accept` it).
   A fix this small needs no review of its own: the final review, or the plan's final check when
   the final review already ran, reads it with the rest. The fix goes in no card's fix round, so it
   works for a card whose fix rounds are used up too. Anything larger, or a fix that failed once, goes through

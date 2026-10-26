@@ -553,6 +553,11 @@ class RunnerTest(RunnerBase):
                          "- 2099-01-03T00:00:00Z P1 src/a.py:1 off by one: 2 → 3")
         self.assertIn("T-1 → main-session fix recorded", out)
         self.assertEqual(runner.changes_asked(self.card, meta), [])
+        # svp 261026: a review running meanwhile read the file and was failed for "changing" it
+        entries = [e for _, e in runner.active._entries(self.w.project) if e.get("main")]
+        self.assertEqual([(e["card"], e["owns"]) for e in entries], [(".roster/runs/r1/cards/T-1.md", ["src/a.py"])])
+        self.assertLessEqual(entries[0]["start"], (self.w.project / "src/a.py").stat().st_mtime)
+        self.assertIsNotNone(entries[0]["end"])
 
     def test_a_running_card_takes_no_main_session_fix(self):
         self.card.write_text(self.card.read_text().replace("status: todo", "status: doing"))
@@ -868,6 +873,24 @@ class ParallelTest(RunnerBase):
         code, out, err = self.run_card("outside")  # README.md changes; this worker's calls never name it
         self.assertEqual(code, 0, err)
         self.assertIn("owns ok (alongside X-1) · changed by a card alongside, not by this worker: README.md (X-1)", out)
+
+    def test_a_main_session_fix_while_a_card_runs_is_not_that_cards(self):
+        # svp 261026: a review read ADR-0024 while the main session fixed it for card 10a, and was
+        # failed for "changing" it
+        self.run_card("done")
+        other = self.card.with_name("P-2.md")
+        other.write_text(CARD.format(attempts=0).replace("id: T-1", "id: P-2").replace("  - src/", "  - lib/p2/"))
+        cfg = config.load(self.w.project)
+        lines, codes = [], []
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "slow-own"}):
+            t = threading.Thread(target=lambda: codes.append(runner.run(cfg, "dev", other, out=lines.append)))
+            t.start()
+            time.sleep(0.5)
+            (self.w.project / "src/a.py").write_text("fixed by the main session\n")
+            self.assertEqual(runner.fixed(cfg, self.card, "P1 src/a.py:1 off by one", out=lambda *_: None), 0)
+            t.join()
+        self.assertEqual(codes, [0], lines)
+        self.assertIn("owns ok (alongside T-1)", "\n".join(lines))
 
     def test_two_cards_run_together(self):
         cards = []
