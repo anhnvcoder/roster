@@ -132,6 +132,7 @@ lệnh sau đó) hoặc thêm cờ vào đúng một lệnh.
 | nêu tên một profile trong `.roster.json` của project | profile đó vào `run.json` |
 | "card này dùng API" | `--provider claude-api` cho đúng lệnh đó |
 | "card này / review này / lead dùng company codex" | `--engine codex --provider company-codex --model sol` cho đúng lệnh đó |
+| "chỉ codex review", "review bằng codex thôi" | `run.json` = profile `codex-review` (Claude làm card, Codex review mọi mức) |
 | "review bằng Fable" | `roster review <card> --model fable` |
 | "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (qua gateway: `--also company-codex`) |
 | "review chéo bằng codex", "thêm reviewer codex" | `roster review <dev card> --also codex-sub` cho card anh nêu, không nêu thì card `security` |

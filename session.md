@@ -154,6 +154,7 @@ Turn what the user says into config, and say back what you set:
 | the user names a profile of the project's `.roster.json` | that profile in `run.json` |
 | "run it on Codex", "chạy run này bằng codex" | `{"profile": "codex-sub"}` in `run.json` (Codex on the ChatGPT login: Sol, Astra for the plan critique, Luna for junior cards), if `allow_providers` allows `codex-sub` |
 | "do this card / this review / the plan with Codex", "card này dùng codex", "lead dùng codex" | `--engine codex --provider codex-sub --model sol` (Astra: `--model astra`) on that one `roster run` or `roster review`; a named provider skips staffing |
+| "only Codex reviews", "chỉ codex review", "review bằng codex thôi" | `{"profile": "codex-review"}` in `run.json` (Claude still does the cards; every review, the plan critique and the final review on Codex at the seat its level calls for), if `allow_providers` allows `codex-sub`; no `cross` with it |
 | "turn on cross review", "bật review chéo", "có review chéo" | `"cross": true` in `run.json`: the plan critique, judgment and security cards and the final review also get one from the other model family (roster picks it, skips it with a note when that family is not allowed, not logged in or out of quota); `"cross": ["judgment", "pattern"]` for pattern cards too |
 | "no cross review", "bỏ review chéo", "tiết kiệm codex" | remove `cross` from `run.json`; for one review only, `roster review <card> --no-cross` |
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |

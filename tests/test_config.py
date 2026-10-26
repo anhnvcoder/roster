@@ -379,6 +379,17 @@ class ShippedConfigTest(unittest.TestCase):
                         with self.subTest(profile=profile, role=role, seat=seat):
                             config.resolve(one, role, seat=seat)
 
+    def test_codex_review_profile_keeps_claude_workers_and_seats_codex_reviewers(self):
+        # Acme 261026: "chỉ codex review thôi" was flags on every review; one profile says it
+        data = config.deep_merge(config.read_json(config.GLOBAL_CONFIG), {"profile": "codex-review"})
+        self.assertEqual(config.resolve(data, "dev", seat=("tiers", "senior")).label, "claude/claude-sub/opus:high")
+        self.assertEqual(config.resolve(data, "lead").label, "claude/claude-sub/opus:high")
+        seats = {k: config.resolve(data, "reviewer", seat=("review", k)).label
+                 for k in ("judgment", "pattern", "security", "final")}
+        self.assertEqual(seats, {"judgment": "codex/codex-sub/sol:high", "pattern": "codex/codex-sub/sol:medium",
+                                 "security": "codex/codex-sub/sol:xhigh", "final": "codex/codex-sub/sol:xhigh"})
+        self.assertEqual(config.resolve(data, "advisor", seat=("review", "plan")).label, "codex/codex-sub/astra:high")
+
 
 if __name__ == "__main__":
     unittest.main()
