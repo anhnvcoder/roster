@@ -1142,6 +1142,12 @@ class FailureReasonTest(unittest.TestCase):
                                       "result": "API Error: 529 overloaded"}), "api error")
         self.assertEqual(self.reason({"type": "error", "message": "stream error: 503 Service Unavailable"}), "api error")
 
+    def test_codex_model_at_capacity_as_captured(self):
+        # Acme 261026 card 30 review: counted as a failed review with a malformed reply
+        msg = "Selected model is at capacity. Please try a different model."
+        self.assertEqual(self.reason({"type": "error", "message": msg},
+                                     {"type": "turn.failed", "error": {"message": msg}}), "api error")
+
     def test_login(self):
         self.assertEqual(self.reason({"type": "assistant", "error": "authentication_failed"}), "login failed")
         self.assertEqual(self.reason({"type": "result", "is_error": True, "api_error_status": 401,

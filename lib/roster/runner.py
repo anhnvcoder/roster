@@ -1271,7 +1271,7 @@ LOGIN = re.compile(r"failed to authenticate|oauth (session|token)[^\n]{0,40}expi
                    r"please run /login|invalid (api key|x-api-key)|unauthorized", re.I)
 # reasons a model could not work at all; refusal is not one (another seat may answer differently)
 ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error")
-API_ERROR = re.compile(r"api error|internal server error|overloaded|service unavailable|bad gateway|"
+API_ERROR = re.compile(r"api error|internal server error|overloaded|at capacity|service unavailable|bad gateway|"
                        r"\b5\d\d\b|connection (error|refused|reset)", re.I)
 REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help|assist|do|comply|"
                      r"provide|continue)|i won'?t (help|assist|do|provide)|sorry, (but )?i can)", re.I)
