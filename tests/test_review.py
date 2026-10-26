@@ -95,6 +95,15 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card))
         self.assertIn("claude/max/opus:high → done · review judgment (gate 0.49 is borderline)", out)
 
+    def test_a_card_that_has_not_run_is_not_reviewed(self):
+        # svp 261026: a script ran `roster review` after `roster run` refused the card (its owns
+        # overlapped a running one); Codex reviewed a card with no work of its own
+        self.card.write_text(CARD.format(attempts=0))
+        code, _, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 2)
+        self.assertIn("T-1 has not run yet", err)
+        self.assertFalse(self.review_card.exists())
+
     def test_a_second_review_reuses_the_card(self):
         self.roster("review", str(self.card))
         self.roster("review", str(self.card))

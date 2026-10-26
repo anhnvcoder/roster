@@ -317,6 +317,9 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
                            code, dry_run, out)
     if meta.get("role") != "dev":
         raise ConfigError(f"{dev_path.name} is a '{meta.get('role')}' card; review takes a dev or lead card")
+    if meta.get("status") == "todo" and not runner.attempts_of(meta):
+        raise ConfigError(f"{meta.get('id', dev_path.stem)} has not run yet: review it after `roster run dev` "
+                          f"has finished it")
     if level:
         why = f"review {level} (asked)"
     else:
