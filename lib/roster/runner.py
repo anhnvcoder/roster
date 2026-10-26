@@ -377,6 +377,35 @@ def last_reply(project: Path, card_path: Path, cid: str) -> str:
     return read_output(engine.group(1), last, paths.last_message).reply if engine else ""
 
 
+def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
+    """The main session made a small fix in a finished card's paths itself (a finding that named
+    the fix): it is written into the card, and the card's own change (`head_tree`) and time move to
+    now, so the next review reads it and `roster status` no longer counts the old findings as open.
+    Not a run: attempts, seat and status stay."""
+    card_path = card_path.resolve()
+    meta, body = card.read(card_path)
+    cid = str(meta.get("id") or card_path.stem)
+    if meta.get("role") not in PLANNED_ROLES:
+        raise ConfigError(f"{cid} is a '{meta.get('role')}' card; a main-session fix goes into the card "
+                          f"that changes code")
+    if active.running(cfg.project_root, str(rel(card_path, cfg.project_root))):
+        raise ConfigError(f"{cid} runs now; fix it after its run ends")
+    now = card.now_utc()
+    fields = {"updated": now}
+    if meta.get("base_tree"):
+        owns = meta.get("owns") or []
+        tree = trees_of(cfg.project_root, owned_repos(cfg.project_root, [owns] if isinstance(owns, str) else owns))
+        if tree:
+            fields["head_tree"] = tree
+    card.set_fields(card_path, fields)
+    heading = "## Main session fixes"
+    done = card.section(body, heading)
+    card.set_section(card_path, heading, f"{done}\n- {now} {what}".strip(), before="## Result")
+    out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else "")
+        + f"; run `roster review {rel(card_path, cfg.project_root)}` for it to be read")
+    return 0
+
+
 def accept(cfg: Config, card_path: Path, why: str, out=print) -> int:
     """The main session found that a roster check failed a card wrongly (a file outside `owns`
     changed, but not by the worker): the card gets back the status its worker gave in its last

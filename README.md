@@ -460,6 +460,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 | `roster doctor [--profile P] [--live] [-v]` | tóm tắt: công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm, id model, chuỗi dự phòng và lệnh của worker |
 | `roster ask <model[@provider]> "prompt"` | một lần gọi HTTP, không công cụ (hỏi ý kiến, hỏi Jev) |
 | `roster gate <card>` | hỏi lại gate cho một card |
+| `roster fixed <card> "<finding>: <đã sửa gì>"` | phiên chính tự sửa một lỗi nhỏ đã chỉ rõ cách sửa (vài dòng trong `owns` của card đã xong): ghi vào card mục `## Main session fixes`, dời `head_tree` để review sau đọc được; không tính vòng sửa |
 | `roster accept <card> "<lý do>"` | card bị kiểm `owns`/HEAD đánh `failed` nhầm: trả về trạng thái worker đã báo (`blocked` không tính vòng sửa) |
 | `roster label <card> --gate risky\|plain --tier T` | giữ một card thật làm ca có nhãn trong eval của project |
 | `roster eval <role> [--case C] [--trials N]` | chấm vai trên bộ eval; `eval gate`, `eval staffing`, `eval judge` cho Jev |

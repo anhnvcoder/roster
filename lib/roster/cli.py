@@ -60,6 +60,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("card", type=Path)
     p.add_argument("why", help="why the failure was not the worker's (written into the card)")
 
+    p = sub.add_parser("fixed", help="record a small fix the main session made itself in a finished card's "
+                                     "paths, so its next review reads it")
+    p.add_argument("card", type=Path)
+    p.add_argument("what", help="the finding and what was changed (written into the card)")
+
     p = sub.add_parser("status", help="every card of a run on one line: who, how seated, status, time, cost")
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
 
@@ -105,7 +110,7 @@ def note_session(cfg: config.Config, card_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    if args.cmd in ("run", "review", "accept") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
+    if args.cmd in ("run", "review", "accept", "fixed") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
         print(f"roster: `roster {args.cmd}` is for the main session, not a worker; if your card needs "
               f"another card's work, stop `blocked` and say so", file=sys.stderr)
         return 2
@@ -123,6 +128,12 @@ def main(argv: list[str] | None = None) -> int:
             cfg = config.load(Path.cwd())
             try:
                 return runner.accept(cfg, args.card, args.why)
+            finally:
+                status.refresh_index(cfg, args.card)
+        if args.cmd == "fixed":
+            cfg = config.load(Path.cwd())
+            try:
+                return runner.fixed(cfg, args.card, args.what)
             finally:
                 status.refresh_index(cfg, args.card)
         if args.cmd == "label":

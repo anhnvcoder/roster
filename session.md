@@ -108,11 +108,18 @@ until you report it.
 
 ## Cards
 
-- While a run is going, from its lead card to your report, do not change the product's code,
-  configuration or documentation yourself, however small: every change goes through a card and
-  its review (several small fixes can share one card). You write cards and your own task
-  records. A change no card made has no review and no record; `roster status` names the files
-  changed after the run's last card ended.
+- While a run is going, from its lead card to your report, the product's code, configuration and
+  documentation change through cards, with one exception: a fix that is small and already
+  spelled out (a finding that names the line and the change, a few lines in one or two files of a
+  finished card's `owns`, nothing to design or search for) you make yourself, when no running card
+  owns those files. Run the narrow check the card names, then `roster fixed <card> "<finding>:
+  <what you changed>"`: it writes the fix into the card and moves the card's own change to now,
+  and `roster review <card>` reads it (a P2 you fixed this way needs no review of its own; the
+  final review or final check reads it). The fix goes in no card's fix round, so it works for a
+  card whose fix rounds are used up too. Anything larger, or a fix that failed once, goes through
+  a card and its review (several small fixes can share one card). A change neither a card nor
+  `roster fixed` made has no review and no record; `roster status` names the files changed after
+  the run's last card ended.
 - Work goes out only as a task card, never as chat. Write cards from `templates/card.md` of the
   roster checkout (the folder of this file, named in the `@…/session.md` line of the project's
   `CLAUDE.local.md`) to `.roster/runs/<run-id>/cards/<id>.md`, with

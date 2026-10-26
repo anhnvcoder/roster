@@ -525,6 +525,42 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("blocked", "1"))
 
+    def fixed(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["fixed", str(self.card), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_small_fix_by_the_main_session_is_recorded_and_reviewed_with_the_card(self):
+        # the user, 2026-10-26: a one-line P1 left after the last fix round is the main session's to
+        # fix, written into roster so the next review and the status read it
+        self.run_card("done")
+        before = self.meta()
+        self.card.with_name("T-1.review.md").write_text(
+            "---\nid: T-1.review\nrole: reviewer\nstatus: done\nupdated: 2099-01-02T00:00:00Z\nattempts: 1\n"
+            "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 src/a.py:1 — off by one\n")
+        self.assertTrue(runner.changes_asked(self.card, before))
+        (self.w.project / "src/a.py").write_text("fixed by the main session\n")
+        with mock.patch.object(card, "now_utc", return_value="2099-01-03T00:00:00Z"):
+            code, out, err = self.fixed("P1 src/a.py:1 off by one: 2 → 3")
+        self.assertEqual(code, 0, err)
+        meta, body = card.read(self.card)
+        self.assertEqual((meta["status"], meta["attempts"], meta["base_tree"]),
+                         ("done", before["attempts"], before["base_tree"]))
+        self.assertNotEqual(meta["head_tree"], before["head_tree"])
+        self.assertEqual(meta["updated"], "2099-01-03T00:00:00Z")
+        self.assertEqual(card.section(body, "## Main session fixes"),
+                         "- 2099-01-03T00:00:00Z P1 src/a.py:1 off by one: 2 → 3")
+        self.assertIn("T-1 → main-session fix recorded", out)
+        self.assertEqual(runner.changes_asked(self.card, meta), [])
+
+    def test_a_running_card_takes_no_main_session_fix(self):
+        self.card.write_text(self.card.read_text().replace("status: todo", "status: doing"))
+        with mock.patch.object(runner.active, "running", return_value=True):
+            code, _, err = self.fixed("x")
+        self.assertEqual(code, 2)
+        self.assertIn("runs now", err)
+
     def test_an_accepted_blocked_run_is_not_a_fix_round(self):
         self.assertEqual(self.run_card("outside-blocked")[0], 1)
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("failed", "1"))
