@@ -198,17 +198,6 @@
         "final": {"provider": "company-codex"}
       }
     },
-    "codex-review": {
-      "extends": "claude-sub",
-      "review": {
-        "judgment": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
-        "pattern": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
-        "plan": {"engine": "codex", "provider": "codex-sub", "model": "astra", "effort": "high"},
-        "security": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"},
-        "final": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"}
-      },
-      "fallback": {"astra": ["sol"], "sol": ["luna"]}
-    },
     "fable": {
       "extends": "claude-sub",
       "overrides": {

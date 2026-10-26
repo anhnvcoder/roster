@@ -113,10 +113,10 @@ until you report it.
   spelled out (a finding that names the line and the change, a few lines in one or two files of a
   finished card's `owns`, nothing to design or search for) you make yourself, when no running card
   owns those files. Run the narrow check the card names, then `roster fixed <card> "<finding>:
-  <what you changed>"`: it writes the fix into the card and moves the card's own change to now,
-  and `roster review <card>` reads it (a P2 you fixed this way needs no review of its own; the
-  final review or final check reads it). The fix goes in no card's fix round, so it works for a
-  card whose fix rounds are used up too. Anything larger, or a fix that failed once, goes through
+  <what you changed>"`: it writes the fix into the card and moves the card's own change to now.
+  A fix this small needs no review of its own: the final review, or the plan's final check when
+  the final review already ran, reads it with the rest. The fix goes in no card's fix round, so it
+  works for a card whose fix rounds are used up too. Anything larger, or a fix that failed once, goes through
   a card and its review (several small fixes can share one card). A change neither a card nor
   `roster fixed` made has no review and no record; `roster status` names the files changed after
   the run's last card ended.
@@ -161,7 +161,7 @@ Turn what the user says into config, and say back what you set:
 | the user names a profile of the project's `.roster.json` | that profile in `run.json` |
 | "run it on Codex", "chạy run này bằng codex" | `{"profile": "codex-sub"}` in `run.json` (Codex on the ChatGPT login: Sol, Astra for the plan critique, Luna for junior cards), if `allow_providers` allows `codex-sub` |
 | "do this card / this review / the plan with Codex", "card này dùng codex", "lead dùng codex" | `--engine codex --provider codex-sub --model sol` (Astra: `--model astra`) on that one `roster run` or `roster review`; a named provider skips staffing |
-| "only Codex reviews", "chỉ codex review", "review bằng codex thôi" | `{"profile": "codex-review"}` in `run.json` (Claude still does the cards; every review, the plan critique and the final review on Codex at the seat its level calls for), if `allow_providers` allows `codex-sub`; no `cross` with it |
+| "only Codex reviews", "chỉ codex review", "review bằng codex thôi" | `"review": "codex-sub"` in `run.json` (keep its `profile`): the cards still run on the run's profile, and every review, the plan critique and the final review sit on `codex-sub`'s review seat for their level, if `allow_providers` allows it; no `cross` with it. Another profile names another reviewer the same way (`"review": "company-codex"`); remove `review` to go back |
 | "turn on cross review", "bật review chéo", "có review chéo" | `"cross": true` in `run.json`: the plan critique, judgment and security cards and the final review also get one from the other model family (roster picks it, skips it with a note when that family is not allowed, not logged in or out of quota); `"cross": ["judgment", "pattern"]` for pattern cards too |
 | "no cross review", "bỏ review chéo", "tiết kiệm codex" | remove `cross` from `run.json`; for one review only, `roster review <card> --no-cross` |
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |

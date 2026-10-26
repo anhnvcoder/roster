@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import card, cli, config, review
+from roster import card, cli, config, review, runner
 from tests.test_runner import CARD, RunnerBase
 
 SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
@@ -112,6 +112,16 @@ class ReviewCommandTest(RunnerBase):
         (self.card.parent.parent / "run.json").write_text(json.dumps({"profile": "cheap"}))
         _, out, _ = self.roster("review", str(self.card), "--dry-run")
         self.assertIn("→ claude/max/opus:medium (profile cheap)", out)
+
+    def test_reviews_follow_the_runs_review_profile_and_cards_keep_the_runs_profile(self):
+        # the user, 2026-10-26: "Claude is near its quota: Claude does the cards, Codex reviews"
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["profiles"] = {"cheap": {"extends": "default", "review": {"pattern": {"model": "opus"}}}}
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"review": "cheap"}))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertIn("→ claude/max/opus:medium (profile cheap)", out)
+        self.assertIsNone(runner.run_profile(self.card))  # `roster run` of the card keeps the run's own
 
     def test_the_user_can_name_the_reviewer_model(self):
         self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))

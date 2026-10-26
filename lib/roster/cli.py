@@ -146,7 +146,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(note)
             return code
         if args.cmd == "review":
-            cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))
+            cfg = config.load(Path.cwd(), args.profile or runner.run_setting(args.card, "review")
+                              or runner.run_profile(args.card))
             try:
                 return review.review(cfg, args.card, args.level, args.dry_run, override=override_of(args),
                                      also=args.also, final=args.final, cross=not args.no_cross)

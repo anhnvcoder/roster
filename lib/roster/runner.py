@@ -82,7 +82,8 @@ def run_setting(card_path: Path, key: str):
 
 def run_profile(card_path: Path) -> str | None:
     """The profile a run was told to use: `profile` in run.json beside its cards/ directory.
-    It sits between the project's .roster.json and the command line's --profile."""
+    It sits between the project's .roster.json and the command line's --profile. Its reviews
+    follow `review` in run.json instead when that names one (Claude works, Codex reviews)."""
     return run_setting(card_path, "profile")
 
 
@@ -380,8 +381,8 @@ def last_reply(project: Path, card_path: Path, cid: str) -> str:
 def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
     """The main session made a small fix in a finished card's paths itself (a finding that named
     the fix): it is written into the card, and the card's own change (`head_tree`) and time move to
-    now, so the next review reads it and `roster status` no longer counts the old findings as open.
-    Not a run: attempts, seat and status stay."""
+    now, so the final review reads it and `roster status` no longer counts the old findings as open.
+    Not a run and not reviewed again on its own: attempts, seat and status stay."""
     card_path = card_path.resolve()
     meta, body = card.read(card_path)
     cid = str(meta.get("id") or card_path.stem)
@@ -401,8 +402,7 @@ def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
     heading = "## Main session fixes"
     done = card.section(body, heading)
     card.set_section(card_path, heading, f"{done}\n- {now} {what}".strip(), before="## Result")
-    out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else "")
-        + f"; run `roster review {rel(card_path, cfg.project_root)}` for it to be read")
+    out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else ""))
     return 0
 
 
