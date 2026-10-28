@@ -1210,6 +1210,21 @@ class GitHistoryTest(unittest.TestCase):
             self.assertFalse(self.moved(command), command)
 
 
+class CodexCallsTest(unittest.TestCase):
+    def log(self, command, output=""):
+        return "\n".join(json.dumps({"type": t, "item": {"id": "item_1", "type": "command_execution",
+                                                          "command": command, "aggregated_output": output}})
+                         for t in ("item.started", "item.completed"))
+
+    def test_what_a_codex_worker_read_is_not_a_command_it_ran(self):
+        # svp 261028 10e review: the ADR it read said "`git revert` bản lỗi"; the main session's
+        # commit meanwhile was blamed on the reviewer
+        read = self.log("/bin/zsh -lc 'cat docs/adr/0024.md'", "- Revert (`d934ae2`, `git revert` bản lỗi)")
+        self.assertFalse(runner.moved_by_worker(Path("/p"), Path("/p"), runner.codex_calls(read), named=False))
+        ran = self.log("/bin/zsh -lc 'git commit -qam x'")
+        self.assertTrue(runner.moved_by_worker(Path("/p"), Path("/p"), runner.codex_calls(ran), named=False))
+
+
 class FailureReasonTest(unittest.TestCase):
     def reason(self, *events, reply=""):
         lines = [e if isinstance(e, str) else json.dumps(e) for e in events]

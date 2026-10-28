@@ -834,7 +834,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     # the main session commits finished cards while others run: a HEAD that moved is this worker's
     # doing only when one of its tool calls changes history (in a repository it owns no path in,
     # one that also names that repository)
-    moved_meanwhile = [repo for repo in moved if not moved_by_worker(root, repo, asked, named=repo not in strict)]
+    # what a codex worker read (a document quoting `git revert`) is not a command it ran
+    ran = tool_inputs(segment) + codex_calls(segment) if engines_used <= {"claude", "codex"} else asked
+    moved_meanwhile = [repo for repo in moved if not moved_by_worker(root, repo, ran, named=repo not in strict)]
     moved = [repo for repo in moved if repo not in moved_meanwhile]
     if moved_meanwhile:
         where = ", ".join(os.path.relpath(repo, root) for repo in moved_meanwhile if repo != root)
@@ -1116,6 +1118,21 @@ def tool_inputs(text: str) -> list[tuple[str, str, float | None]]:
                     given.get("file_path") or given.get("notebook_path"))
                 calls.append((block.get("name") or "", target if isinstance(target, str)
                               else json.dumps(given, ensure_ascii=False), when))
+    return calls
+
+
+def codex_calls(text: str) -> list[tuple[str, str, float | None]]:
+    """What a codex worker ran in `text`, without what came back: the command of each command it
+    ran, and the paths of each file change."""
+    calls = []
+    for event in _events(text):
+        item = event.get("item") or {}
+        if event.get("type") != "item.started" or not isinstance(item, dict):
+            continue
+        if item.get("type") == "command_execution" and isinstance(item.get("command"), str):
+            calls.append(("shell", item["command"], None))
+        elif item.get("type") == "file_change":
+            calls.append(("apply_patch", json.dumps(item.get("changes"), ensure_ascii=False), None))
     return calls
 
 
