@@ -413,6 +413,21 @@ class RunnerTest(RunnerBase):
         self.run_card("blocked")
         self.assertEqual(self.card.read_text().count("P1 src/a.py:1 — off by one"), 1)
 
+    def test_a_new_review_after_a_fix_round_that_asked_a_question_reaches_the_card(self):
+        # svp 261026 card 40a: fix round 1 stopped blocked on a question (not counted); the next
+        # review asked for something else, and the run after it, fix round 1 again, kept the old
+        # findings only
+        self.review_says("Verdict: changes-requested\nP1 src/a.py:1 — off by one")
+        self.run_card("blocked")
+        self.assertIn("## Fix round 1", self.card.read_text())
+        review = self.card.with_name("T-1-review.md")
+        review.write_text(review.read_text().replace("2026-02-01T00:00:00Z", "2099-01-03T00:00:00Z")
+                          .replace("P1 src/a.py:1 — off by one", "P1 src/a.py:2 — node Ready unchecked"))
+        _, out, _ = self.run_card("done")
+        self.assertIn("review findings added (fix round 1)", out)
+        _, body = card.read(self.card)
+        self.assertIn("P1 src/a.py:2 — node Ready unchecked", body)
+
     def test_every_advisors_findings_go_into_the_round(self):
         self.review_says("Verdict: revise\nP1 D-1 — add tags: [security]")
         self.card.with_name("T-1-review-codex-sub.md").write_text(

@@ -482,25 +482,30 @@ def review_asks_changes(card_path: Path, meta: dict) -> bool:
 def carry_review(job: Job) -> str:
     """Before a fix round: copy the findings of the card's last reviews into the card under
     "## Fix round N — review findings", from each review that asked for changes after the card's
-    last run, when the round has no such section yet. Returns a note for the summary, or ''."""
+    last run, unless the card holds them already. Returns a note for the summary, or ''."""
     rounds = attempts_of(job.meta)
     found = changes_asked(job.card_path, job.meta)
     if not found:
         return ""
     text = job.card_path.read_text(encoding="utf-8")
-    if rounds and re.search(rf"^## Fix round {rounds}\b", text, re.M):
-        return ""
     before = "## Read first" if re.search(r"^## Read first\s*$", text, re.M) else "## Result"
     names = ", ".join(f"`{name}`" for name, _ in found)
     findings = found[0][1] if len(found) == 1 else "\n\n".join(f"From `{n}`:\n{f}" for n, f in found)
+    # a fix round that stopped on a question is run again as the same round: its section stays,
+    # and the findings of a review since then are added to it, unless the card has them already
+    # (the main session may have written them in itself)
+    marked = [ln.strip() for ln in findings.split("\n") if re.match(r"P[0-3]\b", ln.strip())]
+    if findings in text or (marked and all(ln in text for ln in marked)):
+        return ""
     if not rounds:
         # every run so far stopped blocked (waiting on CI, say) and a review of the work asked for
         # changes: not a fix round by count, but the worker must see the findings all the same
-        if findings in text:
-            return ""
         card.set_section(job.card_path, f"## Review findings (from {names})", findings, before=before)
         return "review findings added"
-    card.set_section(job.card_path, f"## Fix round {rounds} — review findings (from {names})",
+    heading = next((ln.strip() for ln in text.split("\n") if re.match(rf"## Fix round {rounds}\b", ln)), None)
+    if heading:
+        findings = f"{card.section(card.read(job.card_path)[1], heading)}\n\nFrom a later review ({names}):\n{findings}"
+    card.set_section(job.card_path, heading or f"## Fix round {rounds} — review findings (from {names})",
                      findings, before=before)
     return f"review findings added (fix round {rounds})"
 
