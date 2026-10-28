@@ -907,6 +907,29 @@ class ParallelTest(RunnerBase):
         self.assertEqual(codes, [0], lines)
         self.assertIn("owns ok (alongside T-1)", "\n".join(lines))
 
+    def test_a_card_that_ended_between_the_main_sessions_fix_and_roster_fixed_gets_its_status_back(self):
+        # svp 261028: the plan review ended a second after the main session's edit and 20 s before
+        # its `roster fixed`, and was failed for the edited file
+        self.run_card("done")
+        other = self.card.with_name("P-2.md")
+        other.write_text(CARD.format(attempts=0).replace("id: T-1", "id: P-2").replace("  - src/", "  - lib/p2/"))
+        cfg = config.load(self.w.project)
+        lines = []
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "slow-own"}):
+            t = threading.Thread(target=lambda: runner.run(cfg, "dev", other, out=lines.append))
+            t.start()
+            time.sleep(0.5)
+            (self.w.project / "src/a.py").write_text("fixed by the main session\n")
+            t.join()
+        self.assertEqual(card.read(other)[0]["status"], "failed", lines)
+        out = []
+        self.assertEqual(runner.fixed(cfg, self.card, "P1 src/a.py:1 off by one", out=out.append), 0)
+        meta, body = card.read(other)
+        self.assertEqual(meta["status"], "done")
+        self.assertIn("roster: accepted by the main session as done: src/a.py was the main session's fix of T-1",
+                      body)
+        self.assertIn("P-2 → done", "\n".join(out))
+
     def test_two_cards_run_together(self):
         cards = []
         for name, own in (("P-1", "src/p1/"), ("P-2", "src/p2/")):

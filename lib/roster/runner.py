@@ -402,13 +402,38 @@ def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
     changed = tree_changes(cfg.project_root, meta.get("head_tree") or "", fields.get("head_tree") or "")
     if changed:
         times = [(cfg.project_root / p).stat().st_mtime for p in changed if (cfg.project_root / p).exists()]
+        first = min(times, default=time.time())
         active.note_main_fix(cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id,
-                             str(rel(card_path, cfg.project_root)), changed, min(times, default=time.time()))
+                             str(rel(card_path, cfg.project_root)), changed, first)
+        _give_back(cfg, card_path, cid, changed, first, out)
     heading = "## Main session fixes"
     done = card.section(body, heading)
     card.set_section(card_path, heading, f"{done}\n- {now} {what}".strip(), before="## Result")
     out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else ""))
     return 0
+
+
+def _give_back(cfg: Config, fixed_path: Path, cid: str, changed: list[str], first: float, out) -> None:
+    """A card whose run ended between the main session's edit and its `roster fixed`, and that
+    roster failed only for those files, gets back the status its worker gave (`accept`)."""
+    for _, entry in active._entries(cfg.project_root):
+        path = (cfg.project_root / entry["card"]).resolve()
+        if entry.get("main") or path == fixed_path or not entry.get("end") or entry["end"] < first - 2:
+            continue
+        try:
+            meta, body = card.read(path)
+        except (OSError, card.CardError):
+            continue
+        noted = [ln for ln in card.section(body, card.BLOCKERS).split("\n")
+                 if ln.startswith("- roster: changed outside owns")]
+        if meta.get("status") != "failed" or not noted:
+            continue
+        paths = {p.strip() for p in noted[-1].split(": ", 2)[-1].split(",")}
+        if paths <= set(changed):
+            try:
+                accept(cfg, path, f"{', '.join(sorted(paths))} was the main session's fix of {cid}", out)
+            except ConfigError:
+                continue
 
 
 def accept(cfg: Config, card_path: Path, why: str, out=print) -> int:
