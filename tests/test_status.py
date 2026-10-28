@@ -313,6 +313,15 @@ class ChangedAfterRunTest(unittest.TestCase):
         status.status(config.Config({}, self.root, None), "r3", out.append)
         self.assertIn("changed after the run's last card ended (no card, no review): src/after.go", out)
 
+    def test_the_work_of_another_run_still_open_is_not_named(self):
+        # svp 261028: three runs in one worktree; one run's ADRs were named as no card's change
+        self.touch("src/after.go", self.ended + 120)
+        self.touch("docs/adr/0025.md", self.ended + 120)
+        other = self.root / ".roster" / "runs" / "r4" / "cards"
+        other.mkdir(parents=True)
+        (other / "A-1.md").write_text("---\nid: A-1\nrole: dev\nstatus: todo\nowns:\n  - docs/adr/0025.md\n---\n")
+        self.assertEqual(status.changed_after_run(self.root, self.run_dir), ["src/after.go"])
+
     def test_nothing_is_named_while_a_card_of_the_run_runs(self):
         self.touch("src/after.go", self.ended + 120)
         (self.root / ".roster" / "active").mkdir()

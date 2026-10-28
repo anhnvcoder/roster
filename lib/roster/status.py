@@ -341,6 +341,7 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
         return []
     owns = [o for p in sorted((run_dir / "cards").glob("*.md")) for o in card.read(p)[0].get("owns") or []]
     whole = bool(runner.owned_repos(root, []))  # the repository the root lies in, if it does
+    beside = runner.open_runs_owns(run_dir, owns)
     late = []
     for repo in runner.owned_repos(root, owns):
         try:
@@ -352,6 +353,8 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
             if rel.startswith(".roster/") or rel == ".roster.json":
                 continue
             if (not whole and not any(runner.owned(rel, o) for o in owns)) or any(runner.owned(rel, s) for s in shared):
+                continue
+            if any(runner.owned(rel, o) for o, _ in beside):  # another run's work, still open
                 continue
             if path.is_file() and path.stat().st_mtime > end + 2:  # the log's times are whole seconds
                 late.append(rel)

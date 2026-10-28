@@ -410,6 +410,22 @@ class ReviewCommandTest(RunnerBase):
         self.roster("review", str(self.card), "--final")
         self.assertEqual(card.read(self.card.with_name("T-1.final-review.md"))[0]["attempts"], "2")
 
+    def test_the_final_review_is_told_what_runs_still_open_beside_it_own(self):
+        # svp 261028: three runs in one worktree; the final review of one took the ADRs another run
+        # had written (done, not committed yet) for work no card owned
+        self.run_with_two_cards()
+        other = self.card.parent.parent.parent / "r2" / "cards"
+        other.mkdir(parents=True)
+        (other / "A-1.md").write_text("---\nid: A-1\nrole: dev\nstatus: done\nowns:\n  - docs/adr/0025.md\n---\n")
+        (other / "A-2.md").write_text("---\nid: A-2\nrole: dev\nstatus: todo\nowns:\n  - lib/x/\n---\n")
+        finished = self.card.parent.parent.parent / "r0" / "cards"
+        finished.mkdir(parents=True)
+        (finished / "F-1.md").write_text("---\nid: F-1\nrole: dev\nstatus: done\nowns:\n  - old/\n---\n")
+        self.roster("review", str(self.card), "--final")
+        _, body = card.read(self.card.with_name("T-1.final-review.md"))
+        self.assertIn("- `docs/adr/0025.md` (run r2)\n- `lib/x/` (run r2)", body)
+        self.assertNotIn("old/", body)
+
     def test_the_final_review_takes_a_lead_card_and_more_reviewers(self):
         code, _, err = self.roster("review", str(self.card), "--final")
         self.assertEqual(code, 2)

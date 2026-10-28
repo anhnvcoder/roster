@@ -369,6 +369,21 @@ CHECK_FAILURES = ("roster: changed outside owns", "roster: a repository is gone"
                   "roster: the worker changed git history")
 
 
+def open_runs_owns(run_dir: Path, mine: list[str] = ()) -> list[tuple[str, str]]:
+    """(path, run) of what the cards of the project's other runs own, for each run with a planned
+    card not done yet: runs side by side in one worktree leave each other's work uncommitted."""
+    found = []
+    for other in sorted(p for p in run_dir.parent.iterdir() if p.is_dir() and p != run_dir):
+        cards = [card.read(p)[0] for p in sorted((other / "cards").glob("*.md"))]
+        planned = [m for m in cards if m.get("role") in PLANNED_ROLES]
+        if not any(m.get("status") != "done" for m in planned):
+            continue
+        for m in planned:
+            found += [(o, other.name) for o in m.get("owns") or []
+                      if o not in mine and (o, other.name) not in found]
+    return found
+
+
 def last_reply(project: Path, card_path: Path, cid: str) -> str:
     """The reply of the card's last run, from its log ('' when there is none)."""
     paths = run_paths(project, card_path, cid)

@@ -169,6 +169,9 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     cid = meta.get("id", lead_path.stem)
     listed = "\n".join(planned) or "- (the lead wrote no cards)"
     scope = "\n".join(f"- `{o}`" for o in owns) or "- (the cards own no paths)"
+    beside = runner.open_runs_owns(lead_path.parent.parent, owns)
+    others = ("\n\nPaths the other runs still open in this project own (their work, not this run's):\n"
+              + "\n".join(f"- `{o}` (run {r})" for o, r in beside)) if beside else ""
     path.write_text(f"""---
 id: {cid}{suffix}
 role: reviewer
@@ -196,7 +199,7 @@ Work in two passes:
    departure from the spec is a finding again, at its true severity, saying it was rated lower.
 
 Paths under review (every card's `owns`):
-{scope}
+{scope}{others}
 
 ## Read first
 - `{lead_path}` (the lead card: the goal, the plan and the decisions it names)
@@ -204,7 +207,8 @@ Paths under review (every card's `owns`):
 - the diff: `git diff` of the paths above, plus any new files there
 
 ## Edge cases
-- Changes outside these paths are findings, not part of the work.
+- Changes outside these paths are findings, not part of the work, except in the paths of the
+  other runs listed above.
 - A card that is not done yet: say so in Result and review what is there.
 - Read the code rather than rerun everything: run a check only to confirm or rule out a finding
   you suspect. The full checks (whole test suite, containers, drills) belong to the run's final
