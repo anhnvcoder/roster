@@ -22,7 +22,7 @@
     "codex-sub": {
       "api": "openai",
       "codex_provider": "openai",
-      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "luna": "gpt-6-luna"}
+      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "terra": "gpt-6.1-terra", "luna": "gpt-6-luna"}
     },
     "company-claude": {
       "api": "anthropic",
@@ -35,7 +35,7 @@
       "base_url": "https://gateway.example.com/codex/v1",
       "key_env": "GW_API_KEY",
       "codex_provider": "gw",
-      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "luna": "gpt-6-luna"}
+      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "terra": "gpt-6.1-terra", "luna": "gpt-6-luna"}
     },
     "openrouter": {
       "api": "openai",
@@ -125,22 +125,22 @@
     },
     "codex-sub": {
       "judgment": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
-      "pattern": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
+      "pattern": {"engine": "codex", "provider": "codex-sub", "model": "terra", "effort": "high"},
       "tiers": {
         "junior": {"engine": "codex", "provider": "codex-sub", "model": "luna", "effort": "high"},
-        "mid": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
+        "mid": {"engine": "codex", "provider": "codex-sub", "model": "terra", "effort": "high"},
         "senior": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
         "staff": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"},
         "expert": {"engine": "codex", "provider": "codex-sub", "model": "astra", "effort": "high"}
       },
       "review": {
         "judgment": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "high"},
-        "pattern": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "medium"},
+        "pattern": {"engine": "codex", "provider": "codex-sub", "model": "terra", "effort": "high"},
         "plan": {"engine": "codex", "provider": "codex-sub", "model": "astra", "effort": "high"},
         "security": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"},
         "final": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"}
       },
-      "fallback": {"astra": ["sol"], "sol": ["luna"], "luna": ["sol"]}
+      "fallback": {"astra": ["sol"], "sol": ["terra", "luna"], "terra": ["luna"], "luna": ["terra"]}
     },
     "openrouter": {
       "judgment": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},

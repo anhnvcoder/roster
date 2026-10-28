@@ -64,7 +64,7 @@ Anh: "dùng roster cho …"
  ▼  từng card dev; card không phải chờ nhau thì chạy song song, tối đa 3
 ④ Jev xếp hạng       Jev 1.13 (cả hai)                         card security: ít nhất senior
   dev   junior       Haiku 5.5 medium        Luna high
-        mid          Sonnet 5.5 high         Sol 6.1 medium
+        mid          Sonnet 5.5 high         Terra 6.1 high
         senior       Opus 5.5 high           Sol 6.1 high
         staff        Opus 5.5 xhigh          Sol 6.1 xhigh
   gate               Jev 1.13 (cả hai)                         đọc diff → judgment | pattern
@@ -72,7 +72,7 @@ Anh: "dùng roster cho …"
  ▼
 ⑤ reviewer security  Opus 5.5 xhigh          Sol 6.1 xhigh
            judgment  Opus 5.5 high           Sol 6.1 high
-           pattern   Sonnet 5.5 high         Sol 6.1 medium
+           pattern   Sonnet 5.5 high         Terra 6.1 high
                      + reviewer của profile khác khi anh bảo (--also <profile>), chạy lần lượt
  │
  ├─ approve ─────────────────────────────────▶ ⑦
@@ -96,7 +96,7 @@ Anh: "dùng roster cho …"
   `--profile`, codex phải đăng nhập ChatGPT). `claude-api` và `company-claude` xếp người như cột
   Claude, `company-codex` như cột codex, chỉ khác đường vào.
 - Không có Jev (thiếu key hoặc project không cho `openrouter-decisions`) thì dev chạy ghế mặc định
-  của vai (Sonnet 5.5 high / Sol 6.1 medium), mức review theo dòng `review:` của card.
+  của vai (Sonnet 5.5 high / Terra 6.1 high), mức review theo dòng `review:` của card.
 - ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Hai card chỉ được sửa chung một file (ví dụ
   `go.mod`) khi chạy nối nhau.
 - ② được roster kiểm bằng code: run có card lead mà kế hoạch cần phản biện (≥ 3 card, hoặc có card
@@ -149,15 +149,15 @@ profile đang dùng. Bảng dưới là của `claude-sub` (mặc định) và `
 | lead | Opus 5.5 high | Sol 6.1 high |
 | advisor (phản biện kế hoạch) | Fable 5.1 high | Astra high |
 | reviewer judgment | Opus 5.5 high | Sol 6.1 high |
-| reviewer pattern | Sonnet 5.5 high | Sol 6.1 medium |
+| reviewer pattern | Sonnet 5.5 high | Terra 6.1 high |
 | reviewer security | Opus 5.5 xhigh | Sol 6.1 xhigh |
 | review cuối run (`final`) | Opus 5.5 xhigh | Sol 6.1 xhigh |
 | dev/tester junior | Haiku 5.5 medium | Luna high |
-| dev/tester mid | Sonnet 5.5 high | Sol 6.1 medium |
+| dev/tester mid | Sonnet 5.5 high | Terra 6.1 high |
 | dev/tester senior | Opus 5.5 high | Sol 6.1 high |
 | dev/tester staff | Opus 5.5 xhigh | Sol 6.1 xhigh |
 | dev/tester expert | Fable 5.1 high | Astra high |
-| dev/tester chưa xếp hạng | Sonnet 5.5 high | Sol 6.1 medium |
+| dev/tester chưa xếp hạng | Sonnet 5.5 high | Terra 6.1 high |
 | card hoặc kế hoạch gắn `security` mà ghế là Fable | Opus 5.5 xhigh | (không đổi) |
 
 Vì sao như vậy:
@@ -165,8 +165,9 @@ Vì sao như vậy:
 - **Model mạnh nhất chỉ ở chỗ cần nhất.** Anthropic khuyên bắt đầu với Opus 5.5, nâng effort trước
   khi đổi model, và chỉ lên Fable 5.1 khi Opus ở xhigh/max vẫn không đủ. Vì thế Fable chỉ ngồi
   `expert` (card đã trượt ở Opus xhigh) và `advisor`. Bên OpenAI tương tự: Sol 6.1 gần bằng Astra mà
-  rẻ hơn, Astra cho việc khó nhất, Luna cho việc rõ ràng. Cặp tương đương: Luna ↔ Haiku, Sol ↔ Opus,
-  Astra ↔ Fable. Terra (GPT-5.6) không dùng vì là thế hệ cũ hơn bộ GPT-6.
+  rẻ hơn, Astra cho việc khó nhất, Terra 6.1 cho việc thường, Luna cho việc rõ ràng. Cặp tương
+  đương: Luna ↔ Haiku, Terra ↔ Sonnet, Sol ↔ Opus, Astra ↔ Fable. Giá API (1M token vào/ra): Luna
+  $0.10/$0.50, Terra 6.1 $1/$5, Sol 6.1 $2/$10, Astra $10/$50; qua gói ChatGPT thì tính vào quota.
 - **Dồn sức vào khâu kiểm:** advisor và review bảo mật được model hoặc effort cao nhất; người làm
   thì vừa đủ, trượt thì vòng sửa tự nâng hạng.
 - **Fable tránh việc bảo mật:** Fable có bộ lọc an ninh mạng dễ chuyển yêu cầu sang Opus giữa chừng,
@@ -174,7 +175,7 @@ Vì sao như vậy:
 
 Khi một model không làm được (hết quota, rate limit, model hay API lỗi, từ chối), roster chuyển sang
 bước dự phòng ngay trong lần chạy đó: Fable → Opus → Sonnet, Opus → Sonnet, Haiku → Sonnet; bên
-codex Astra → Sol, Sol ↔ Luna.
+codex Astra → Sol, Sol → Terra → Luna, Terra ↔ Luna.
 
 ## Providers và profiles
 
