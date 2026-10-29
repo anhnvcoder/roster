@@ -775,6 +775,33 @@ class PlanReviewTest(RunnerBase):
         code, _, err = self.run_card("done")
         self.assertEqual(code, 0, err)
 
+    def test_a_card_the_critique_found_a_p1_in_waits_until_it_changes(self):
+        self.plan()
+        self.advisor("done")
+        critique = self.card.parent / "L-1-review.md"
+        critique.write_text(critique.read_text().replace(
+            "Verdict: approve\n", "Verdict: revise\nP1 T-2 / T-1 — the Goal contradicts ADR-1\n"
+            "P2 T-1 — a typo\n"))
+        os.utime(self.card, (1, 1))  # written before the critique ended
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("the plan critique L-1-review has a P1 on T-1, and T-1 has not changed since: revise "
+                      "the card (and run `roster review .roster/runs/r1/cards/L-1.md` again), or pass "
+                      "--skip-plan-review if the user said to run it as it is", err)
+        self.assertEqual(self.run_card("done", "--skip-plan-review")[0], 0)
+        self.card.write_text(CARD.format(attempts=0))  # revised since
+        self.assertEqual(self.run_card("done")[0], 0)
+
+    def test_a_p2_or_another_cards_p1_does_not_hold_a_card(self):
+        self.plan()
+        self.advisor("done")
+        critique = self.card.parent / "L-1-review.md"
+        critique.write_text(critique.read_text().replace(
+            "Verdict: approve\n", "Verdict: revise\nP1 T-10 — wrong\nP2 T-1 — a typo\n"))
+        os.utime(self.card, (1, 1))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+
     def test_a_pattern_card_added_after_the_critique_runs(self):
         self.plan()
         self.advisor("done")  # its plan lists no cards at all

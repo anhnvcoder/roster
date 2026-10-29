@@ -361,6 +361,19 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
         return (f"{card_path.stem} needs a judgment review and was added after the plan of {lead.stem} "
                 f"was critiqued: run `roster review {rel(lead, root)}` again (the new round reads the "
                 f"cards added since), or pass --skip-plan-review if the user said to skip it")
+    # a P0/P1 the latest round names this card in ("P1 50a-cut / 43-tags — …") holds it until the
+    # card changes: running it as planned redoes the work the critique already found wrong
+    for lead, critique in critiques:
+        meta, body = card.read(critique)
+        heads = [ln.split("—")[0] for ln in card.section(body, "## Result").split("\n")
+                 if re.match(r"[-*\s]*\**P[01]\b", ln)]
+        if not any(re.search(rf"(?<![\w-]){re.escape(card_path.stem)}(?![\w-])", h) for h in heads):
+            continue
+        ended = dt.datetime.fromisoformat(str(meta.get("updated")).replace("Z", "+00:00")).timestamp()
+        if card_path.stat().st_mtime <= ended:
+            return (f"the plan critique {critique.stem} has a P1 on {card_path.stem}, and {card_path.stem} has "
+                    f"not changed since: revise the card (and run `roster review {rel(lead, root)}` again), "
+                    f"or pass --skip-plan-review if the user said to run it as it is")
     return None
 
 
