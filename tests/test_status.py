@@ -254,7 +254,16 @@ class FinalReviewReminderTest(unittest.TestCase):
         self.assertEqual(lines(), [])  # D-2 is not done yet
         write_card(cards / "D-2.md", "D-2", "dev", "done")
         self.assertEqual(lines(), ["final review not run: roster review .roster/runs/r2/cards/L-1.md --final"])
-        write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done")
+        write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done",
+                   "updated: 2026-10-30T13:50:00Z\n")
+        self.assertEqual(lines(), [])
+        # svp 261030-svp-web: the run merges in parts; PR-B's code finished after PR-A's final review
+        write_card(cards / "D-3.md", "D-3", "dev", "done", "updated: 2026-10-30T18:00:00Z\n")
+        write_card(cards / "T-4.md", "T-4", "tester", "done", "updated: 2026-10-30T18:30:00Z\n")
+        write_card(cards / "91-final-fixes.md", "91-final-fixes", "dev", "done", "updated: 2026-10-30T19:00:00Z\n")
+        self.assertEqual(lines(), ["final review older than D-3: roster review .roster/runs/r2/cards/L-1.md --final"])
+        write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done",
+                   "updated: 2026-10-30T18:10:00Z\n")
         self.assertEqual(lines(), [])
 
     def test_a_small_plan_needs_no_final_review(self):

@@ -410,6 +410,29 @@ class ReviewCommandTest(RunnerBase):
         self.roster("review", str(self.card), "--final")
         self.assertEqual(card.read(self.card.with_name("T-1.final-review.md"))[0]["attempts"], "2")
 
+    def test_a_run_that_merges_in_parts_gets_a_final_review_at_each_merge(self):
+        # svp 261030-svp-web: PR-A's final review ran with PR-B's cards still todo; the next one
+        # reads the run as it is then, PR-B's cards marked, PR-A's verdict kept aside
+        self.run_with_two_cards()
+        d2 = self.card.parent / "D-2.md"
+        d2.write_text(d2.read_text().replace("status: done", "status: todo"))
+        self.roster("review", str(self.card), "--final")
+        final = self.card.with_name("T-1.final-review.md")
+        self.assertNotIn("since the previous final review", final.read_text())
+        d2.write_text(d2.read_text().replace("status: todo", "status: done"))
+        (self.card.parent / "D-3.md").write_text("---\nid: D-3\nrole: dev\nstatus: done\nowns:\n  - web/\n---\n")
+        code, _, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        meta, body = card.read(final)
+        self.assertEqual(meta["attempts"], "2")
+        self.assertIn("D-1.md` (done)\n", body)
+        self.assertIn("D-2.md` (done, since the previous final review)", body)
+        self.assertIn("D-3.md` (done, since the previous final review)", body)
+        self.assertIn("- `web/`", body)  # a card added since is in scope
+        self.assertIn("review those cards in full", body)
+        self.assertEqual(card.section(body, "## Previous review"), "Verdict: approve")
+        self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n<!-- worker: at most 15 lines -->")
+
     def test_the_final_review_is_told_what_runs_still_open_beside_it_own(self):
         # svp 261028: three runs in one worktree; the final review of one took the ADRs another run
         # had written (done, not committed yet) for work no card owned

@@ -80,11 +80,14 @@ def _tags_line(meta: dict) -> str:
 PLACEHOLDER = "<!-- worker: at most 15 lines -->"
 
 
+def _result_of(body: str) -> str:
+    return "\n".join(ln for ln in card.section(body, "## Result").split("\n") if ln.strip() != PLACEHOLDER).strip()
+
+
 def _new_round(path: Path) -> Path:
     """Another round on an existing review card: the last verdict moves under "## Previous
     review" and Result is empty again, so this round's verdict is written on its own."""
-    previous = "\n".join(ln for ln in card.section(card.read(path)[1], "## Result").split("\n")
-                         if ln.strip() != PLACEHOLDER).strip()
+    previous = _result_of(card.read(path)[1])
     if previous:
         card.set_section(path, "## Previous review", previous, before="## Result")
         card.set_section(path, "## Result", PLACEHOLDER)
@@ -152,19 +155,24 @@ lead card's Goal and the code they refer to.
 
 def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     """Write (or refresh) the card of one final reviewer of a run: the change of every card the
-    lead planned, reviewed as one whole."""
+    lead planned, reviewed as one whole. A run that merges in parts gets one at each merge point:
+    a later one is written again from the run as it is now, marks the cards finished since the
+    previous one, and keeps that one's verdict under "## Previous review"."""
     sep = runner.review_sep(lead_path.parent)
     suffix = f"{sep}final-review-{reviewer}" if reviewer else f"{sep}final-review"
     path = lead_path.with_name(f"{lead_path.stem}{suffix}.md")
-    if path.is_file():
-        return _new_round(path)
-    planned, owns = [], []
+    old = card.read(path) if path.is_file() else None
+    seen = {Path(p).name for p in re.findall(r"^- `([^`]+)` \(done", card.section(old[1], "## Read first"),
+                                              re.M)} if old else set()
+    planned, owns, since = [], [], False
     for p in sorted(lead_path.parent.glob("*.md")):
         if p == lead_path:
             continue
         m, _ = card.read(p)
         if m.get("role") in runner.PLANNED_ROLES:
-            planned.append(f"- `{p}` ({m.get('status')})")
+            new = old is not None and m.get("status") == "done" and p.name not in seen
+            since = since or new
+            planned.append(f"- `{p}` ({m.get('status')}{', since the previous final review' if new else ''})")
             owns += [o for o in m.get("owns") or [] if o not in owns]
     cid = meta.get("id", lead_path.stem)
     listed = "\n".join(planned) or "- (the lead wrote no cards)"
@@ -172,12 +180,15 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     beside = runner.open_runs_owns(lead_path.parent.parent, owns)
     others = ("\n\nPaths the other runs still open in this project own (their work, not this run's):\n"
               + "\n".join(f"- `{o}` (run {r})" for o, r in beside)) if beside else ""
+    later = ('- A card marked "since the previous final review" was finished after the earlier final review\n'
+             '  of this run, whose verdict is under "## Previous review": review those cards in full, and the\n'
+             '  rest where they meet them.\n') if since else ""
     path.write_text(f"""---
 id: {cid}{suffix}
 role: reviewer
 status: todo
 updated: {card.now_utc()}
-attempts: 0
+attempts: {old[0].get("attempts", 0) if old else 0}
 {_tags_line(meta)}owns: []
 ---
 # {cid}{suffix} — review the whole change of the run planned in card {cid}
@@ -210,7 +221,7 @@ Paths under review (every card's `owns`):
 - Changes outside these paths are findings, not part of the work, except in the paths of the
   other runs listed above.
 - A card that is not done yet: say so in Result and review what is there.
-- Read the code rather than rerun everything: run a check only to confirm or rule out a finding
+{later}- Read the code rather than rerun everything: run a check only to confirm or rule out a finding
   you suspect. The full checks (whole test suite, containers, drills) belong to the run's final
   check card.
 - Other reviewers may review the same run on their own: do not read the other
@@ -226,6 +237,9 @@ Paths under review (every card's `owns`):
 ## Blockers / Questions
 <!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
 """, encoding="utf-8")
+    previous = _result_of(old[1]) if old else ""
+    if previous:
+        card.set_section(path, "## Previous review", previous, before="## Result")
     return path
 
 

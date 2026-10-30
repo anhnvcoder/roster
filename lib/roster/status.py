@@ -160,8 +160,9 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
         if earlier:
             out(f"  ({earlier} P2 of reviews before the follow-up round went into it or were left on purpose: "
                 "its cards' Goal says which)")
-    for lead in final_review_missing(run_dir / "cards", cfg.project_root):
-        out(f"final review not run: roster review {lead} --final")
+    for lead, since in final_review_missing(run_dir / "cards", cfg.project_root):
+        out(f"final review older than {', '.join(since)}: roster review {lead} --final" if since
+            else f"final review not run: roster review {lead} --final")
     late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
     if late:
         out(f"changed after the run's last card ended (no card, no review): {', '.join(late)}")
@@ -294,8 +295,9 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
     lines = [f"# {title}", "", "<!-- written by roster from the cards and logs; do not edit -->", "",
              "| Card | Role | Status | Worked by | Reviews | Time | Cost |", "|---|---|---|---|---|---|---|",
              *rows, "", f"Total: {minutes:.1f} min of worker time · ${cost:.2f} (cards and reviews)"]
-    for lead in final_review_missing(run_dir / "cards", cfg.project_root):
-        lines += ["", f"Final review not run: `roster review {lead} --final`"]
+    for lead, since in final_review_missing(run_dir / "cards", cfg.project_root):
+        lines += ["", f"Final review older than {', '.join(since)}: `roster review {lead} --final`" if since
+                  else f"Final review not run: `roster review {lead} --final`"]
     late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
     if late:
         lines += ["", f"Changed after the run's last card ended (no card, no review): {', '.join(late)}"]
@@ -361,10 +363,12 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
     return sorted(late)
 
 
-def final_review_missing(cards_dir: Path, root: Path) -> list[Path]:
-    """Lead cards whose planned cards are all done while no final review of the run is. A run of
-    one card, or a small plan (`runner.small_plan`), needs none: nothing falls between its cards
-    that their own reviews did not read."""
+def final_review_missing(cards_dir: Path, root: Path) -> list[tuple[Path, list[str]]]:
+    """Lead cards whose planned cards are all done while no final review of the run is, or while
+    a dev card outside the follow-up round finished after the last one (a run that merges in
+    parts reviews each part): each with those cards, empty when none ran. A run of one card, or a
+    small plan (`runner.small_plan`), needs none: nothing falls between its cards that their own
+    reviews did not read."""
     cards = {p: card.read(p) for p in sorted(cards_dir.glob("*.md"))}
     metas = {p: m for p, (m, _) in cards.items() if m.get("role") not in runner.REVIEW_ROLES}
     planned = [p for p, m in metas.items() if m.get("role") in runner.PLANNED_ROLES]
@@ -372,6 +376,15 @@ def final_review_missing(cards_dir: Path, root: Path) -> list[Path]:
         return []
     if len(planned) == 1 or runner.small_plan([runner.needs_judgment(*cards[p]) for p in planned]):
         return []
-    return [runner.rel(p, root) for p, m in metas.items() if m.get("role") == "lead"
-            and not any(card.read(r)[0].get("status") == "done"
-                        for sep in ".-" for r in cards_dir.glob(f"{p.stem}{sep}final-review*.md"))]
+    missing = []
+    for lead in (p for p, m in metas.items() if m.get("role") == "lead"):
+        finals = [card.read(r)[0] for sep in ".-" for r in cards_dir.glob(f"{lead.stem}{sep}final-review*.md")]
+        done = [str(m.get("updated") or "") for m in finals if m.get("status") == "done"]
+        if not done:
+            missing.append((runner.rel(lead, root), []))
+            continue
+        since = [p.stem for p in planned if metas[p].get("role") == "dev" and not FOLLOW_UP.match(p.stem)
+                 and str(metas[p].get("updated") or "") > max(done)]
+        if since:
+            missing.append((runner.rel(lead, root), since))
+    return missing

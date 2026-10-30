@@ -100,7 +100,9 @@ until you report it.
    always fixed: in the run's follow-up round, with the P2s you choose to fix, or, if that round
    already ran, in one more card (or cards split the same way) for them alone. Those cards are
    reviewed as usual; the final review
-   is not run again. The plan's final check card proves the code as it ends up: when code changes
+   is not run again for them. A run that merges in parts (PR-A, then PR-B) gets one at each merge
+   point, once that part's code cards are approved: the later one marks the cards finished since
+   and keeps the earlier verdict. The plan's final check card proves the code as it ends up: when code changes
    after it ran, run it again before you report (a finished card checked again keeps its seat). `roster status` reminds you when a
    finished run has no final review.
 8. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
