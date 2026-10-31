@@ -767,13 +767,38 @@ class PlanReviewTest(RunnerBase):
         self.assertEqual(code, 2)
         self.assertIn("T-1 needs a judgment review and was added after the plan of L-1 was critiqued: run "
                       "`roster review .roster/runs/r1/cards/L-1.md` again", err)
+        os.utime(self.card.parent / "T-2.md", (1, 1))  # written before that round ended
+        os.utime(lead, (1, 1))
         review.plan_card(lead, card.read(lead)[0])  # the next round lists the card, marked as new
         self.assertIn("/T-1.md` (added since the last round)", advisor.read_text())
-        self.assertNotIn("/T-2.md` (added", advisor.read_text())
+        self.assertIn("/T-2.md`\n", advisor.read_text())
+        self.assertIn("critique in full the cards marked added or changed", advisor.read_text())
         self.assertEqual(self.run_card("done")[0], 2)  # listed, but that round has not finished
         card.set_fields(advisor, {"status": "done"})
         code, _, err = self.run_card("done")
         self.assertEqual(code, 0, err)
+
+    def test_a_later_critique_round_reads_what_changed_since_the_last(self):
+        # svp 261030-svp-web: eleven rounds, each reading some 35 cards again ($33.56 on the API)
+        self.plan()
+        from roster import review
+        lead = self.card.parent / "L-1.md"
+        advisor = review.plan_card(lead, card.read(lead)[0])
+        card.set_fields(advisor, {"status": "done", "updated": "2026-10-30T12:00:00Z"})
+        before = dt.datetime(2026, 10, 30, 11, tzinfo=dt.timezone.utc).timestamp()
+        for p in self.card.parent.glob("[LT]-*.md"):
+            os.utime(p, (before, before))
+        body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
+        self.assertNotIn("since the last round", body)  # nothing changed: the round reads it all
+        card.set_fields(advisor, {"status": "done"})
+        os.utime(self.card, None)  # T-1 revised after that round
+        t2 = self.card.parent / "T-2.md"
+        t2.write_text(t2.read_text().replace("status: todo", "status: done"))  # T-2 ran since
+        body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
+        self.assertIn("/T-1.md` (changed since the last round)", body)
+        self.assertIn("/T-2.md`\n", body)
+        self.assertIn("L-1.md` (the lead card: the goal and its Result)\n", body)
+        self.assertIn("other cards only where the marked ones meet them", body)
 
     def test_a_card_the_critique_found_a_p1_in_waits_until_it_changes(self):
         self.plan()

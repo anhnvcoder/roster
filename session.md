@@ -32,7 +32,8 @@ until you report it.
    refuses its cards (exit 2). A card that needs a judgment review or is tagged `security` and
    was added after the critique (by you or the lead) is refused the same way until another
    round reads it: `roster review <lead card>` again lists the plan as it is now and marks the
-   cards added since. A card the latest round names in a P0/P1 is refused too until the card
+   cards added or changed since; that round critiques those and the open P0/P1, not the whole
+   plan again. A card the latest round names in a P0/P1 is refused too until the card
    changes: revise it, then run the critique again. Pass `--skip-plan-review` only when the user
    said to skip it.
 3. **Stop and show the user** the plan, the advisor's verdict and the review decisions. Run no

@@ -20,6 +20,7 @@ review cards `<id>-review.md` before keep that form.
 """
 from __future__ import annotations
 
+import datetime as dt
 import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -106,11 +107,27 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     others = sorted(p for p in lead_path.parent.glob("*.md")
                     if p != lead_path and runner.role_of(p) not in runner.REVIEW_ROLES)
     if path.is_file():  # another round reads the plan as it is now, cards added since included
-        seen = card.section(card.read(path)[1], "## Read first")
-        listed = "\n".join(f"- `{p}`" + ("" if f"/{p.name}`" in seen else " (added since the last round)")
-                           for p in others)
+        old_meta, old_body = card.read(path)
+        seen = card.section(old_body, "## Read first")
+        ended = dt.datetime.fromisoformat(str(old_meta.get("updated")).replace("Z", "+00:00")).timestamp()
+
+        def since(p: Path) -> str:
+            if f"/{p.name}`" not in seen:
+                return " (added since the last round)"
+            # a card that ran since changed by running; its own review reads that
+            if p.stat().st_mtime > ended and card.read(p)[0].get("status") == "todo":
+                return " (changed since the last round)"
+            return ""
+        lead_mark = " (changed since the last round)" if lead_path.stat().st_mtime > ended else ""
+        marks = [since(p) for p in others]
+        listed = "\n".join(f"- `{p}`{m}" for p, m in zip(others, marks))
+        # the earlier rounds read the rest: this one reads what changed, not the whole plan again
+        scope = ("\n\nA later round: critique in full the cards marked added or changed since the last "
+                 "round, and say for each P0/P1 under \"## Previous review\" whether it is resolved. Read the "
+                 "other cards only where the marked ones meet them (shared paths, `after:`, contracts "
+                 "between them); the earlier rounds critiqued them.") if any(marks) or lead_mark else ""
         card.set_section(path, "## Read first",
-                         f"- `{lead_path}` (the lead card: the goal and its Result)\n{listed}")
+                         f"- `{lead_path}` (the lead card: the goal and its Result){lead_mark}\n{listed}{scope}")
         return _new_round(path)
     listed = "\n".join(f"- `{p}`" for p in others) or "- (the lead wrote no cards)"
     cid = meta.get("id", lead_path.stem)
