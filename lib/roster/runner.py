@@ -315,10 +315,15 @@ LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
 
 
 def needs_judgment(meta: dict, body: str) -> bool:
-    """The lead marked the card for a judgment review, or it is tagged security."""
+    """The lead marked the card for a judgment review (a `review:` line in its text, or a
+    `review:` field with no `review_p`, which the gate writes beside its own), or it is tagged
+    security."""
     tags = meta.get("tags") or []
     decision = LEAD_DECISION.search(body)
-    return "security" in ([tags] if isinstance(tags, str) else tags) or bool(
+    # svp 261031-stage7-aws: card 65, added after the critique with `review: judgment` in its
+    # frontmatter, ran without one; its review read that field as judgment all the same
+    written = str(meta.get("review") or "").lower() == "judgment" and not meta.get("review_p")
+    return "security" in ([tags] if isinstance(tags, str) else tags) or written or bool(
         decision and decision.group(1).lower() == "judgment")
 
 
@@ -363,7 +368,8 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
             leads.append(path)
         elif meta.get("role") in PLANNED_ROLES:
             planned.append(needs_judgment(meta, body))
-            mine = mine or (path == card_path and planned[-1])
+            # a card that ran already is past its plan: its fix rounds wait on no critique
+            mine = mine or (path == card_path and planned[-1] and not attempts_of(meta))
     if small_plan(planned):
         return None
     critiques = []

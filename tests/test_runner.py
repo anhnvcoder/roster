@@ -810,6 +810,23 @@ class PlanReviewTest(RunnerBase):
         body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
         self.assertIn("/T-4.md`\n", body)
 
+    def test_a_judgment_field_written_in_the_frontmatter_counts_as_the_leads(self):
+        from roster import runner
+        self.assertTrue(runner.needs_judgment({"review": "judgment"}, ""))
+        self.assertFalse(runner.needs_judgment({"review": "judgment", "review_p": "0.81"}, ""))  # the gate's guess
+        self.assertFalse(runner.needs_judgment({"review": "pattern"}, ""))
+        # card 65 ran before the gate read that field: its fix round is not held for a critique
+        self.plan()
+        from roster import review
+        lead = self.card.parent / "L-1.md"
+        self.card.unlink()
+        advisor = review.plan_card(lead, card.read(lead)[0])
+        card.set_fields(advisor, {"status": "done"})
+        self.card.write_text(CARD.format(attempts=0).replace("owns:", "review: judgment\nowns:"))
+        self.assertEqual(self.run_card("done")[0], 2)
+        self.card.write_text(CARD.format(attempts=1).replace("owns:", "review: judgment\nowns:"))
+        self.assertEqual(self.run_card("done")[0], 0)
+
     def test_a_card_the_critique_found_a_p1_in_waits_until_it_changes(self):
         self.plan()
         self.advisor("done")
