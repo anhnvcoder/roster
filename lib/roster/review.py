@@ -371,6 +371,13 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     if meta.get("status") == "todo" and not runner.attempts_of(meta):
         raise ConfigError(f"{meta.get('id', dev_path.stem)} has not run yet: review it after `roster run dev` "
                           f"has finished it")
+    cid = str(meta.get("id") or dev_path.stem)
+    # svp 261030-svp-web: card 93 stopped blocked asking for a path outside its owns, was reviewed as
+    # it was, and the review found that same path again; a card waiting on CI did its work
+    if meta.get("status") == "blocked" and not runner.WAITING.match(
+            runner.last_reply(cfg.project_root, dev_path, cid).strip()):
+        raise ConfigError(f"{cid} stopped blocked on its Blockers (a question, a path outside its owns): answer "
+                          f"them in the card and run it again, then review its finished work")
     if level:
         why = f"review {level} (asked)"
     else:

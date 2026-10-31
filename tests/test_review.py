@@ -104,6 +104,21 @@ class ReviewCommandTest(RunnerBase):
         self.assertIn("T-1 has not run yet", err)
         self.assertFalse(self.review_card.exists())
 
+    def test_a_card_blocked_on_its_blockers_is_not_reviewed(self):
+        # svp 261030-svp-web: card 93 stopped blocked asking for a path outside its owns; a review
+        # then found that same path again
+        self.card.write_text(self.card.read_text().replace("status: done", "status: blocked"))
+        asks = "STATUS: blocked — docs/a.md is outside owns\nFILES: src/a.go\nOPEN: widen owns"
+        with mock.patch.object(runner, "last_reply", return_value=asks):
+            code, _, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 2)
+        self.assertIn("T-1 stopped blocked on its Blockers (a question, a path outside its owns)", err)
+        self.assertFalse(self.review_card.exists())
+        waits = "STATUS: blocked — waiting on CI run 41\nFILES: src/a.go\nOPEN: none"
+        with mock.patch.object(runner, "last_reply", return_value=waits):
+            code, _, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)  # its work is done; the wait is outside
+
     def test_a_second_review_reuses_the_card(self):
         self.roster("review", str(self.card))
         self.roster("review", str(self.card))

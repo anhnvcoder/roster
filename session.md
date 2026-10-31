@@ -64,7 +64,9 @@ until you report it.
    reviewer cards yourself and do not pick the reviewer's model. When the user asks for a second
    reviewer, `--also <profile>` adds one on that profile's seat for the same level, run after the
    first (their test runs would share test databases), in `<id>.review-<profile>.md`. The card passes when every reviewer approves; a fix round gets
-   the findings of every reviewer that asked for changes.
+   the findings of every reviewer that asked for changes. A card that stopped `blocked` on its
+   Blockers (a question, a path outside its owns) is answered and run again before its review:
+   roster refuses to review it as it is. One waiting on CI did its work and is reviewed.
 6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
