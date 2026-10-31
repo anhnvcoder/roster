@@ -21,6 +21,7 @@ review cards `<id>-review.md` before keep that form.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -98,6 +99,13 @@ def _new_round(path: Path) -> Path:
 
 
 
+def _keep_plan(critique: Path, cards: list[Path]) -> None:
+    """The cards as this critique round reads them, for the next round and the P1 hold to compare."""
+    seen = runner.plan_seen_path(critique)
+    seen.parent.mkdir(parents=True, exist_ok=True)
+    seen.write_text(json.dumps({p.name: runner.plan_hash(p) for p in cards}, indent=1), encoding="utf-8")
+
+
 def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     """Write (or refresh) the card of one advisor for a lead card (`advisor` names an extra one):
     the plan is the lead card and the cards it wrote beside it."""
@@ -109,16 +117,22 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     if path.is_file():  # another round reads the plan as it is now, cards added since included
         old_meta, old_body = card.read(path)
         seen = card.section(old_body, "## Read first")
+        hashes = runner.plan_seen(path)
         ended = dt.datetime.fromisoformat(str(old_meta.get("updated")).replace("Z", "+00:00")).timestamp()
+
+        def changed(p: Path) -> bool:
+            if hashes is not None and p.name in hashes:
+                return hashes[p.name] != runner.plan_hash(p)
+            return p.stat().st_mtime > ended
 
         def since(p: Path) -> str:
             if f"/{p.name}`" not in seen:
                 return " (added since the last round)"
             # a card that ran since changed by running; its own review reads that
-            if p.stat().st_mtime > ended and card.read(p)[0].get("status") == "todo":
+            if changed(p) and card.read(p)[0].get("status") == "todo":
                 return " (changed since the last round)"
             return ""
-        lead_mark = " (changed since the last round)" if lead_path.stat().st_mtime > ended else ""
+        lead_mark = " (changed since the last round)" if changed(lead_path) else ""
         marks = [since(p) for p in others]
         listed = "\n".join(f"- `{p}`{m}" for p, m in zip(others, marks))
         # the earlier rounds read the rest: this one reads what changed, not the whole plan again
@@ -128,6 +142,7 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
                  "between them); the earlier rounds critiqued them.") if any(marks) or lead_mark else ""
         card.set_section(path, "## Read first",
                          f"- `{lead_path}` (the lead card: the goal and its Result){lead_mark}\n{listed}{scope}")
+        _keep_plan(path, [lead_path, *others])
         return _new_round(path)
     listed = "\n".join(f"- `{p}`" for p in others) or "- (the lead wrote no cards)"
     cid = meta.get("id", lead_path.stem)
@@ -167,6 +182,7 @@ lead card's Goal and the code they refer to.
 ## Blockers / Questions
 <!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
 """, encoding="utf-8")
+    _keep_plan(path, [lead_path, *others])
     return path
 
 

@@ -328,6 +328,24 @@ def small_plan(judgment: list[bool]) -> bool:
     return len(judgment) <= 2 and not any(judgment)
 
 
+def plan_hash(path: Path) -> str:
+    """What a plan critique reads of a card (its role, owns, tags and text), not the fields roster
+    writes as it runs: `sed -i` over every card rewrites them all, changed or not."""
+    meta, body = card.read(path)
+    return hashlib.sha1(json.dumps([meta.get("role"), meta.get("owns"), meta.get("tags"), body]).encode()).hexdigest()
+
+
+def plan_seen_path(critique: Path) -> Path:
+    return critique.parent.parent / "prompts" / f"{critique.stem}.cards.json"
+
+
+def plan_seen(critique: Path) -> dict | None:
+    """`plan_hash` of each card as the round of `critique` read it; None for a round written
+    before roster kept them."""
+    path = plan_seen_path(critique)
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     """Why a dev or tester card of a run may not start yet: the run has a lead card whose plan
     calls for a critique (not a `small_plan`) and no advisor has finished one; or this card needs
@@ -369,8 +387,13 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
                  if re.match(r"[-*\s]*\**P[01]\b", ln)]
         if not any(re.search(rf"(?<![\w-]){re.escape(card_path.stem)}(?![\w-])", h) for h in heads):
             continue
-        ended = dt.datetime.fromisoformat(str(meta.get("updated")).replace("Z", "+00:00")).timestamp()
-        if card_path.stat().st_mtime <= ended:
+        seen = plan_seen(critique)
+        if seen is not None and card_path.name in seen:
+            unchanged = seen[card_path.name] == plan_hash(card_path)
+        else:
+            ended = dt.datetime.fromisoformat(str(meta.get("updated")).replace("Z", "+00:00")).timestamp()
+            unchanged = card_path.stat().st_mtime <= ended
+        if unchanged:
             return (f"the plan critique {critique.stem} has a P1 on {card_path.stem}, and {card_path.stem} has "
                     f"not changed since: revise the card (and run `roster review {rel(lead, root)}` again), "
                     f"or pass --skip-plan-review if the user said to run it as it is")

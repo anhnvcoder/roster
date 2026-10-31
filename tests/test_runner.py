@@ -791,12 +791,16 @@ class PlanReviewTest(RunnerBase):
         body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
         self.assertNotIn("since the last round", body)  # nothing changed: the round reads it all
         card.set_fields(advisor, {"status": "done"})
-        os.utime(self.card, None)  # T-1 revised after that round
+        # svp 261031-stage7-aws: the lead ran `sed -i` over every card; T-3 came out as it was
+        for p in self.card.parent.glob("[LT]-*.md"):
+            os.utime(p, None)
+        self.card.write_text(self.card.read_text().replace("# T-1\n", "# T-1\nrevised\n"))
         t2 = self.card.parent / "T-2.md"
         t2.write_text(t2.read_text().replace("status: todo", "status: done"))  # T-2 ran since
         body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
         self.assertIn("/T-1.md` (changed since the last round)", body)
         self.assertIn("/T-2.md`\n", body)
+        self.assertIn("/T-3.md`\n", body)
         self.assertIn("L-1.md` (the lead card: the goal and its Result)\n", body)
         self.assertIn("other cards only where the marked ones meet them", body)
 
@@ -815,6 +819,22 @@ class PlanReviewTest(RunnerBase):
                       "--skip-plan-review if the user said to run it as it is", err)
         self.assertEqual(self.run_card("done", "--skip-plan-review")[0], 0)
         self.card.write_text(CARD.format(attempts=0))  # revised since
+        self.assertEqual(self.run_card("done")[0], 0)
+
+    def test_a_card_rewritten_as_it_was_stays_held_by_its_p1(self):
+        # svp 261031-stage7-aws: `sed -i` over every card moves each mtime, changed or not
+        self.plan()
+        from roster import review
+        lead = self.card.parent / "L-1.md"
+        critique = review.plan_card(lead, card.read(lead)[0])  # keeps what this round reads
+        critique.write_text(critique.read_text().replace(
+            "<!-- worker: at most 15 lines -->", "Verdict: revise\nP1 T-1 — the Goal contradicts ADR-1"))
+        card.set_fields(critique, {"status": "done", "updated": "2026-01-02T00:00:00Z"})
+        self.card.write_text(self.card.read_text())  # rewritten now, the same text
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("has a P1 on T-1, and T-1 has not changed since", err)
+        self.card.write_text(self.card.read_text().replace("# T-1\n", "# T-1\nrevised\n"))
         self.assertEqual(self.run_card("done")[0], 0)
 
     def test_a_p2_or_another_cards_p1_does_not_hold_a_card(self):
