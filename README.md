@@ -133,6 +133,7 @@ lệnh sau đó) hoặc thêm cờ vào đúng một lệnh.
 | "card này dùng API" | `--provider claude-api` cho đúng lệnh đó |
 | "card này / review này / lead dùng company codex" | `--engine codex --provider company-codex --model sol` cho đúng lệnh đó |
 | "chỉ codex review", "review bằng codex thôi" | `run.json` có `"review": "codex-sub"`: card vẫn theo profile của run, mọi review (plan, card, final) ngồi ghế review của `codex-sub` theo mức; profile khác cũng được (`"review": "company-codex"`, `"review": "claude-api"`) |
+| "mọi review của project dùng API" | `.roster.json` có `"review_profile": "claude-api"` (sửa giữa hai run): mọi run không có `review` trong `run.json` review trên profile đó |
 | "review bằng Fable" | `roster review <card> --model fable` |
 | "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (qua gateway: `--also company-codex`) |
 | "review chéo bằng codex", "thêm reviewer codex" | `roster review <dev card> --also codex-sub` cho card anh nêu, không nêu thì card `security` |

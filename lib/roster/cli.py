@@ -146,7 +146,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(note)
             return code
         if args.cmd == "review":
+            # the run's review profile, else the project's (`review_profile` in .roster.json: every
+            # run's reviews on one profile), else the run's own profile
             cfg = config.load(Path.cwd(), args.profile or runner.run_setting(args.card, "review")
+                              or config.load(Path.cwd()).data.get("review_profile")
                               or runner.run_profile(args.card))
             try:
                 return review.review(cfg, args.card, args.level, args.dry_run, override=override_of(args),

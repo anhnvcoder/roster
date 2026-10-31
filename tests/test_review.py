@@ -129,6 +129,17 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n<!-- worker: at most 15 lines -->")
         self.assertNotIn("## Result", card.section(body, "## Definition of Done"))
 
+    def test_review_follows_the_projects_review_profile_unless_the_run_names_one(self):
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["profiles"] = {"cheap": {"extends": "default", "review": {"pattern": {"model": "opus"}}}}
+        data["review_profile"] = "cheap"
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertIn("→ claude/max/opus:medium (profile cheap)", out)
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"review": "default"}))
+        _, out, _ = self.roster("review", str(self.card), "--dry-run")
+        self.assertNotIn("(profile cheap)", out)
+
     def test_review_follows_the_runs_profile(self):
         data = json.loads((self.w.project / ".roster.json").read_text())
         data["profiles"] = {"cheap": {"extends": "default", "review": {"pattern": {"model": "opus"}}}}
