@@ -126,12 +126,12 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
             return p.stat().st_mtime > ended
 
         def since(p: Path) -> str:
+            # a card that ran already has its own review: the plan's critique of it comes too late
+            if card.read(p)[0].get("status") != "todo":
+                return ""
             if f"/{p.name}`" not in seen:
                 return " (added since the last round)"
-            # a card that ran since changed by running; its own review reads that
-            if changed(p) and card.read(p)[0].get("status") == "todo":
-                return " (changed since the last round)"
-            return ""
+            return " (changed since the last round)" if changed(p) else ""
         lead_mark = " (changed since the last round)" if changed(lead_path) else ""
         marks = [since(p) for p in others]
         listed = "\n".join(f"- `{p}`{m}" for p, m in zip(others, marks))

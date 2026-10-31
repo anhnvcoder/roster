@@ -803,6 +803,12 @@ class PlanReviewTest(RunnerBase):
         self.assertIn("/T-3.md`\n", body)
         self.assertIn("L-1.md` (the lead card: the goal and its Result)\n", body)
         self.assertIn("other cards only where the marked ones meet them", body)
+        # svp 261030-svp-web: a card added after the last round that ran already is reviewed on its own
+        card.set_fields(advisor, {"status": "done"})
+        (self.card.parent / "T-4.md").write_text(CARD.format(attempts=1).replace("T-1", "T-4")
+                                                 .replace("status: todo", "status: done"))
+        body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
+        self.assertIn("/T-4.md`\n", body)
 
     def test_a_card_the_critique_found_a_p1_in_waits_until_it_changes(self):
         self.plan()
