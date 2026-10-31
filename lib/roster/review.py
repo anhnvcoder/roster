@@ -140,6 +140,12 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
                  "round, and say for each P0/P1 under \"## Previous review\" whether it is resolved. Read the "
                  "other cards only where the marked ones meet them (shared paths, `after:`, contracts "
                  "between them); the earlier rounds critiqued them.") if any(marks) or lead_mark else ""
+        # svp 261031-repo-rename: a P1 resolved in another run's cards, nothing here changed, and the
+        # round read the whole plan again to say so
+        if not scope and re.search(r"^[-*\s]*\**P[01]\b", _result_of(old_body), re.M):
+            scope = ("\n\nA later round, and no card of this plan changed since the last: say for each P0/P1 "
+                     "under \"## Previous review\" whether it is resolved (it may be, outside these cards), "
+                     "reading only what that takes; the earlier rounds critiqued the rest.")
         card.set_section(path, "## Read first",
                          f"- `{lead_path}` (the lead card: the goal and its Result){lead_mark}\n{listed}{scope}")
         _keep_plan(path, [lead_path, *others])

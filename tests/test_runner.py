@@ -790,6 +790,13 @@ class PlanReviewTest(RunnerBase):
             os.utime(p, (before, before))
         body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
         self.assertNotIn("since the last round", body)  # nothing changed: the round reads it all
+        self.assertNotIn("A later round", body)
+        # nothing changed, but the last round named a P1: this one checks that P1 alone
+        card.set_section(advisor, "## Result", "Verdict: revise\nP1 T-3 — waits on run r2's card 70")
+        card.set_fields(advisor, {"status": "done"})
+        body = card.read(review.plan_card(lead, card.read(lead)[0]))[1]
+        self.assertIn("no card of this plan changed since the last: say for each P0/P1", body)
+        card.set_section(advisor, "## Result", "Verdict: approve")
         card.set_fields(advisor, {"status": "done"})
         # svp 261031-stage7-aws: the lead ran `sed -i` over every card; T-3 came out as it was
         for p in self.card.parent.glob("[LT]-*.md"):
