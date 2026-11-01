@@ -289,6 +289,7 @@ class ReviewCommandTest(RunnerBase):
     def lead_for_cross(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
         (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: done\nowns: []\n---\n")
+        (self.card.parent / "D-1.review.md").write_text("---\nid: D-1.review\nrole: reviewer\nstatus: done\nowns: []\n---\n")
         (self.card.parent.parent / "logs" / "T-1.log").write_text(
             "# roster run lead .roster/runs/r1/cards/T-1.md · claude/max/opus:high (profile x) · 2026-10-17T00:00:00Z\n")
 
@@ -436,6 +437,19 @@ class ReviewCommandTest(RunnerBase):
         self.roster("review", str(self.card), "--final")
         self.assertEqual(card.read(self.card.with_name("T-1.final-review.md"))[0]["attempts"], "2")
 
+    def test_the_final_review_waits_on_every_card_review(self):
+        # svp 261101: cards committed without their review, then the final review read around them
+        self.run_with_two_cards()
+        (self.card.parent / "D-2.review.md").unlink()
+        code, _, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 2)
+        self.assertIn("final review waits on the review of D-2 (judgment)", err)
+        self.assertFalse(self.card.with_name("T-1.final-review.md").exists())
+        d2 = self.card.parent / "D-2.md"
+        d2.write_text(d2.read_text() + "## Goal\nA typo. Review: none\n")  # the lead's decision
+        code, _, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+
     def test_a_run_that_merges_in_parts_gets_a_final_review_at_each_merge(self):
         # svp 261030-svp-web: PR-A's final review ran with PR-B's cards still todo; the next one
         # reads the run as it is then, PR-B's cards marked, PR-A's verdict kept aside
@@ -447,6 +461,7 @@ class ReviewCommandTest(RunnerBase):
         self.assertNotIn("since the previous final review", final.read_text())
         d2.write_text(d2.read_text().replace("status: todo", "status: done"))
         (self.card.parent / "D-3.md").write_text("---\nid: D-3\nrole: dev\nstatus: done\nowns:\n  - web/\n---\n")
+        (self.card.parent / "D-3.review.md").write_text("---\nid: D-3.review\nrole: reviewer\nstatus: done\nowns: []\n---\n")
         code, _, err = self.roster("review", str(self.card), "--final")
         self.assertEqual(code, 0, err)
         meta, body = card.read(final)

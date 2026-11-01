@@ -66,6 +66,22 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
     return level, f"review {level} ({'; '.join(reasons)})"
 
 
+def unreviewed(data: dict, cards_dir: Path) -> str:
+    """The finished dev cards whose level asks for a review that has none, each with its level
+    (svp 261031-stage7-aws card 92, gate judgment 0.90, was committed unreviewed)."""
+    names = []
+    for path in sorted(cards_dir.glob("*.md")):
+        meta, body = card.read(path)
+        if meta.get("role") != "dev" or meta.get("status") != "done":
+            continue
+        if any(list(cards_dir.glob(f"{path.stem}{sep}review*.md")) for sep in ".-"):
+            continue
+        level = level_of(data, meta, body)[0]
+        if level != "none":
+            names.append(f"{path.stem} ({level})")
+    return ", ".join(names)
+
+
 def _uses_line(meta: dict) -> str:
     """A review runs the dev card's checks, so it holds what the dev card uses."""
     uses = meta.get("uses") or []
@@ -350,6 +366,12 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     named = any((override or {}).values())  # a reviewer the user named outright: nobody is added
     cross = cross and not named and bool(runner.run_setting(dev_path, "cross"))
     if meta.get("role") == "lead" and final:
+        # the final review reads what falls between the cards; a card no review read leaves a hole
+        # in it (svp 261101: eight cards, one gated judgment at 0.90, were committed unreviewed)
+        skipped = unreviewed(cfg.data, dev_path.parent)
+        if skipped:
+            raise ConfigError(f"final review waits on the review of {skipped}: run `roster review <card>` for "
+                              f"each first (only the lead's `review: none` in a card skips one)")
         seat = lambda c: ("review", "final")
         workers = _workers(cfg, meta, "reviewer", seat, override, also)
         write, target = (lambda name: final_card(dev_path, meta, name)), _target(dev_path, "final-review")
