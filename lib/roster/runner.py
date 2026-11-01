@@ -1224,19 +1224,58 @@ def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float | 
     """Whether the worker may have moved HEAD in `repo`: one of its tool calls runs a git command
     that changes history and, with `named` (a repository it owns no path in), names the repository."""
     names = (os.path.relpath(repo, root), str(repo))
-    return any(_changes_history(text) and (not named or any(n in text for n in names))
-               for _, text, _ in asked)
+    for _, text, _ in asked:
+        count = _history_count(text)
+        if not count:
+            continue
+        # every such command runs in a folder its `cd` and `-C` tell: it moves the repository it runs in
+        # (svp 261101 card 85 checked out a clone in /tmp that named svp-backend)
+        dirs = _history_dirs(text)
+        if len(dirs) == count and None not in dirs:
+            if any(_inside(d, repo) for d in dirs):
+                return True
+        elif not named or any(n in text for n in names):
+            return True
+    return False
 
 
 def _changes_history(text: str) -> bool:
-    """A git command in `text` that moves HEAD. `checkout` and `reset` with paths after `--` only
+    return _history_count(text) > 0
+
+
+def _history_count(text: str) -> int:
+    """How many git commands in `text` move HEAD. `checkout` and `reset` with paths after `--` only
     restore files (`git checkout -- a.txt`, `git checkout HEAD -- a.txt`, `git reset -- a.txt`)."""
+    count = 0
     for match in GIT_HISTORY.finditer(text):
         rest = re.split(r"[;&|\n]", text[match.end():], maxsplit=1)[0]
         if match.group(0).rstrip().endswith(("checkout", "reset")) and re.search(r"(^|\s)--(\s|$)", rest):
             continue
-        return True
-    return False
+        count += 1
+    return count
+
+
+def _history_dirs(text: str) -> list[Path | None]:
+    """The folder each git command in `text` that moves HEAD runs in, from the `cd` before it and its
+    `-C`: None when no absolute path tells (the tool's own working folder is not known here)."""
+    cwd, dirs = None, []
+    for words in _shell_commands(text):
+        if words[0] == "cd":
+            cwd = _join(cwd, words[1]) if len(words) > 1 else None
+        elif words[0] == "git" and _changes_history(" ".join(words)):
+            where = cwd
+            for flag, value in zip(words, words[1:]):
+                if flag == "-C":
+                    where = _join(where, value)
+            dirs.append(where)
+    return dirs
+
+
+def _join(base: Path | None, path: str) -> Path | None:
+    path = os.path.expanduser(path)
+    if os.path.isabs(path):
+        return Path(os.path.normpath(path))
+    return Path(os.path.normpath(base / path)) if base else None
 
 
 READ_TOOLS = ("Read", "Grep", "Glob", "LS", "NotebookRead")

@@ -1311,6 +1311,21 @@ class GitHistoryTest(unittest.TestCase):
                         "git reset -q -- a.txt", "git checkout HEAD -- a.txt b.txt"):
             self.assertFalse(self.moved(command), command)
 
+    def test_git_in_a_folder_outside_the_repository_does_not_move_it(self):
+        # svp 261101 card 85: a tester checked out a clone in /tmp/rc85; its command named
+        # svp-backend and a clone called gitops, and the main session's commits were blamed on it
+        ran = ("cd /tmp/rc85 && git clone -q https://github.com/o/svp-backend.git be"
+               " && git -C be checkout -q 9d4a73a && cd be && bash run.sh")
+        for repo in ("backend", "gitops"):
+            self.assertFalse(runner.moved_by_worker(Path("/p"), Path("/p") / repo, [("Bash", ran, None)]), repo)
+        self.assertFalse(runner.moved_by_worker(Path("/p"), Path("/p"), [("Bash", "git -C /tmp/x reset --hard", None)],
+                                                named=False))
+        for command in ("cd /p/backend && git checkout main", "git -C /p/backend commit -qam w",
+                        "cd /tmp && git -C /p/backend/sub reset --hard", "cd /tmp/x && cd /p && git -C backend merge m",
+                        "cd sub && git checkout main"):
+            self.assertTrue(runner.moved_by_worker(Path("/p"), Path("/p") / "backend", [("Bash", command, None)],
+                                                   named=False), command)
+
 
 class CodexCallsTest(unittest.TestCase):
     def log(self, command, output=""):
