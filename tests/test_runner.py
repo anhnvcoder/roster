@@ -98,6 +98,8 @@ if scenario == "agents":  # Codex Desktop opens the project and turns roster's a
     Path(".codex/agents/roster-dev.toml").write_text('name = "roster-dev"\n')
 if scenario == "dotenv":
     Path(".env").write_text("SECRET=changed\n")
+if scenario == "build-output":  # its typecheck rewrites an ignored build file
+    Path("app.tsbuildinfo").write_text("{}\n")
 if scenario == "exclude":  # someone adds ignore rules while the card runs
     with open(".git/info/exclude", "a") as fh:
         fh.write("notes.txt\nnotes/\n")
@@ -208,7 +210,7 @@ class RunnerBase(unittest.TestCase):
         p = self.w.project
         (p / "src" / "a.py").write_text("original\n")
         (p / "README.md").write_text("readme\n")
-        (p / ".gitignore").write_text(".roster/\n.env\nnode_modules/\n")
+        (p / ".gitignore").write_text(".roster/\n.env\nnode_modules/\n*.tsbuildinfo\n")
         (p / ".env").write_text("SECRET=original\n")
         (p / "node_modules" / "pkg").mkdir(parents=True)
         git(p, "init", "-q")
@@ -599,6 +601,12 @@ class RunnerTest(RunnerBase):
         code, out, _ = self.run_card("dotenv")
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns: .env", out)
+
+    def test_an_ignored_file_a_tool_rewrote_is_noted_not_failed(self):
+        # svp 261021 web cards: tsc rewrote web/tsconfig.tsbuildinfo, and each card was failed for it
+        code, out, err = self.run_card("build-output")
+        self.assertEqual(code, 0, err)
+        self.assertIn("owns ok · ignored files changed (tool output, never committed): app.tsbuildinfo", out)
 
     def test_an_ignore_rule_added_mid_run_is_not_a_change(self):
         (self.w.project / "notes.txt").write_text("mine\n")

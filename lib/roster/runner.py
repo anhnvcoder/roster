@@ -882,6 +882,13 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
               and any(_inside(root / p, repo) for repo in busy) and not by_worker(root, p, repos, [], asked)]
     if beside:
         outside = [p for p in outside if p not in beside]
+    # a file git ignores that a tool rewrote (a tsbuildinfo, a module's lock file, a cache) never
+    # reaches a commit: it is noted, not failed; a dotenv file holds secrets and settings, so it
+    # still fails (svp: ten of the first twenty-three `roster accept`s were such tool output)
+    generated = [p for p in outside or [] if "stat" in (_kind(before.get(p, "-")), _kind(after.get(p, "-")))
+                 and not Path(p).name.startswith(".env")]
+    if generated:
+        outside = [p for p in outside if p not in generated]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -894,6 +901,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if claimed:
         owns_note += (" · changed by a card alongside, not by this worker: "
                       + ", ".join(f"{p} ({Path(e['card']).stem})" for p, e in claimed.items()))
+    if generated:
+        owns_note += f" · ignored files changed (tool output, never committed): {', '.join(generated)}"
     if beside:
         owns_note += (" · an ignored file changed while a card alongside worked in its repository, never named "
                       f"by this worker: {', '.join(beside)}")
