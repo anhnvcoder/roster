@@ -98,6 +98,8 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
         parts.append(str(meta["staffing"]))
     if meta.get("review"):
         parts.append(f"gate {meta['review']} {meta.get('review_p', '')}".rstrip())
+    if meta.get("role") == "tester" and runner.gate_of(body):
+        parts.append(f"gate {runner.gate_of(body)}")
     parts.append(f"{f['minutes']:.1f} min")
     parts.append(f"${f['cost']:.2f}" if f["cost"] is not None else "$?")
     unpriced = f["tokens"] if f["cost"] is None else {}

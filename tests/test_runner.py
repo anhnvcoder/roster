@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import active, card, cli, config, gate, runner
+from roster import active, card, cli, config, gate, runner, status
 from tests.test_config import World
 
 # A stand-in for `claude -p`: it finds the card in its last argument and plays the scenario
@@ -96,6 +96,11 @@ if scenario == "outside":
 if scenario == "agents":  # Codex Desktop opens the project and turns roster's agents into its own
     Path(".codex/agents").mkdir(parents=True, exist_ok=True)
     Path(".codex/agents/roster-dev.toml").write_text('name = "roster-dev"\n')
+if scenario == "gate-fail":  # a tester that found failing cases and marks its card failed
+    text = re.sub(r"^status: .*$", "status: failed", text, count=1, flags=re.M)
+    card.write_text(text.replace("## Result\n", "## Result\nGate: FAIL\n- a case — x — y — src/a.py:1\n"))
+    print(json.dumps({"type": "result", "result": "STATUS: failed — gate FAIL\nFILES: none\nOPEN: none"}))
+    sys.exit(0)
 if scenario == "dotenv":
     Path(".env").write_text("SECRET=changed\n")
 if scenario == "build-output":  # its typecheck rewrites an ignored build file
@@ -601,6 +606,22 @@ class RunnerTest(RunnerBase):
         code, out, _ = self.run_card("dotenv")
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns: .env", out)
+
+    def test_a_tester_that_found_failing_cases_is_done_with_its_gate(self):
+        # svp 261102 card 60: the tester marked its card failed for a Gate FAIL; the rerun after the
+        # fix counted as its fix round and moved it up a tier, though its work was right
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: tester"))
+        data = json.loads(self.w.global_path.read_text())
+        data["roles"]["tester"] = "pattern"
+        self.w.global_path.write_text(json.dumps(data))
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "gate-fail"}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["run", "tester", str(self.card)])
+        self.assertEqual(self.meta()["status"], "done", err.getvalue())
+        self.assertIn("gate FAIL", out.getvalue())
+        self.assertEqual(code, 1)  # a failing gate is not a pass
+        self.assertIn("gate FAIL", status.card_line(self.card.parent.parent, self.card)[0])
 
     def test_an_ignored_file_a_tool_rewrote_is_noted_not_failed(self):
         # svp 261021 web cards: tsc rewrote web/tsconfig.tsbuildinfo, and each card was failed for it

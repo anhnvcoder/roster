@@ -114,7 +114,10 @@ until you report it.
    is not run again for them. A run that merges in parts (PR-A, then PR-B) gets one at each merge
    point, once that part's code cards are approved: the later one marks the cards finished since
    and keeps the earlier verdict. The plan's final check card proves the code as it ends up: when code changes
-   after it ran, run it again before you report (a finished card checked again keeps its seat). `roster status` reminds you when a
+   after it ran, run it again before you report (a finished card checked again keeps its seat). A
+   tester card is `done` once its gate is computed, PASS or FAIL: `roster status` and the run's
+   line show `gate FAIL`, and `roster run` exits 1 for it; fix what it found, then run it again
+   (a recheck, not a fix round). `roster status` reminds you when a
    finished run has no final review.
 8. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
    reviewed, the time and the cost (tokens for a worker without a price, such as codex), then the

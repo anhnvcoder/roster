@@ -301,12 +301,24 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         job.staffing = f"{job.staffing} · {added}" if job.staffing else added
     outcome = execute(job)
     line = outcome.line()
+    failed_gate = role == "tester" and gate_of(card.read(job.card_path)[1]) == "FAIL"
+    if failed_gate:
+        line += " · gate FAIL"
     if role == "dev" and outcome.status == "done":
         from . import gate  # imported here: the gate uses this module's git helpers
         note = gate.gate(cfg, job.card_path)
         line += f" · {note}" if note else ""
     out(line)
-    return 0 if outcome.status == "done" else 1
+    return 0 if outcome.status == "done" and not failed_gate else 1
+
+
+GATE = re.compile(r"^Gate:\s*(PASS|FAIL)\b", re.M)
+
+
+def gate_of(body: str) -> str | None:
+    """A tester card's gate, PASS or FAIL, from the first line of its Result."""
+    found = GATE.search(card.section(body, "## Result"))
+    return found.group(1) if found else None
 
 
 PLANNED_ROLES = ("dev", "tester")
@@ -840,8 +852,14 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     after, head_after = snapshot(root, repos), heads_of(repos)
     tree_after = trees_of(root, [repo for repo in tree_repos if repo not in gone])
 
-    meta, _ = card.read(job.card_path)
+    meta, body = card.read(job.card_path)
     status = meta.get("status")
+    # a tester's card is done once its gate is computed, PASS or FAIL (roles/tester.md): a gate
+    # that failed is a finding about the code, not a failed run, so the run after the fix is a
+    # recheck that keeps its seat (svp 261102 card 60 was moved up a tier for finding two bugs)
+    if job.role == "tester" and status == "failed" and gate_of(body):
+        status = "done"
+        card.set_fields(job.card_path, {"status": "done"})
     if status not in FINISHED:
         why = f": {reason}" if reason else ""
         tried = f" after {' → '.join(a.model for a, _, _ in hops)} → {r.model}" if hops else ""
