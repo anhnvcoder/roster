@@ -1315,6 +1315,7 @@ class GitHistoryTest(unittest.TestCase):
         for command in ("git commit -qam w", "cd repo && git -C sub reset --hard HEAD~1",
                         "git checkout main && git log -1 -- a.txt", "git checkout -b fix; echo -- done",
                         "git -c user.name=w merge main", "git switch main", "git am < p.mbox",
+                        "git checkout -", "git checkout -q main 2>/dev/null",
                         "python3 -c \"subprocess.run(['git', 'commit', '-m', 'x'])\""):
             self.assertTrue(self.moved(command), command)
 
@@ -1325,7 +1326,9 @@ class GitHistoryTest(unittest.TestCase):
                         "git show HEAD:docs/am.md", "grep -n checkout Makefile; git status",
                         # a path after `--` restores files; HEAD stays (stage 6b card 91b)
                         "cd web && git checkout -- lib/format.ts 2>&1; git status --short",
-                        "git reset -q -- a.txt", "git checkout HEAD -- a.txt b.txt"):
+                        "git reset -q -- a.txt", "git checkout HEAD -- a.txt b.txt",
+                        # with no branch or commit it only prints where HEAD is (svp 261102 lead card)
+                        "cd backend && git checkout -q 2>/dev/null; git grep -n x origin/main"):
             self.assertFalse(self.moved(command), command)
 
     def test_git_in_a_folder_outside_the_repository_does_not_move_it(self):

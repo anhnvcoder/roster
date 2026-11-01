@@ -1282,6 +1282,11 @@ def _history_count(text: str) -> int:
         rest = re.split(r"[;&|\n]", text[match.end():], maxsplit=1)[0]
         if match.group(0).rstrip().endswith(("checkout", "reset")) and re.search(r"(^|\s)--(\s|$)", rest):
             continue
+        # `git checkout` with only options (`-q`, a redirect) names no branch or commit: it prints
+        # where HEAD is and moves nothing; `git checkout -` is the previous branch
+        if match.group(0).rstrip().endswith("checkout") and not any(
+                word == "-" or not (word.startswith("-") or ">" in word or "<" in word) for word in rest.split()):
+            continue
         count += 1
     return count
 
