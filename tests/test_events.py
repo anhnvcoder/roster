@@ -1,0 +1,97 @@
+import contextlib
+import io
+import json
+import os
+from unittest import mock
+
+from roster import cli, events
+from tests.test_runner import RunnerBase
+
+
+class EventsTest(RunnerBase):
+    def ledger(self, kind=None):
+        return [e for e in events.read() if kind is None or e["kind"] == kind]
+
+    def stats(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["stats", *args])
+        return code, out.getvalue()
+
+    def test_a_run_is_recorded_in_the_machine_ledger(self):
+        self.assertTrue(str(events.path()).startswith(self.w.tmp.name))  # tests keep off the real one
+        self.run_card("done")
+        [e] = self.ledger("run")
+        self.assertEqual((e["project"], e["run"], e["card"], e["role"]), (str(self.w.project.resolve()), "r1", "T-1", "dev"))
+        self.assertEqual((e["engine"], e["provider"], e["model"], e["effort"]), ("claude", "max", "sonnet", "medium"))
+        self.assertEqual((e["status"], e["attempts"], e["cost"]), ("done", 1, 0.1234))
+        self.assertIn("owns ok", e["owns"])
+        self.assertRegex(e["start"], r"^\d{4}-\d\d-\d\dT")
+
+    def test_a_review_run_records_its_verdict_and_findings(self):
+        self.run_card("done")
+        review = self.card.with_name("T-1.review.md")
+        review.write_text("---\nid: T-1.review\nrole: reviewer\nstatus: todo\nattempts: 0\nowns: []\n---\n"
+                          "## Result\n\n## Blockers / Questions\n")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                self.scenario("review-ok"):
+            cli.main(["run", "reviewer", str(review)])
+        e = self.ledger("run")[-1]
+        self.assertEqual((e["card"], e["role"], e["verdict"]), ("T-1.review", "reviewer", "approve"))
+        self.assertEqual(events.findings("Verdict: changes-requested\nP1 a.go:3 — x\n- P2 b.go:1 — y\nP2 c\n"),
+                         {"verdict": "changes-requested", "p0": 0, "p1": 1, "p2": 2})
+
+    def test_accept_and_fixed_are_recorded(self):
+        self.run_card("done")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["fixed", str(self.card), "P2 a.py:1 typo: fixed"])
+        [e] = self.ledger("fixed")
+        self.assertEqual((e["card"], e["what"]), ("T-1", "P2 a.py:1 typo: fixed"))
+
+    def test_import_adds_the_runs_a_project_kept_once(self):
+        # the runs before the ledger: their logs and cards hold what each run did
+        logs = self.w.project / ".roster/runs/r0/logs"
+        cards = self.w.project / ".roster/runs/r0/cards"
+        logs.mkdir(parents=True)
+        cards.mkdir(parents=True)
+        result = json.dumps({"type": "result", "session_id": "s1", "total_cost_usd": 1.5, "result": "STATUS: done"})
+        (logs / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r0/cards/D-1.md · claude/claude-sub/opus:high (profile p) · "
+            f"2026-10-20T01:00:00Z\n{result}\n\n# roster: done after 600s\n")
+        (cards / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: done\nattempts: 1\nreview: judgment\n"
+                                      "review_p: 0.85\nreview_on: infra\nowns: []\n---\n## Main session fixes\n"
+                                      "- 2026-10-20T04:00:00Z P2 a.go:3 typo: fixed\n\n## Result\n\n"
+                                      "## Blockers / Questions\n- roster: accepted by the main session as done: "
+                                      "a lock file make check rewrote\n")
+        head = "# roster run reviewer .roster/runs/r0/cards/D-1.review.md · claude/claude-sub/opus:xhigh (profile p) · "
+        (logs / "D-1.review.log").write_text(
+            f"{head}2026-10-20T02:00:00Z\n{result}\n# roster: done after 300s\n"
+            f"{head}2026-10-20T03:00:00Z\n{result}\n# roster: done after 200s\n")
+        (cards / "D-1.review.md").write_text(
+            "---\nid: D-1.review\nrole: reviewer\nstatus: done\nattempts: 2\nowns: []\n---\n"
+            "## Previous review\nVerdict: changes-requested\nP1 a.go:1 — wrong\n\n"
+            "## Result\nVerdict: approve\nP2 b.go:2 — a name\n")
+        code, out = self.stats("--import")
+        self.assertEqual(code, 0)
+        self.assertIn("imported 6 events", out)
+        dev, first, second = self.ledger("run")
+        self.assertEqual((dev["card"], dev["seconds"], dev["cost"], dev["model"], dev["effort"]),
+                         ("D-1", 600, 1.5, "opus", "high"))
+        self.assertEqual((first["verdict"], first["p1"]), ("changes-requested", 1))
+        self.assertEqual((second["verdict"], second["p2"]), ("approve", 1))
+        [gate] = self.ledger("gate")
+        self.assertEqual((gate["card"], gate["p"], gate["on"]), ("D-1", 0.85, "infra"))
+        self.assertEqual(self.ledger("fixed")[0]["what"], "P2 a.go:3 typo: fixed")
+        self.assertEqual(self.ledger("accept")[0]["why"], "a lock file make check rewrote")
+        self.assertEqual(first["staffing"], "review judgment")
+        self.assertIn("imported 0 events", self.stats("--import")[1])
+        self.assertIn("0.8-1.0  1               1 (100%)", out)
+        self.assertIn("claude/claude-sub/opus:xhigh", out)
+
+    def test_stats_without_runs_says_how_to_fill_the_ledger(self):
+        code, out = self.stats()
+        self.assertEqual(code, 0)
+        self.assertIn("`roster stats --import`", out)
+
+    def scenario(self, name):
+        return mock.patch.dict(os.environ, {"FAKE_SCENARIO": name})

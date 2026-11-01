@@ -458,6 +458,7 @@ model không đổi ngầm và kết quả eval còn so sánh được.
 | `roster run <role> <card> [--skip-plan-review] [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
 | `roster review <card> [--level L] [--final] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch, `--final` review cả run; `--also` thêm reviewer/advisor của profile P |
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, trạng thái, thời gian, chi phí (token với worker không có giá, như codex); cộng tổng; các P2 còn lại trong review cuối |
+| `roster stats [--project <root>] [--since YYYY-MM-DD] [--import]` | đọc sổ sự kiện chung của máy (`~/.local/state/roster/events.jsonl`: mỗi lần chạy card/review/critique, mỗi kết quả gate, mỗi `accept`/`fixed`, của mọi dự án; còn lại khi `.roster/` mất): giờ và chi phí theo dự án, theo vai và ghế, review bắt được gì theo loại, gate p so với kết quả review. `--import` thêm lịch sử có từ trước sổ, đọc từ log và card của dự án đang đứng |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
 | `roster doctor [--profile P] [--live] [-v]` | tóm tắt: công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm, id model, chuỗi dự phòng và lệnh của worker |
 | `roster ask <model[@provider]> "prompt"` | một lần gọi HTTP, không công cụ (hỏi ý kiến, hỏi Jev) |

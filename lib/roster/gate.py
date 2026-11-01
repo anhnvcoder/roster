@@ -14,7 +14,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from . import card, config, http_call, runner
+from . import card, config, events, http_call, runner
 from .config import ConfigError
 
 MAX_STATE_CHARS = 60_000  # Jev reads at most 32k tokens of state and questions
@@ -110,6 +110,9 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
         return f"gate failed: {exc}"
     review = "judgment" if p >= settings.get("threshold", 0.5) else "pattern"
     card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}", "review_on": risk})
+    cid = str(meta.get("id") or card_path.stem)
+    events.record("gate", cfg.project_root, runner.run_paths(cfg.project_root, card_path, cid).run_id, cid,
+                  level=review, p=round(p, 2), on=risk)
     low, high = config.section(cfg.data, "review").get("borderline", [0.5, 0.5])
     flag = ", borderline: reviewed as judgment" if low <= p <= high else ""
     return f"review {review} ({settings['model']} {p:.2f} {risk}{flag})"

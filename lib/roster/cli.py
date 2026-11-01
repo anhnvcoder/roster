@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, doctor, engines, evals, gate, http_call, project, review, runner, status
+from . import config, doctor, engines, evals, events, gate, http_call, project, review, runner, status
 from .card import CardError
 from .config import ConfigError
 
@@ -67,6 +67,13 @@ def parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("status", help="every card of a run on one line: who, how seated, status, time, cost")
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
+
+    p = sub.add_parser("stats", help="what the events ledger holds: runs, time and cost by project and seat, "
+                                     "what reviews found")
+    p.add_argument("--project", type=Path, help="only this project (its root)")
+    p.add_argument("--since", help="only events from this date on (YYYY-MM-DD)")
+    p.add_argument("--import", dest="import_", action="store_true",
+                   help="first add this project's runs from before the ledger, from its logs and cards")
 
     p = sub.add_parser("init", help="set up roster in this project (.roster.json, in-session agents)")
     p.add_argument("--profile", help="pin this project to a profile in .roster.json (default: follow roster.json)")
@@ -145,6 +152,11 @@ def main(argv: list[str] | None = None) -> int:
             if note:
                 print(note)
             return code
+        if args.cmd == "stats":
+            if args.import_:
+                cfg = config.load(Path.cwd())
+                print(f"imported {events.import_project(cfg.project_root, cfg.data)} events from {cfg.project_root}")
+            return events.stats(args.project, args.since)
         if args.cmd == "review":
             # the run's review profile, else the project's (`review_profile` in .roster.json: every
             # run's reviews on one profile), else the run's own profile

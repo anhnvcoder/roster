@@ -1,0 +1,257 @@
+"""A ledger of what roster did: one JSON line per event, in one file for the whole machine
+(`$XDG_STATE_HOME/roster/events.jsonl`, by default under ~/.local/state). Every worker run (cards,
+reviews, plan critiques, final reviews), every gate answer, `roster accept` and `roster fixed`,
+from every project. It outlives a project's `.roster/` (git-ignored, gone with its worktree), and
+`roster stats` reads it. `roster stats --import` adds what a project's logs and cards kept from
+before the ledger.
+
+Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `card`:
+- run: role, engine, provider, model, effort, profile, tier, staffing, start, status, attempts,
+  seconds, cost (null when the engine gives none), tokens, owns, reply, fallbacks; a reviewer's
+  or advisor's run adds verdict and p0, p1, p2 (the findings in its Result)
+- gate: level, p, on
+- accept: status, why
+- fixed: what
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+from . import card
+
+FINDING = re.compile(r"^[-*]?\s*(P[012])\b", re.M)
+VERDICT = re.compile(r"^Verdict:\s*([\w-]+)", re.M)
+REVIEWING = ("reviewer", "advisor")
+
+
+def path() -> Path:
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "roster" / "events.jsonl"
+
+
+def record(kind: str, project: Path, run: str, card_id: str, **fields) -> None:
+    """Append one event. A ledger that cannot be written does not fail the run it describes."""
+    event = {"ts": fields.pop("ts", None) or card.now_utc(), "kind": kind, "project": str(project),
+             "run": run, "card": card_id, **fields}
+    try:
+        path().parent.mkdir(parents=True, exist_ok=True)
+        with open(path(), "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+    except OSError as exc:
+        print(f"roster: the events ledger was not written ({exc})", file=sys.stderr)
+
+
+def read() -> list[dict]:
+    try:
+        lines = path().read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return []
+    events = []
+    for line in lines:
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:  # a line cut by a crash mid-write
+            continue
+    return events
+
+
+def findings(text: str) -> dict:
+    """A review's verdict and how many findings of each severity its text holds."""
+    found = VERDICT.search(text)
+    counts = {p: 0 for p in ("p0", "p1", "p2")}
+    for severity in FINDING.findall(text):
+        counts[severity.lower()] += 1
+    return {"verdict": found.group(1) if found else None, **counts}
+
+
+def review_of(card_path: Path) -> dict:
+    """What a review card's latest round found, from its Result."""
+    return findings(card.section(card.read(card_path)[1], "## Result"))
+
+
+# --- import: the logs and cards a project kept from before the ledger --------------------------
+
+HEADER = re.compile(r"^# roster run (\S+) (\S+) · (\S+?)/(\S+?)/([^:\s]+)(?::(\S+))? \(profile (\S+)\) · (\S+)$", re.M)
+END = re.compile(r"^# roster: (\w+) after (\d+)s$", re.M)
+
+
+def import_project(root: Path, data: dict) -> int:
+    """Add what a project's logs and cards record that the ledger lacks: each run (a review's
+    verdict is known for its latest two rounds, Result and Previous review, and its level is read
+    from the dev card as it is now, with the project's config `data`), the gate answer each card
+    holds, and the main session's accepts and fixes written into the cards. Returns how many
+    events it added."""
+    from .runner import read_output  # runner records into the ledger; import it only here
+
+    root = root.resolve()
+    known = read()
+    have = {(e["kind"], e.get("project"), e.get("run"), e.get("card"),
+             e.get("start") if e["kind"] == "run" else e.get("what") or e.get("why") or "") for e in known}
+    added = 0
+
+    def add(kind: str, run: str, cid: str, key: str, **fields) -> None:
+        nonlocal added
+        if (kind, str(root), run, cid, key) not in have:
+            record(kind, root, run, cid, imported=True, **fields)
+            added += 1
+
+    for log in sorted((root / ".roster" / "runs").glob("*/logs/*.log")):
+        run, cid = log.parent.parent.name, log.stem
+        cards_dir = log.parent.parent / "cards"
+        text = log.read_text(encoding="utf-8", errors="replace")
+        starts = list(HEADER.finditer(text))
+        rounds = _rounds(cards_dir / f"{cid}.md", len(starts))
+        for i, head in enumerate(starts):
+            role, _, engine, provider, model, effort, profile, start = head.groups()
+            segment = text[head.end():starts[i + 1].start() if i + 1 < len(starts) else len(text)]
+            end = END.search(segment)
+            output = read_output(engine, segment, Path("/nonexistent"))
+            extra = {**rounds[i], "staffing": _review_level(data, cards_dir, cid)} if role in REVIEWING else {}
+            add("run", run, cid, start, ts=start, role=role, engine=engine, provider=provider, model=model,
+                effort=effort, profile=profile, start=start, status=end.group(1) if end else None,
+                seconds=int(end.group(2)) if end else None, cost=output.cost_usd, tokens=output.tokens, **extra)
+    for card_path in sorted((root / ".roster" / "runs").glob("*/cards/*.md")):
+        run, cid = card_path.parent.parent.name, card_path.stem
+        meta, body = card.read(card_path)
+        updated = str(meta.get("updated") or "") or None
+        if meta.get("review_p"):
+            add("gate", run, cid, "", ts=updated, level=meta.get("review"), p=float(meta["review_p"]),
+                on=meta.get("review_on"))
+        # what the main session did by hand, from the lines roster wrote into the card
+        for when, what in re.findall(r"^- (\S+Z) (.*)$", card.section(body, "## Main session fixes"), re.M):
+            add("fixed", run, cid, what, ts=when, what=what)
+        for status, why in re.findall(r"^- roster: accepted by the main session as (\w+): (.*)$",
+                                      card.section(body, card.BLOCKERS), re.M):
+            add("accept", run, cid, why, ts=updated, status=status, why=why)
+    return added
+
+
+def _review_level(data: dict, cards_dir: Path, cid: str) -> str:
+    """The level a dev card's review ran at, as a live run's staffing names it (`review judgment`),
+    from the dev card as it is now; empty for a plan critique or a final review."""
+    from .review import level_of
+
+    base = re.sub(r"[.-]review(-[\w-]+)?$", "", cid)
+    dev = cards_dir / f"{base}.md"
+    if base == cid or not dev.is_file():
+        return ""
+    meta, body = card.read(dev)
+    return f"review {level_of(data, meta, body)[0]}" if meta.get("role") == "dev" else ""
+
+
+def _rounds(card_path: Path, runs: int) -> list[dict]:
+    """What each of a review card's `runs` found, oldest first: the latest from its Result, the one
+    before from its Previous review, unknown before that."""
+    rounds = [{} for _ in range(runs)]
+    if not card_path.is_file() or not runs:
+        return rounds
+    body = card.read(card_path)[1]
+    rounds[-1] = findings(card.section(body, "## Result"))
+    previous = card.section(body, "## Previous review")
+    if previous and runs > 1:
+        rounds[-2] = findings(previous)
+    return rounds
+
+
+# --- stats --------------------------------------------------------------------------------------
+
+def stats(project: Path | None = None, since: str | None = None, out=print) -> int:
+    events = [e for e in read() if (not project or e["project"] == str(project.resolve()))
+              and (not since or str(e.get("ts") or "") >= since)]
+    runs = [e for e in events if e["kind"] == "run"]
+    if not runs:
+        out(f"no runs in {path()}" + (" for that project" if project else "")
+            + "; `roster stats --import` adds a project's runs from before the ledger")
+        return 0
+    out(f"{len(runs)} runs from {min(e['ts'] for e in runs)[:10]} to {max(e['ts'] for e in runs)[:10]} ({path()})")
+
+    out("\nby project")
+    _table(out, ["project", "runs", "hours", "cost"], [
+        [Path(p).name, len(rs), f"{_hours(rs):.1f}", _money(rs)] for p, rs in _group(runs, "project")])
+
+    out("\nby role and seat")
+    rows = []
+    for (role, seat), rs in sorted(_group(runs, lambda e: (e.get("role"), _seat(e))),
+                                   key=lambda kv: -len(kv[1])):
+        done = sum(e.get("status") == "done" for e in rs)
+        rows.append([role, seat, len(rs), f"{100 * done / len(rs):.0f}%",
+                     sum(e.get("status") == "blocked" for e in rs), sum(e.get("status") == "failed" for e in rs),
+                     f"{_hours(rs) * 60 / len(rs):.1f}", _money(rs)])
+    _table(out, ["role", "seat", "runs", "done", "blocked", "failed", "avg min", "cost"], rows)
+
+    reviews = [e for e in runs if e.get("role") in REVIEWING and e.get("verdict")]
+    if reviews:
+        out("\nreviews (rounds with a known verdict)")
+        rows = []
+        for kind, rs in _group(reviews, _review_kind):
+            asked = sum(e["verdict"] in ("changes-requested", "revise") for e in rs)
+            rows.append([kind, len(rs), f"{100 * asked / len(rs):.0f}%", sum(e.get("p0", 0) for e in rs),
+                         sum(e.get("p1", 0) for e in rs), sum(e.get("p2", 0) for e in rs), _money(rs)])
+        _table(out, ["review", "rounds", "asked changes", "P0", "P1", "P2", "cost"], rows)
+
+    gates = {(e["project"], e["run"], e["card"]): e for e in events if e["kind"] == "gate"}
+    if gates:
+        asked = defaultdict(bool)
+        for e in reviews:
+            base = re.sub(r"[.-]review(-[\w-]+)?$", "", e["card"])
+            asked[(e["project"], e["run"], base)] |= e["verdict"] == "changes-requested"
+        out("\ngate risk against what the card's reviews found")
+        buckets = defaultdict(lambda: [0, 0])
+        for key, g in gates.items():
+            if any(e["card"].startswith(key[2] + ".review") or e["card"].startswith(key[2] + "-review")
+                   for e in reviews if (e["project"], e["run"]) == key[:2]):
+                b = buckets[min(int(g["p"] * 5), 4)]
+                b[0] += 1
+                b[1] += asked[key]
+        _table(out, ["gate p", "reviewed cards", "a review asked changes"], [
+            [f"{i / 5:.1f}-{(i + 1) / 5:.1f}", n, f"{c} ({100 * c / n:.0f}%)"] for i, (n, c) in sorted(buckets.items())])
+
+    checks = defaultdict(int)
+    for e in runs:
+        for mark in ("OUTSIDE owns", "HEAD MOVED", "REPOSITORY GONE"):
+            checks[mark] += mark in str(e.get("owns") or "")
+    accepted = sum(e["kind"] == "accept" for e in events)
+    fixed = sum(e["kind"] == "fixed" for e in events)
+    out(f"\nroster checks: {checks['OUTSIDE owns']} outside owns, {checks['HEAD MOVED']} HEAD moved, "
+        f"{checks['REPOSITORY GONE']} repository gone · {accepted} accepted · {fixed} main-session fixes")
+    return 0
+
+
+def _review_kind(e: dict) -> str:
+    if e.get("role") == "advisor":
+        return "plan critique"
+    if ".final-review" in e["card"] or "-final-review" in e["card"]:
+        return "final review"
+    found = re.search(r"review (judgment|pattern)", str(e.get("staffing") or ""))
+    return f"card, {found.group(1)}" if found else "card"
+
+
+def _seat(e: dict) -> str:
+    return f"{e.get('engine')}/{e.get('provider')}/{e.get('model')}" + (f":{e['effort']}" if e.get("effort") else "")
+
+
+def _group(events: list[dict], key) -> list[tuple]:
+    groups = defaultdict(list)
+    for e in events:
+        groups[key(e) if callable(key) else e.get(key)].append(e)
+    return list(groups.items())
+
+
+def _hours(events: list[dict]) -> float:
+    return sum(e.get("seconds") or 0 for e in events) / 3600
+
+
+def _money(events: list[dict]) -> str:
+    priced = [e["cost"] for e in events if e.get("cost") is not None]
+    return f"${sum(priced):.2f}" + (f" (+{len(events) - len(priced)} unpriced)" if len(priced) < len(events) else "")
+
+
+def _table(out, head: list[str], rows: list[list]) -> None:
+    cells = [head] + [[str(c) for c in r] for r in rows]
+    widths = [max(len(r[i]) for r in cells) for i in range(len(head))]
+    for r in cells:
+        out("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())

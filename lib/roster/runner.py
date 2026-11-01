@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 
-from . import active, card, config, engines, staffing
+from . import active, card, config, engines, events, staffing
 from .config import ROOT, Config, ConfigError, Resolved
 
 ROLES_DIR = ROOT / "roles"
@@ -466,6 +466,7 @@ def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
     heading = "## Main session fixes"
     done = card.section(body, heading)
     card.set_section(card_path, heading, f"{done}\n- {now} {what}".strip(), before="## Result")
+    events.record("fixed", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid, what=what)
     out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else ""))
     return 0
 
@@ -513,6 +514,8 @@ def accept(cfg: Config, card_path: Path, why: str, out=print) -> int:
         fields["attempts"] = max(attempts_of(meta) - 1, 0)
     card.set_fields(card_path, fields)
     card.add_blocker(card_path, f"roster: accepted by the main session as {said.group(1)}: {why}")
+    events.record("accept", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid,
+                  status=said.group(1), why=why)
     out(f"{cid} → {said.group(1)} (its worker's status) · attempts {fields.get('attempts', attempts_of(meta))}")
     return 0
 
@@ -784,9 +787,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     started = time.monotonic()
     r, cmd, hops, reason, stopped = job.resolved, job.cmd, [], None, False
     log_start = paths.log.stat().st_size if paths.log.is_file() else 0
+    begun = card.now_utc()
     with open(paths.log, "a", encoding="utf-8") as log:  # earlier runs of the card stay above
         log.write(("\n" if log_start else "") + f"# roster run {job.role} {card_rel} · {r.label} "
-                  f"(profile {r.profile}) · {card.now_utc()}\n")
+                  f"(profile {r.profile}) · {begun}\n")
     while True:
         paths.last_message.unlink(missing_ok=True)
         offset = paths.log.stat().st_size
@@ -942,8 +946,15 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     card.set_fields(job.card_path, fields)
     with open(paths.log, "a", encoding="utf-8") as log:
         log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
-    return Outcome(job, r, status, proc.returncode, check_reply(output.reply, status), owns_note,
-                   seconds, output, hops, stopped)
+    reply = check_reply(output.reply, status)
+    if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
+        events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
+                      model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,
+                      start=begun, status=status, attempts=attempts_of(card.read(job.card_path)[0]),
+                      seconds=round(seconds), cost=output.cost_usd, tokens=output.tokens, owns=owns_note,
+                      reply=reply, fallbacks=len(hops),
+                      **(events.review_of(job.card_path) if job.role in events.REVIEWING else {}))
+    return Outcome(job, r, status, proc.returncode, reply, owns_note, seconds, output, hops, stopped)
 
 
 def _toplevel(path: Path) -> Path | None:
