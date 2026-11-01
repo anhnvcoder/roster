@@ -69,6 +69,8 @@ until you report it.
    the findings of every reviewer that asked for changes. A card that stopped `blocked` on its
    Blockers (a question, a path outside its owns) is answered and run again before its review:
    roster refuses to review it as it is. One waiting on CI did its work and is reviewed.
+   Review every finished dev card before you commit it, docs cards too: only the lead's
+   `review: none` skips one. `roster status` names each finished card no review has read.
 6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you

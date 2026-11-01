@@ -13,7 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import active, card, config, runner
+from . import active, card, config, review, runner
 from .config import Config, ConfigError
 
 HEADER = re.compile(r"^# roster run \S+ \S+ · (\S+) \(profile [^)]*\) · (\S+)$")
@@ -160,6 +160,9 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
         if earlier:
             out(f"  ({earlier} P2 of reviews before the follow-up round went into it or were left on purpose: "
                 "its cards' Goal says which)")
+    skipped = unreviewed(cfg, run_dir / "cards")
+    if skipped:
+        out(f"not reviewed: {skipped}: roster review {runner.rel(run_dir / 'cards', cfg.project_root)}/<card>.md")
     for lead, since in final_review_missing(run_dir / "cards", cfg.project_root):
         out(f"final review older than {', '.join(since)}: roster review {lead} --final" if since
             else f"final review not run: roster review {lead} --final")
@@ -295,6 +298,9 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
     lines = [f"# {title}", "", "<!-- written by roster from the cards and logs; do not edit -->", "",
              "| Card | Role | Status | Worked by | Reviews | Time | Cost |", "|---|---|---|---|---|---|---|",
              *rows, "", f"Total: {minutes:.1f} min of worker time · ${cost:.2f} (cards and reviews)"]
+    skipped = unreviewed(cfg, run_dir / "cards")
+    if skipped:
+        lines += ["", f"Not reviewed: {skipped}"]
     for lead, since in final_review_missing(run_dir / "cards", cfg.project_root):
         lines += ["", f"Final review older than {', '.join(since)}: `roster review {lead} --final`" if since
                   else f"Final review not run: `roster review {lead} --final`"]
@@ -388,6 +394,22 @@ def final_review_missing(cards_dir: Path, root: Path) -> list[tuple[Path, list[s
         if since:
             missing.append((runner.rel(lead, root), since))
     return missing
+
+
+def unreviewed(cfg: Config, cards_dir: Path) -> str:
+    """The finished dev cards whose level asks for a review that has none, each with its level
+    (svp 261031-stage7-aws card 92, gate judgment 0.90, was committed unreviewed)."""
+    names = []
+    for path in sorted(cards_dir.glob("*.md")):
+        meta, body = card.read(path)
+        if meta.get("role") != "dev" or meta.get("status") != "done":
+            continue
+        if any(list(cards_dir.glob(f"{path.stem}{sep}review*.md")) for sep in ".-"):
+            continue
+        level = review.level_of(cfg.data, meta, body)[0]
+        if level != "none":
+            names.append(f"{path.stem} ({level})")
+    return ", ".join(names)
 
 
 def _changed_since(path: Path, meta: dict, body: str, at: str) -> bool:

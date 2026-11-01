@@ -299,6 +299,33 @@ class FinalReviewReminderTest(unittest.TestCase):
         self.assertEqual(lines(), [])  # two pattern cards
 
 
+class UnreviewedTest(unittest.TestCase):
+    def test_a_finished_dev_card_no_review_read_is_named(self):
+        # svp 261031-stage7-aws: card 92 (gate judgment 0.90) was committed without its review
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r4" / "cards"
+        cards.mkdir(parents=True)
+        write_card(cards / "10-a.md", "10-a", "dev", "done", "review: judgment\nreview_p: 0.90\n")
+        (cards / "20-b.md").write_text("---\nid: 20-b\nrole: dev\nstatus: done\nattempts: 1\nowns: []\n---\n"
+                                       "## Goal\nA typo. Review: none\n\n## Result\n")  # the lead's decision
+        write_card(cards / "30-c.md", "30-c", "dev", "todo")
+        write_card(cards / "40-d.md", "40-d", "dev", "done", "review: pattern\n")
+        write_card(cards / "40-d.review.md", "40-d.review", "reviewer", "done")
+        cfg = config.Config({}, root, None)
+
+        def lines():
+            out = []
+            status.status(cfg, "r4", out.append)
+            return [line for line in out if line.startswith("not reviewed")]
+
+        self.assertEqual(lines(), ["not reviewed: 10-a (judgment): roster review .roster/runs/r4/cards/<card>.md"])
+        self.assertIn("Not reviewed: 10-a (judgment)", (root / ".roster/runs/r4/README.md").read_text())
+        write_card(cards / "10-a.review.md", "10-a.review", "reviewer", "doing")
+        self.assertEqual(lines(), [])
+
+
 class ChangedAfterRunTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
