@@ -384,7 +384,21 @@ def final_review_missing(cards_dir: Path, root: Path) -> list[tuple[Path, list[s
             missing.append((runner.rel(lead, root), []))
             continue
         since = [p.stem for p in planned if metas[p].get("role") == "dev" and not FOLLOW_UP.match(p.stem)
-                 and str(metas[p].get("updated") or "") > max(done)]
+                 and _changed_since(p, *cards[p], max(done))]
         if since:
             missing.append((runner.rel(lead, root), since))
     return missing
+
+
+def _changed_since(path: Path, meta: dict, body: str, at: str) -> bool:
+    """Whether a card's own change came after `at` (UTC ISO): its `updated`, unless a main-session
+    fix (`roster fixed`) moved it there, which is not reviewed again; then its last run's start."""
+    updated = str(meta.get("updated") or "")
+    if updated <= at:
+        return False
+    if updated not in card.section(body, "## Main session fixes"):
+        return True
+    log = path.parent.parent / "logs" / f"{path.stem}.log"
+    starts = re.findall(r"(?m)^# roster run .* · (\S+Z)$", log.read_text(encoding="utf-8", errors="replace")) \
+        if log.is_file() else []
+    return bool(starts) and starts[-1] > at

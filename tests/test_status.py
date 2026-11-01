@@ -265,6 +265,17 @@ class FinalReviewReminderTest(unittest.TestCase):
         write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done",
                    "updated: 2026-10-30T18:10:00Z\n")
         self.assertEqual(lines(), [])
+        # svp 261031-stage7-aws: the main session fixed a P2 of the final review in card 20 (`roster
+        # fixed`); a small fix is not reviewed again, so it asks no new final review
+        (cards / "D-3.md").write_text("---\nid: D-3\nrole: dev\nstatus: done\nattempts: 1\n"
+                                      "updated: 2026-10-30T18:20:00Z\nowns: []\n---\n## Main session fixes\n"
+                                      "- 2026-10-30T18:20:00Z final review P2 a.md:3: fixed\n\n## Result\n")
+        self.assertEqual(lines(), [])
+        # a card that ran again after the final review still asks one, a fix after that run or not
+        (root / ".roster" / "runs" / "r2" / "logs").mkdir()
+        (root / ".roster" / "runs" / "r2" / "logs" / "D-3.log").write_text(
+            "# roster run dev .roster/runs/r2/cards/D-3.md · claude/max/sonnet:medium (profile x) · 2026-10-30T18:15:00Z\n")
+        self.assertEqual(lines(), ["final review older than D-3: roster review .roster/runs/r2/cards/L-1.md --final"])
 
     def test_a_small_plan_needs_no_final_review(self):
         tmp = tempfile.TemporaryDirectory()
