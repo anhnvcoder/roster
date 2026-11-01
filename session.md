@@ -48,7 +48,10 @@ until you report it.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked
    by Jev (or the `tier:` the card names), and after it ends `done` the review gate writes
    `review: judgment|pattern` into it. The order is the `after:` of each line in the lead card's
-   Result (cards carry no `after:` field; do not ask the lead for one). Cards run side by side
+   Result (cards carry no `after:` field; do not ask the lead for one). A `role: human` card is
+   the user's: when its `after:` cards are done, hand its steps to the user, and when they report
+   back set its `status: done` and write what they reported under its Result (nothing runs it,
+   nothing reviews it). Cards run side by side
    when nothing orders them: every
    card whose `after:` cards are done and reviewed can start now, each `roster run` (or `roster
    review`) as its own background command, at most 3 at once. Start them, then wait for each to
