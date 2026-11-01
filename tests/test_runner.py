@@ -976,6 +976,15 @@ class ParallelTest(RunnerBase):
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
 
+    def test_an_ignored_file_changed_beside_a_card_in_the_same_repository_is_not_blamed_unnamed(self):
+        # svp 261031 card 93: card 96's `make check` alongside rewrote a module's ignored
+        # .terraform.lock.hcl; card 93, which never named it, was failed for it
+        self.running("X-1", ["docs/"])
+        code, out, err = self.run_card("dotenv")  # .env changes; this worker's calls never name it
+        self.assertEqual(code, 0, err)
+        self.assertIn("owns ok (alongside X-1) · an ignored file changed while a card alongside worked in "
+                      "its repository, never named by this worker: .env", out)
+
     def test_a_change_a_card_alongside_made_is_not_this_cards(self):
         # web 261021: a dev card's worker edited a test outside every owns while a review ran; the
         # review was failed for it although only the dev worker's tool call named the file

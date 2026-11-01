@@ -870,6 +870,14 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                for e in others if claimed_by(root, e, p, repos)}
     if claimed:
         outside = [p for p in outside if p not in claimed]
+    # a file git ignores (a tool's lock file, a cache) that changed in a repository a card alongside
+    # works in too may be either card's: it is this worker's only when what it asked names it
+    # (svp 261031 card 93 was failed for the lock file card 96's `make check` rewrote)
+    busy = [repo for repo in own_repos if any(repo in owned_repos(root, e["owns"]) for e in others)]
+    beside = [p for p in outside or [] if "stat" in (_kind(before.get(p, "-")), _kind(after.get(p, "-")))
+              and any(_inside(root / p, repo) for repo in busy) and not by_worker(root, p, repos, [], asked)]
+    if beside:
+        outside = [p for p in outside if p not in beside]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -882,6 +890,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if claimed:
         owns_note += (" · changed by a card alongside, not by this worker: "
                       + ", ".join(f"{p} ({Path(e['card']).stem})" for p, e in claimed.items()))
+    if beside:
+        owns_note += (" · an ignored file changed while a card alongside worked in its repository, never named "
+                      f"by this worker: {', '.join(beside)}")
     if meanwhile:
         owns_note += (f" · changed meanwhile in other repositories, not by this worker: "
                       f"{', '.join(meanwhile[:3])}{f' and {len(meanwhile) - 3} more' if len(meanwhile) > 3 else ''}")
