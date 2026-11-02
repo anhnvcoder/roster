@@ -288,7 +288,9 @@ thường tạo ra); lỗi chỉ input gượng ép mới gây ra là P2. Phát 
 mức, nhận, dời sang card sau) thì reviewer không nêu lại ở mức cao hơn. Muốn review chéo (Claude viết, Codex review cùng): `--also <profile>` thêm
 reviewer ngồi ghế cùng mức của profile đó (`--also codex-sub` với card `security` là Sol xhigh),
 chạy lần lượt (chạy cùng lúc thì hai lượt test đụng nhau ở DB test và Redis dùng chung), card riêng `<id>.review-<profile>.md`. Card qua khi mọi reviewer `approve`; vòng
-sửa nhận phát hiện của mọi reviewer đòi sửa. **Review chéo theo run** (anh chọn khi duyệt plan,
+sửa nhận phát hiện của mọi reviewer đòi sửa. **Ít thời gian hay quota:** `"card_reviews": "security"` trong
+`run.json` thì chỉ card `security` được review riêng, `"none"` thì không card nào; final review khi đó đọc kỹ
+từng card chưa có review riêng rồi mới soát cả run, và run nào cũng phải có final review. **Review chéo theo run** (anh chọn khi duyệt plan,
 phiên chính hỏi): `"cross": true` trong `run.json` thì có thêm một người soát thuộc họ model khác,
 chạy sau người soát chính (bảng `review.cross.profiles`): plan → advisor họ khác với lead (lead
 Claude → Astra); card judgment/security → reviewer họ khác với người viết card (Claude viết →

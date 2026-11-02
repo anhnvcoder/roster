@@ -74,7 +74,11 @@ until you report it.
    roster refuses to review it as it is. One waiting on CI did its work and is reviewed.
    Review every finished dev card before you commit it, docs cards too: only the lead's
    `review: none` skips one. `roster status` names each finished card no review has read, and
-   `roster review <lead card> --final` refuses to start while one is left.
+   `roster review <lead card> --final` refuses to start while one is left. A run short of time or
+   quota can leave the cards' reviews to the final review: `"card_reviews": "security"` in its
+   `run.json` reviews only the cards tagged security one by one, `"none"` reviews none of them;
+   the final review then reads each such card in full, then the run as a whole, and every run
+   gets one, however small. Set it only when the user asks for it.
 6. **Fix rounds.** Run a rejected or failed card again: roster copies the review's findings into
    it ("## Fix round N") and moves it one seat up each time. At most two fix rounds (roster
    refuses a fourth run). A card that stopped `blocked` runs again on the same seat once you
@@ -183,6 +187,7 @@ Turn what the user says into config, and say back what you set:
 | "do this card / this review / the plan with Codex", "card này dùng codex", "lead dùng codex" | `--engine codex --provider codex-sub --model sol` (Astra: `--model astra`) on that one `roster run` or `roster review`; a named provider skips staffing |
 | "only Codex reviews", "chỉ codex review", "review bằng codex thôi" | `"review": "codex-sub"` in `run.json` (keep its `profile`): the cards still run on the run's profile, and every review, the plan critique and the final review sit on `codex-sub`'s review seat for their level, if `allow_providers` allows it; no `cross` with it. Another profile names another reviewer the same way (`"review": "company-codex"`); remove `review` to go back |
 | "every review of the project on the API", "mọi review dùng claude api" | `"review_profile": "claude-api"` in `.roster.json` (between runs): every run without `review` in its `run.json` reviews on that profile |
+| "only review at the end", "chỉ review cuối", "bỏ review từng card", "ít quota" | `"card_reviews": "security"` in `run.json` (keep its other keys): only security cards are reviewed one by one, the final review reads the rest in full; `"card_reviews": "none"` when the user asks to skip the security cards' reviews too |
 | "turn on cross review", "bật review chéo", "có review chéo" | `"cross": true` in `run.json`: the plan critique, judgment and security cards and the final review also get one from the other model family (roster picks it, skips it with a note when that family is not allowed, not logged in or out of quota); `"cross": ["judgment", "pattern"]` for pattern cards too |
 | "no cross review", "bỏ review chéo", "tiết kiệm codex" | remove `cross` from `run.json`; for one review only, `roster review <card> --no-cross` |
 | "only this card on the API", "card này dùng API" | `--provider claude-api` on that one command, nothing written |

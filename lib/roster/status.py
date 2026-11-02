@@ -383,7 +383,9 @@ def final_review_missing(cards_dir: Path, root: Path) -> list[tuple[Path, list[s
     planned = [p for p, m in metas.items() if m.get("role") in runner.PLANNED_ROLES]
     if not planned or any(metas[p].get("status") != "done" for p in planned):
         return []
-    if len(planned) == 1 or runner.small_plan([runner.needs_judgment(*cards[p]) for p in planned]):
+    # a run that left its cards' reviews to the final one needs it however small
+    left = runner.run_setting(planned[0], "card_reviews") in ("security", "none")
+    if not left and (len(planned) == 1 or runner.small_plan([runner.needs_judgment(*cards[p]) for p in planned])):
         return []
     missing = []
     for lead in (p for p, m in metas.items() if m.get("role") == "lead"):

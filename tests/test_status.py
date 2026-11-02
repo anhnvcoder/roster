@@ -297,6 +297,9 @@ class FinalReviewReminderTest(unittest.TestCase):
         self.assertEqual(len(lines()), 1)  # two cards, one of them security
         write_card(cards / "10-a.md", "10-a", "dev", "done")
         self.assertEqual(lines(), [])  # two pattern cards
+        # a run that left its cards' reviews to the final one needs it however small
+        (cards.parent / "run.json").write_text('{"card_reviews": "none"}')
+        self.assertEqual(len(lines()), 1)
 
 
 class UnreviewedTest(unittest.TestCase):

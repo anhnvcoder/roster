@@ -450,6 +450,27 @@ class ReviewCommandTest(RunnerBase):
         code, _, err = self.roster("review", str(self.card), "--final")
         self.assertEqual(code, 0, err)
 
+    def test_a_run_can_leave_its_cards_reviews_to_the_final_review(self):
+        # the user, 2026-11-02: short of time or quota, review only the security cards one by one
+        # (or none), and have the final review read every card in full
+        self.run_with_two_cards()
+        for cid in ("D-1", "D-2"):
+            (self.card.parent / f"{cid}.review.md").unlink()
+        d2 = self.card.parent / "D-2.md"
+        d2.write_text(d2.read_text().replace("status: done", "tags: [security]\nstatus: done"))
+        run_json = self.card.parent.parent / "run.json"
+        run_json.write_text(json.dumps({"card_reviews": "security"}))
+        code, _, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 2)
+        self.assertIn("final review waits on the review of D-2 (judgment)", err)  # D-1 is left to it
+        run_json.write_text(json.dumps({"card_reviews": "none"}))
+        code, _, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        body = card.read(self.card.with_name("T-1.final-review.md"))[1]
+        self.assertIn("D-1.md` (done, no review of its own)", body)
+        self.assertIn("review each of them in full, as its own reviewer would", body)
+        self.assertNotIn("Each card of this run was reviewed on its own", body)
+
     def test_a_run_that_merges_in_parts_gets_a_final_review_at_each_merge(self):
         # svp 261030-svp-web: PR-A's final review ran with PR-B's cards still todo; the next one
         # reads the run as it is then, PR-B's cards marked, PR-A's verdict kept aside

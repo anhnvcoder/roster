@@ -74,12 +74,23 @@ def unreviewed(data: dict, cards_dir: Path) -> str:
         meta, body = card.read(path)
         if meta.get("role") != "dev" or meta.get("status") != "done":
             continue
-        if any(list(cards_dir.glob(f"{path.stem}{sep}review*.md")) for sep in ".-"):
+        if any(list(cards_dir.glob(f"{path.stem}{sep}review*.md")) for sep in ".-") or left_to_final(path, meta):
             continue
         level = level_of(data, meta, body)[0]
         if level != "none":
             names.append(f"{path.stem} ({level})")
     return ", ".join(names)
+
+
+CARD_REVIEWS = ("security", "none")
+
+
+def left_to_final(card_path: Path, meta: dict) -> bool:
+    """Whether a dev card's own review is left to the run's final review: the run's run.json says
+    `"card_reviews": "security"` (only cards tagged security are reviewed one by one) or `"none"`
+    (none is), for a run short of time or quota. A review run by hand still runs."""
+    mode = runner.run_setting(card_path, "card_reviews")
+    return mode == "none" or (mode == "security" and "security" not in _tags(meta))
 
 
 def _uses_line(meta: dict) -> str:
@@ -219,7 +230,7 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     old = card.read(path) if path.is_file() else None
     seen = {Path(p).name for p in re.findall(r"^- `([^`]+)` \(done", card.section(old[1], "## Read first"),
                                               re.M)} if old else set()
-    planned, owns, since = [], [], False
+    planned, owns, since, unreviewed_cards = [], [], False, 0
     for p in sorted(lead_path.parent.glob("*.md")):
         if p == lead_path:
             continue
@@ -227,7 +238,10 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
         if m.get("role") in runner.PLANNED_ROLES:
             new = old is not None and m.get("status") == "done" and p.name not in seen
             since = since or new
-            planned.append(f"- `{p}` ({m.get('status')}{', since the previous final review' if new else ''})")
+            alone = m.get("role") == "dev" and left_to_final(p, m)
+            unreviewed_cards += alone
+            planned.append(f"- `{p}` ({m.get('status')}{', since the previous final review' if new else ''}"
+                           f"{', no review of its own' if alone else ''})")
             owns += [o for o in m.get("owns") or [] if o not in owns]
     cid = meta.get("id", lead_path.stem)
     listed = "\n".join(planned) or "- (the lead wrote no cards)"
@@ -235,6 +249,14 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     beside = runner.open_runs_owns(lead_path.parent.parent, owns)
     others = ("\n\nPaths the other runs still open in this project own (their work, not this run's):\n"
               + "\n".join(f"- `{o}` (run {r})" for o, r in beside)) if beside else ""
+    # a run that left its cards' reviews to this one: it is their review as well as the run's
+    first = ("Cards marked \"no review of its own\" were not reviewed one by one: this run left their review\n"
+             "to you. Before the run as a whole, review each of them in full, as its own reviewer would: read\n"
+             "its card (Goal, Definition of Done, Edge cases), then its change, and check that it does what the\n"
+             "card asks, that its tests cover the cases, and what it risks (security, data, money,\n"
+             "concurrency). Name the card in every finding. Then review the run as one whole: the other\n"
+             "cards were reviewed on their own, against themselves.\n") if unreviewed_cards else (
+             "Each card of this run was reviewed on its own, against itself. ")
     later = ('- A card marked "since the previous final review" was finished after the earlier final review\n'
              '  of this run, whose verdict is under "## Previous review": review those cards in full, and the\n'
              '  rest where they meet them.\n') if since else ""
@@ -249,7 +271,7 @@ attempts: {old[0].get("attempts", 0) if old else 0}
 # {cid}{suffix} — review the whole change of the run planned in card {cid}
 
 ## Goal
-Each card of this run was reviewed on its own, against itself. Review the run's change as one
+{first}Review the run's change as one
 whole, against the lead card's Goal and the decisions it points to (ADRs, design documents), and
 look for what falls between the cards: contracts between parts (names, fields, events, topics,
 environment variables, error codes, ports), code that departs from those decisions, flows that
