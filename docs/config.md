@@ -1,0 +1,88 @@
+# Cấu hình
+
+Thứ tự trộn: `roster.json` (chung) < `.roster.json` gần nhất từ thư mục hiện tại trở lên < `run.json`
+của run < cờ dòng lệnh. Dict trộn theo từng khoá; giá trị khác (chuỗi, danh sách) thì lớp sau thay.
+
+## Mẫu
+
+Một repo, chỉ dùng gói Claude và cho Jev đọc card, diff (ticket-booking):
+
+```json
+{"allow_providers": ["claude-sub", "openrouter-decisions"]}
+```
+
+Thư mục nhiều repo, công cụ bị sandbox chặn, một runtime dùng chung giữa các worktree và các file mà
+phiên khác cũng sửa (svp):
+
+```json
+{
+  "allow_providers": ["claude-sub", "openrouter-decisions"],
+  "sandbox": false,
+  "resources": {"svp-runtime": "cluster k3d, stack compose và các port cố định của svp"},
+  "shared": ["backend/.env", "frontend/*.tsbuildinfo", "frontend/next-env.d.ts"]
+}
+```
+
+`run.json` của một run (đặt cạnh `cards/`, phiên chính ghi khi anh nói): review chéo, review trên key
+trả phí, chỉ review riêng card security:
+
+```json
+{"cross": true, "review": "claude-api", "card_reviews": "security"}
+```
+
+## `roster.json` (chung)
+
+| Khoá | Ý nghĩa |
+|---|---|
+| `profile` | profile mặc định (hoặc danh sách theo thứ tự ưu tiên) |
+| `roles` | vai → lớp `judgment` hoặc `pattern` |
+| `providers` | đường vào: `api` (`anthropic`, `openai`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → id thật) |
+| `gate` | model và `questions` của gate, `threshold` |
+| `staffing` | model, `roles` được xếp hạng, `question`, `choices` (mô tả từng hạng), `floor` theo tag |
+| `review.borderline` | khoảng xác suất được tính là judgment |
+| `model_guards` | giữ một model khỏi vai hoặc tag, `instead` là ai ngồi thay |
+| `profiles` | mỗi profile: `judgment`, `pattern`, `overrides` (theo vai), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
+
+## `.roster.json` (của project)
+
+Thường chỉ có:
+
+| Khoá | Khi nào |
+|---|---|
+| `allow_providers` | luôn có: provider nào dữ liệu được đi tới ([bật cho project](../README.md#bật-cho-một-project)) |
+| `sandbox: false` | công cụ của project bị sandbox chặn |
+| `profile` | muốn ghim một profile |
+| `profiles` | profile riêng (ví dụ `company-hands`) |
+| `gate`, `staffing` | câu hỏi gate riêng, mô tả hạng riêng |
+| `review_profile` | mọi review của project trên một profile (ví dụ `claude-api`) |
+| `shared` | đường dẫn mà phiên khác hay anh cũng sửa, xoá, commit, amend trong lúc card chạy (Acme: mọi folder không phải code như `plans/`, `docs/`, `infra/`, ghi chép của mọi ticket). Ở đó thay đổi ngoài `owns` và HEAD đổi chỉ tính cho worker khi chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run |
+| `resources` | tài nguyên dùng chung (dưới) |
+
+`roster init` không ghim profile, nên project đi theo `roster.json` chung. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được thay đổi của `roster.json` sau này.
+
+## `run.json` (của một run)
+
+| Khoá | Ý nghĩa |
+|---|---|
+| `profile` | profile (hoặc danh sách) cho mọi card của run |
+| `review` | profile cho mọi review của run (plan, card, final) |
+| `cross` | review chéo từ họ model khác ([review](review.md#review-chéo)) |
+| `card_reviews` | `security` hoặc `none`: dồn review từng card cho review cuối ([review](review.md#ít-thời-gian-hay-quota)) |
+
+## Tài nguyên dùng chung
+
+`owns` chỉ chặn hai card cùng project sửa một file. Cluster k3d, stack compose, port cố định hay một
+lần build nặng thì nằm ngoài project: hai worktree của một repo hay hai project khác nhau vẫn có thể
+giẫm lên nhau.
+
+- Khai trong `.roster.json`, mỗi tên kèm một dòng mô tả:
+
+  ```json
+  "resources": {"k3d-svp": "cluster k3d svp và registry của nó", "compose": "stack compose của repo"}
+  ```
+
+- Card dùng tài nguyên nào thì ghi `uses: [k3d-svp]`. Lead được roster đưa danh sách này và tự ghi;
+  card review thừa hưởng `uses` của card dev. Tên phải có trong `resources`, gõ sai là exit 2.
+- Trong lúc card chạy, roster giữ các tên đó trong sổ chung của cả máy (`~/.local/state/roster/uses/`)
+  và từ chối (exit 2, nêu card đang giữ) mọi card khác ở bất kỳ project hay worktree nào cần cùng tên.
+- Hai worktree dùng chung tên tài nguyên khi `.roster.json` của chúng khai báo giống nhau.

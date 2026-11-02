@@ -1,0 +1,64 @@
+# Card
+
+Mẫu ở `templates/card.md`.
+
+## Đặt tên
+
+- `id` là tên card và trùng tên file, đặt theo phase: `<NN>-<slug>`.
+  - NN đếm theo hàng chục theo thứ tự chạy (`10`, `20`, …) để chèn được card sau này (`25-`).
+  - Các card cùng bước chạy song song thêm chữ cái (`30a-`, `30b-`).
+  - Slug nói card làm gì: `00-plan`, `10-adr`, `30a-gateway-ratelimit`, `80-final-check`, `90-followup`.
+- Card review là `<id>.review.md`, review cuối là `00-plan.final-review.md`. Dấu `.` xếp sau tên card,
+  nên review luôn nằm ngay dưới card của nó.
+- Run cũ dùng kiểu `L-1`, `A-1` hay `<id>-review.md` vẫn chạy bình thường và giữ cách đặt tên đó.
+  roster nhận card review bằng `role:` (reviewer, advisor), không bằng tên.
+
+## File của một run
+
+Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
+
+| File | Nội dung |
+|---|---|
+| `cards/<id>.md` | card |
+| `cards/<id>.review.md` | card review hoặc phản biện của nó |
+| `prompts/<id>.md` | prompt vai + luật chung đã ghép, gửi cho worker |
+| `logs/<id>.log` | mọi lần chạy, nối vào nhau |
+| `run.json` | cấu hình riêng của run ([cấu hình](config.md)) |
+| `README.md` | do roster viết lại sau mỗi `run`/`review`/`status`: mọi card theo thứ tự kèm link, trạng thái, ai làm, kết luận review, thời gian, chi phí, tổng, và lời nhắc (thiếu review cuối, card chưa review, file bị sửa ngoài card). Không sửa tay |
+
+## Frontmatter và các mục
+
+- Bắt buộc: `id`, `role`, `status`, `updated`, `attempts`, `owns`.
+- Tuỳ chọn:
+  - `tags`: `security` cho card về xác thực, phân quyền, lỗ hổng;
+  - `tier`: ghim hạng, không bị nâng;
+  - `sandbox: false`: tắt sandbox cho riêng card này (server lắng nghe port, trình duyệt, bundler);
+  - `uses`: tài nguyên dùng chung mà card giữ ([cấu hình](config.md#tài-nguyên-dùng-chung)).
+- Các mục: Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions.
+- Kết quả đọc từ Result và Blockers của card, không đọc từ câu trả lời của worker.
+- `role: human`: bước chỉ anh làm được (tài khoản, key, lệnh chạm cloud). roster không chạy nó; phiên
+  chính giao các bước cho anh và đánh `done` khi anh báo.
+- Card tester `done` khi đã tính xong gate, PASS hay FAIL; `roster status` hiện `gate FAIL`, và
+  `roster run` trả exit 1 khi FAIL.
+
+## roster tự lo những gì code làm được
+
+- **Trạng thái:** ghi `status`, `attempts`, `updated`; card mà worker bỏ dở thì đánh `failed`.
+- **Diff riêng của card:**
+  - Card dev chụp cây thư mục làm việc trước lần chạy đầu và sau lần chạy mới nhất (`base_tree`,
+    `head_tree`), dựng bằng index tạm, không đụng index thật hay HEAD.
+  - Gate và reviewer dùng `git diff <base_tree> <head_tree> -- <owns>`, nên card sau không bị tính cả
+    thay đổi card trước để lại ở cùng đường dẫn.
+  - Ở thư mục chứa nhiều repo, mỗi repo mà `owns` nằm trong có một cặp, ghi dạng `<repo>=<tree id>`.
+- **Giới hạn vòng:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Không tính:
+  - lần chạy dừng `blocked` để hỏi (lần sau giữ nguyên hạng);
+  - lần chạy làm xong việc rồi dừng chỉ để chờ CI (`STATUS: blocked — waiting on …`): tính như
+    `done`, chạy lại để đọc kết quả CI thì không tính;
+  - chạy lại card đã `done` khi chưa review nào đòi sửa (kiểm lại, nhận câu trả lời cho câu hỏi của nó,
+    card tester kiểm lại sau Gate FAIL).
+- **Vòng sửa:** review mới nhất yêu cầu sửa thì roster chép phát hiện vào card thành mục
+  `## Fix round N — review findings` rồi nâng một hạng.
+  - Card `done` kèm câu hỏi mà câu trả lời thêm việc: phiên chính ghi câu trả lời vào card và chạy lại
+    trước khi review, không nhờ reviewer đòi phần đó (sẽ thành vòng sửa, nâng hạng).
+- **Log và chi phí:** mọi lần chạy ghi nối vào `logs/<id>.log`; `roster status` cộng thời gian và chi
+  phí của tất cả, `roster stats` đọc sổ sự kiện chung của máy.
