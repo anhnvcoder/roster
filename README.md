@@ -47,6 +47,28 @@ Trong phiên Claude Code của project, **chỉ khi anh nói "dùng roster …"*
 roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thường. Khi đã dùng, phiên chính làm theo
 `session.md`:
 
+```mermaid
+flowchart TD
+    ask(["Anh: dùng roster cho …"]) --> lead["① lead: đọc code, chia việc thành card<br/>owns · after · review: judgment / pattern / none"]
+    lead --> critique{"② critique plan (advisor)"}
+    critique -- revise --> edit["phiên chính sửa card"] --> critique
+    critique -- approve --> stop(["③ DỪNG: anh duyệt plan<br/>review chéo? card_reviews?"])
+    stop --> dev["④ card dev: Jev chọn hạng, tối đa 3 card song song<br/>roster kiểm owns, git history, số vòng"]
+    human[["card human: anh tự làm<br/>tài khoản, key, lệnh chạm cloud"]] -.->|"after:"| dev
+    dev --> gate["gate Jev đọc diff → judgment / pattern"]
+    gate --> review{"⑤ review card<br/>(bỏ khi card_reviews, trừ card security)"}
+    review -- changes-requested --> fix["⑥ vòng sửa: chạy lại ở hạng cao hơn, tối đa 2"] --> dev
+    review -- approve --> more{"còn card?"}
+    more -- còn --> dev
+    more -- hết --> final{"⑦ final review: cả run như một khối<br/>đọc kỹ từng card chưa review riêng"}
+    final -- "P0/P1 (+ P2 muốn sửa)" --> follow["card 9x: sửa, review như thường"] --> check
+    final -- approve --> check{"final check (tester)"}
+    check -- "gate FAIL" --> refix["sửa theo phát hiện, kiểm lại (không tính vòng sửa)"] --> check
+    check -- "gate PASS" --> report(["⑧ roster status / stats → anh quyết commit, push"])
+```
+
+Ai ngồi ghế nào ở từng bước:
+
 ```
                      claude-sub (mặc định)   codex-sub
 Anh: "dùng roster cho …"
@@ -430,6 +452,31 @@ card review thừa hưởng `uses` của card dev). Tên phải có trong `resou
 lúc card chạy, roster giữ các tên đó trong sổ chung của cả máy (`~/.local/state/roster/uses/`), và
 từ chối (exit 2, nêu card đang giữ) mọi card khác ở bất kỳ project hay worktree nào cần cùng tên.
 Hai worktree dùng chung tên tài nguyên khi `.roster.json` của chúng khai báo giống nhau.
+
+**Cấu hình mẫu.** Một repo, chỉ dùng gói Claude và cho Jev đọc card, diff (ticket-booking):
+
+```json
+{"allow_providers": ["claude-sub", "openrouter-decisions"]}
+```
+
+Thư mục nhiều repo, công cụ bị sandbox chặn, một runtime dùng chung giữa các worktree và các file
+build mà mọi card đều ghi lại (svp):
+
+```json
+{
+  "allow_providers": ["claude-sub", "openrouter-decisions"],
+  "sandbox": false,
+  "resources": {"svp-runtime": "cluster k3d, stack compose và các port cố định của svp"},
+  "shared": ["backend/.env", "frontend/*.tsbuildinfo", "frontend/next-env.d.ts"]
+}
+```
+
+`run.json` của một run (đặt cạnh `cards/`, phiên chính ghi khi anh nói): review chéo, review trên key
+trả phí, chỉ review riêng card security:
+
+```json
+{"cross": true, "review": "claude-api", "card_reviews": "security"}
+```
 
 | Engine | Chạy | Dùng với |
 |---|---|---|
