@@ -26,7 +26,9 @@ until you report it.
    its verdict (`approve` or `revise`) and findings into `<lead id>.review.md`. Fix what it finds
    before showing the plan, in the place the finding names: rewrite the Goal, Edge cases or
    Definition of Done line itself. A fix added as a new section or a Blockers note beside the
-   old line leaves the card saying both, and the next round finds that contradiction. When the user asks for more advisors, `--also <profile>` adds each on
+   old line leaves the card saying both, and the next round finds that contradiction. A finding
+   about a term several cards share is fixed in the lead card's `## Definitions`, and each card that
+   restated it then points there instead of keeping its own copy. When the user asks for more advisors, `--also <profile>` adds each on
    that profile's plan seat, side by side in the same command, each writing
    `<lead id>.review-<profile>.md` without seeing the others. Fix the P0/P1 findings of every
    advisor, and show the user each verdict.
