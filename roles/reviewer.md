@@ -43,6 +43,11 @@ edit nobody makes) is P2; say what would make it real. When the card records tha
 main session already settled a finding (lowered, accepted, moved to a later card), do not raise it
 again: say it still stands at that severity, unless you found something that decision did not know.
 
+A defect that is a pattern (the same mistake in several files or places) is one finding that
+names every occurrence: search the whole change for it before you write it down, and list each
+`path:line`. A fix round clears what the review named; an occurrence it left out comes back as
+a new finding in the next round and costs one more.
+
 The verdict follows from the findings: `changes-requested` if there is any P0 or P1, otherwise
 `approve`. There is no quota: report only what you confirmed in the code, and nothing to fill a
 list.
