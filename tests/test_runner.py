@@ -144,7 +144,7 @@ if scenario in ("ws-late-note", "ws-early-script"):  # a script that names a fil
     when = changed + 20 if scenario == "ws-late-note" else changed - 20  # after the change, or before it
     print(json.dumps({"type": "assistant", "timestamp": datetime.datetime.fromtimestamp(
         when, datetime.timezone.utc).isoformat().replace("+00:00", "Z"), "message": {"content": [
-        {"type": "tool_use", "name": "Bash", "input": {"command": "python3 - <<'EOF'\nnote = 'repo-b/b.txt is not mine'\nEOF"}}]}}))
+        {"type": "tool_use", "name": "Bash", "input": {"command": "python3 - <<'EOF'\np = 'repo-b/b.txt'\nopen(p, 'w').write('x')\nEOF"}}]}}))
 if scenario == "ws-meanwhile":  # another session edits its own repository while the card runs
     print(json.dumps({"type": "user", "message": {"content": [
         {"type": "tool_result", "content": " M repo-b/b.txt"}]}}))  # seen in a tool's output only
@@ -1366,6 +1366,33 @@ class GitHistoryTest(unittest.TestCase):
                         "cd sub && git checkout main"):
             self.assertTrue(runner.moved_by_worker(Path("/p"), Path("/p") / "backend", [("Bash", command, None)],
                                                    named=False), command)
+
+
+class SharedReadTest(unittest.TestCase):
+    def named(self, calls):
+        root = Path("/p")
+        with mock.patch.object(Path, "stat", side_effect=OSError):
+            return runner.by_worker(root, "plans/qa.html", [], [], calls, ["plans/"])
+
+    def test_a_script_that_only_reads_a_shared_file_does_not_claim_its_change(self):
+        # Acme 261103: a codex advisor read the spec QA page with a python heredoc while the
+        # user edited it, and was failed for "changing" it
+        read = ("/bin/zsh -lc \"python3 - <<'PY'\nfrom pathlib import Path\n"
+                "s=Path('plans/qa.html').read_text()\nprint(s[:100])\nPY\"")
+        self.assertFalse(self.named([("shell", read, None)]))
+        self.assertFalse(self.named([("shell", "/bin/zsh -lc 'cat plans/qa.html | head'", None)]))
+        for wrote in ("/bin/zsh -lc \"python3 -c \\\"open('plans/qa.html','w').write('x')\\\"\"",
+                      "/bin/zsh -lc 'echo x > plans/qa.html'", "/bin/zsh -lc 'sed -i s/a/b/ plans/qa.html'",
+                      "/bin/zsh -lc 'cp new.html plans/qa.html'"):
+            self.assertTrue(self.named([("shell", wrote, None)]), wrote)
+        self.assertTrue(self.named([("apply_patch", '{"plans/qa.html": {}}', None)]))
+
+    def test_what_a_codex_worker_printed_is_not_what_it_ran(self):
+        log = "\n".join(json.dumps({"type": t, "item": {"id": "i", "type": "command_execution",
+                                                      "command": "/bin/zsh -lc 'ls plans'",
+                                                      "aggregated_output": "plans/qa.html"}})
+                        for t in ("item.started", "item.completed"))
+        self.assertFalse(self.named(runner.codex_calls(log)))
 
 
 class CodexCallsTest(unittest.TestCase):

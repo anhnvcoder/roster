@@ -882,7 +882,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     # in a repository it owns no path in is its doing only when what it asked its tools names it
     engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
     segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
-    asked = tool_inputs(segment) if engines_used == {"claude"} else log_lines(segment)
+    # what a codex worker printed (a file list naming a path) is not a command it ran
+    asked = (tool_inputs(segment) + codex_calls(segment) if engines_used <= {"claude", "codex"}
+             else log_lines(segment))
     meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked, job.shared)]
     if outside:
         outside = [p for p in outside if p not in meanwhile]
@@ -1407,10 +1409,34 @@ def _only_reads(tool: str, text: str, names: set[str]) -> bool:
     each of whose parts that names it only reads."""
     if tool in READ_TOOLS:
         return True
-    if tool != "Bash":
+    if tool not in ("Bash", "shell"):
         return False
+    if tool == "shell":  # codex runs each command as `/bin/zsh -lc '<command>'`
+        text = _unwrapped(text)
+    # a script (a python heredoc) that names the file and writes nothing anywhere only reads it
+    # (Acme 261103: a codex advisor parsed the spec page the user was editing, and was failed);
+    # one that writes anywhere may write it through a variable
+    if not WRITES.search(text):
+        return True
     return all(_command_reads(words) for words in _shell_commands(text)
                if any(n in " ".join(words) for n in names))
+
+
+WRITES = re.compile(r">|\b(tee|touch|mv|cp|rm|ln|install|truncate|dd|patch|unlink|rename|chmod)\b|"
+                    r"(^|\s)-i\S*|--write|(^|\s)-w\b|--fix|\bfmt\b|\bformat\b|black|prettier|"
+                    r"write_text|write_bytes|\.write\(|open\([^)]*['\"][wax+]")
+
+
+def _unwrapped(command: str) -> str:
+    """The command inside a shell's `-c`/`-lc` argument, as codex logs it; else the command."""
+    words = _shell_commands(command.split("\n", 1)[0])
+    first = words[0] if words else []
+    if len(first) >= 3 and os.path.basename(first[0]) in ("zsh", "bash", "sh") and first[1] in ("-c", "-lc"):
+        try:
+            return shlex.split(command)[2]
+        except ValueError:
+            return command
+    return command
 
 
 def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],
