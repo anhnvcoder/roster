@@ -24,19 +24,6 @@
       "codex_provider": "openai",
       "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "terra": "gpt-6.1-terra", "luna": "gpt-6-luna"}
     },
-    "company-claude": {
-      "api": "anthropic",
-      "base_url": "https://gateway.example.com/claude",
-      "key_env": "GW_API_KEY",
-      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
-    },
-    "company-codex": {
-      "api": "openai",
-      "base_url": "https://gateway.example.com/codex/v1",
-      "key_env": "GW_API_KEY",
-      "codex_provider": "gw",
-      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "terra": "gpt-6.1-terra", "luna": "gpt-6-luna"}
-    },
     "openrouter": {
       "api": "openai",
       "base_url": "https://openrouter.ai/api/v1",
@@ -159,44 +146,6 @@
         "final": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "xhigh"}
       },
       "fallback": {"glm": ["kimi", "deepseek"], "kimi": ["deepseek"], "deepseek-pro": ["glm"]}
-    },
-    "company-claude": {
-      "extends": "claude-sub",
-      "judgment": {"provider": "company-claude"},
-      "pattern": {"provider": "company-claude"},
-      "tiers": {
-        "junior": {"provider": "company-claude"},
-        "mid": {"provider": "company-claude"},
-        "senior": {"provider": "company-claude"},
-        "staff": {"provider": "company-claude"},
-        "expert": {"provider": "company-claude"}
-      },
-      "review": {
-        "judgment": {"provider": "company-claude"},
-        "pattern": {"provider": "company-claude"},
-        "plan": {"provider": "company-claude"},
-        "security": {"provider": "company-claude"},
-        "final": {"provider": "company-claude"}
-      }
-    },
-    "company-codex": {
-      "extends": "codex-sub",
-      "judgment": {"provider": "company-codex"},
-      "pattern": {"provider": "company-codex"},
-      "tiers": {
-        "junior": {"provider": "company-codex"},
-        "mid": {"provider": "company-codex"},
-        "senior": {"provider": "company-codex"},
-        "staff": {"provider": "company-codex"},
-        "expert": {"provider": "company-codex"}
-      },
-      "review": {
-        "judgment": {"provider": "company-codex"},
-        "pattern": {"provider": "company-codex"},
-        "plan": {"provider": "company-codex"},
-        "security": {"provider": "company-codex"},
-        "final": {"provider": "company-codex"}
-      }
     },
     "fable": {
       "extends": "claude-sub",

@@ -82,10 +82,19 @@ def find_project_config(start: Path) -> Path | None:
     return None
 
 
+def local_config() -> Path:
+    """This machine's own additions to roster.json (a private gateway and its profiles), kept out
+    of the repository: $XDG_CONFIG_HOME/roster/roster.json, by default ~/.config/roster/roster.json."""
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "roster" / "roster.json"
+
+
 def load(cwd: Path, profile: str | None = None, global_path: Path | None = None) -> Config:
-    """roster.json, then the nearest .roster.json at or above `cwd`, then `--profile`."""
+    """roster.json, then this machine's local_config(), then the nearest .roster.json at or above
+    `cwd`, then `--profile`."""
     cwd = cwd.resolve()  # git reports real paths; a symlinked cwd (/var -> /private/var) must match
     data = read_json(global_path or GLOBAL_CONFIG)
+    if global_path is None and local_config().is_file():
+        data = deep_merge(data, read_json(local_config()))
     project_file = find_project_config(cwd)
     if project_file:
         data = deep_merge(data, read_json(project_file))
