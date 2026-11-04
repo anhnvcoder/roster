@@ -41,12 +41,12 @@ until you report it.
    changes: revise it, then run the critique again. Pass `--skip-plan-review` only when the user
    said to skip it.
 3. **Stop and show the user** the plan, the advisor's verdict and the review decisions. Run no
-   dev card before they approve. When the project allows both model families (`claude-sub` and
-   `codex-sub` in `allow_providers`) and `roster doctor` shows both ready, also ask whether this
-   run should have cross review: the other model family also critiques the plan, reviews each
-   judgment or security card the first family wrote, and joins the final review (it spends that
-   family's quota; pattern cards keep one reviewer). Yes → add `"cross": true` to the
-   run's `run.json` (keep any `profile` there); no → leave it out. Ask once per run.
+   dev card before they approve. Each review has one reviewer: do not ask about cross review.
+   Only when the user asks for it, add `"cross": true` to the run's `run.json` (keep any
+   `profile` there): the other model family also critiques the plan, reviews each judgment or
+   security card the first family wrote, and joins the final review (it spends that family's
+   quota). When the user puts the reviews on one family (`"review": "codex-sub"`), the other
+   family does not review as well.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked
    by Jev (or the `tier:` the card names), and after it ends `done` the review gate writes
    `review: judgment|pattern` into it. The order is the `after:` of each line in the lead card's

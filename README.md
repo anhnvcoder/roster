@@ -56,7 +56,7 @@ flowchart TD
     ask(["Anh: dùng roster cho …"]) --> lead["① lead: đọc code, chia việc thành card<br/>owns · after · review: judgment / pattern / none"]
     lead --> critique{"② critique plan (advisor)"}
     critique -- revise --> edit["phiên chính sửa card"] --> critique
-    critique -- approve --> stop(["③ DỪNG: anh duyệt plan<br/>review chéo? card_reviews?"])
+    critique -- approve --> stop(["③ DỪNG: anh duyệt plan"])
     stop --> dev["④ card dev: Jev chọn hạng, tối đa 3 card song song<br/>roster kiểm owns, git history, số vòng"]
     human[["card human: anh tự làm<br/>tài khoản, key, lệnh chạm cloud"]] -.->|"after:"| dev
     dev --> gate["gate Jev đọc diff → judgment / pattern"]

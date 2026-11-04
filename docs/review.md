@@ -62,7 +62,7 @@ Quy định cho phiên chính:
   - Chạy lần lượt (chạy cùng lúc thì hai lượt test đụng nhau ở DB test và Redis dùng chung), card
     riêng `<id>.review-<profile>.md`.
   - Card qua khi mọi reviewer `approve`; vòng sửa nhận phát hiện của mọi reviewer đòi sửa.
-- **Theo run** (anh chọn khi duyệt plan, phiên chính hỏi): `"cross": true` trong `run.json` thì có
+- **Theo run** (chỉ khi anh bảo; mặc định mỗi review một người soát, phiên chính không hỏi): `"cross": true` trong `run.json` thì có
   thêm một người soát thuộc họ model khác, chạy sau người soát chính (bảng `review.cross.profiles`):
   - plan → advisor họ khác với lead (lead Claude → Astra);
   - card judgment / security → reviewer họ khác với người viết card (Claude viết → Codex soát, và
