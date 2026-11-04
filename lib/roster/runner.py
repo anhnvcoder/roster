@@ -198,7 +198,8 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     uses = meta.get("uses") or []
     uses = [uses] if isinstance(uses, str) else uses
     resources = cfg.data.get("resources") or {}
-    unknown = [u for u in uses if u not in resources]
+    # a fixed port is the machine's, whatever project starts a server on it: `port:<n>` needs no listing
+    unknown = [u for u in uses if u not in resources and not re.fullmatch(r"port:\d{2,5}", str(u))]
     if unknown:
         raise ConfigError(f"{card_path.name} uses {', '.join(unknown)}, which `resources` in .roster.json "
                           f"does not list (known: {', '.join(resources) or 'none'})")

@@ -86,3 +86,6 @@ giẫm lên nhau.
 - Trong lúc card chạy, roster giữ các tên đó trong sổ chung của cả máy (`~/.local/state/roster/uses/`)
   và từ chối (exit 2, nêu card đang giữ) mọi card khác ở bất kỳ project hay worktree nào cần cùng tên.
 - Hai worktree dùng chung tên tài nguyên khi `.roster.json` của chúng khai báo giống nhau.
+- **Port cố định không cần khai:** `uses: [port:3002]` hợp lệ ở mọi dự án mà không cần có trong
+  `resources`, nên hai dự án cùng cần một port sẽ tự chạy lần lượt. Lead tự ghi cho card mở server
+  trên port cố định.

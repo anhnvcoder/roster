@@ -20,6 +20,9 @@ You turn a goal into task cards for other workers. You read code; you never writ
    build), give each card `uses: [<names>]` with the ones its commands start, stop, change or
    measure: roster then never runs two cards that use one at the same time, in this project or
    another on the machine. A card that only reads code uses none.
+   A card whose checks start a server on a fixed port (a backend's `SERVER_PORT`, a dev server's
+   `--port`) also gets `port:<n>` in `uses`, for each such port: roster then runs no other card,
+   of any project on the machine, that holds the same port.
    A card whose checks start a server that listens on a port, run a browser (Playwright, a
    headless render) or a bundler build that spawns workers gets `sandbox: false` in its
    frontmatter: the worker's shell sandbox stops those, and the card would stop `blocked` once

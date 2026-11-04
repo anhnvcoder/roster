@@ -315,6 +315,25 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 2)
         self.assertIn("T-1.md uses cluster, which `resources` in .roster.json does not list (known: k3d-svp)", err)
 
+    def test_a_fixed_port_is_a_resource_of_the_machine_without_listing_it(self):
+        # Acme 261103 card 25 found port 3002 taken by svp's next dev server: two projects that
+        # list no resources still never run two cards on one port at once
+        self.uses({}, "port:3002")
+        holder = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        other = Path("/elsewhere/svp/.roster/runs/s1/cards/40a-csp.md")
+        (active.machine_directory() / "other.json").write_text(json.dumps(
+            {"card": str(other), "uses": ["port:3002"], "pid": holder.pid, "start": 1.0}))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn(f"T-1 not started: port:3002 is in use by {other}, which is running", err)
+        holder.kill()
+        holder.wait()
+        self.assertEqual(self.run_card("done")[0], 0)
+        self.uses({}, "port:abc")
+        self.assertIn("uses port:abc, which", self.run_card("done")[2])
+
     def test_the_lead_is_told_the_resources_cards_can_use(self):
         (self.w.project / ".roster.json").write_text(json.dumps({"resources": {"k3d-svp": "the cluster svp"}}))
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
