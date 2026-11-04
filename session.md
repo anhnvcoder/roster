@@ -1,7 +1,7 @@
 # Working with roster (for the main session)
 
 Include this file from a CLAUDE.md with `@<path to roster>/session.md` when a project
-uses roster. You orchestrate; roster workers do the roles (lead, advisor, dev, reviewer, tester).
+uses roster (Codex: `roster init` writes an `AGENTS.override.md` that names it). You orchestrate; roster workers do the roles (lead, advisor, dev, reviewer, tester).
 
 **If you were started on a task card ("Card: <path>"), you are a roster worker: this file is not
 for you.** Follow your role prompt and your card, and never run `roster run` or `roster review`
@@ -151,8 +151,8 @@ until you report it.
   `roster fixed` made has no review and no record; `roster status` names the files changed after
   the run's last card ended.
 - Work goes out only as a task card, never as chat. Write cards from `templates/card.md` of the
-  roster checkout (the folder of this file, named in the `@…/session.md` line of the project's
-  `CLAUDE.local.md`) to `.roster/runs/<run-id>/cards/<id>.md`, with
+  roster checkout (the folder of this file, named in the project's `CLAUDE.local.md` or
+  `AGENTS.override.md`) to `.roster/runs/<run-id>/cards/<id>.md`, with
   `owns` listing exactly the paths the card may change, as the lead's do: with the files its
   commands write and, found by a search before you write the card, the tests that assert what it
   changes and the files that import or copy what it renames or moves (a worker that stops

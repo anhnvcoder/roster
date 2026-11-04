@@ -194,6 +194,15 @@ def check_engine(engine: str, provider: str, cfg: dict) -> None:
                               f"'{provider}' has api={api}")
 
 
+def session_file(data: dict) -> str:
+    """The file that points the main session at roster's guide: Claude Code reads CLAUDE.local.md;
+    a project that allows no Claude provider is driven from Codex, which reads AGENTS.override.md."""
+    allowed = data.get("allow_providers")
+    if allowed is None or any(data.get("providers", {}).get(p, {}).get("api") == "anthropic" for p in allowed):
+        return "CLAUDE.local.md"
+    return "AGENTS.override.md"
+
+
 def check_allowed(data: dict, provider: str) -> None:
     allowed = data.get("allow_providers")
     if allowed is not None and provider not in allowed:

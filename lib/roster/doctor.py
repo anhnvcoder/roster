@@ -21,16 +21,16 @@ from . import config, engines, http_call, runner
 from .config import Config, ConfigError
 
 CLIS = ("claude", "codex", "pi")
-ROSTER_FILES = (".roster/", ".roster.json", "CLAUDE.local.md")
+ROSTER_FILES = (".roster/", ".roster.json")
 
 
-def unignored(root: Path) -> list[str] | None:
+def unignored(root: Path, data: dict) -> list[str] | None:
     """roster's files in this project that git neither ignores nor tracks, so `git add -A` would
     commit them (run logs hold whole worker transcripts); None outside a git repository."""
     if not runner._toplevel(root):
         return None
     agents = [str(p.relative_to(root)) for p in sorted((root / ".claude" / "agents").glob("roster-*.md"))]
-    paths = [*ROSTER_FILES, *agents]
+    paths = [*ROSTER_FILES, config.session_file(data), *agents]
     ignored = subprocess.run(["git", "check-ignore", "--stdin"], cwd=root, input="\n".join(paths),
                              capture_output=True, text=True).stdout.splitlines()
     tracked = subprocess.run(["git", "ls-files", "--", *paths], cwd=root,
@@ -39,8 +39,8 @@ def unignored(root: Path) -> list[str] | None:
     return [p for p in left if p not in agents] + ([".claude/agents/roster-*.md"] if set(left) & set(agents) else [])
 
 
-def ignore_problem(root: Path) -> str | None:
-    left = unignored(root)
+def ignore_problem(root: Path, data: dict) -> str | None:
+    left = unignored(root, data)
     return (f"not ignored by git: {', '.join(left)} (add to .git/info/exclude in a client's repo, "
             f"or .gitignore)") if left else None
 
@@ -354,7 +354,7 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
     problems = [f"{reason} ({'every seat' if len(names) == len(seats) else ', '.join(names)})"
                 for reason, names in by_reason.items()]
     problems += [line[4:] for line in seat_text if line.startswith("  ✗ ")]
-    ignore = ignore_problem(cfg.project_root)
+    ignore = ignore_problem(cfg.project_root, cfg.data)
     if ignore:
         problems.append(ignore)
     if problems:
@@ -498,7 +498,7 @@ def _detailed(cfg: Config, out=print, live_calls: bool = False) -> int:
                                           for f in r.fallbacks))
         for note in r.skipped:
             out(f"    fallback skipped: {note}")
-    ignore = ignore_problem(cfg.project_root)
+    ignore = ignore_problem(cfg.project_root, cfg.data)
     if ignore:
         problems += 1
         out(f"✗ {ignore}")

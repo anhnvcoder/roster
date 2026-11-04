@@ -72,6 +72,34 @@ class ProjectTest(unittest.TestCase):
         project.next_steps(self.root, out=lambda line: out.write(line + "\n"))
         self.assertNotIn("keep roster's files out of git", out.getvalue())
 
+    def test_a_project_without_claude_is_driven_from_codex(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        (self.root / "AGENTS.md").write_text("mine\n")
+        before = tree(self.root)
+        (self.root / ".roster.json").write_text('{"allow_providers": ["company-codex"]}')
+        code, out, err = self.roster("init")
+        self.assertEqual(code, 0, err)
+        override = (self.root / "AGENTS.override.md").read_text()
+        self.assertIn("Read `AGENTS.md` in this folder", override)
+        self.assertIn(str(config.ROOT / "session.md"), override)
+        self.assertIn("add `.roster/`, `.roster.json`, `AGENTS.override.md` to", out)
+        self.assertNotIn("CLAUDE.local.md", out)
+        self.assertIn("open a new Codex session here with full access", out)
+        (self.root / ".roster.json").unlink()  # yours: remove keeps it, so it goes by hand here
+        code, out, err = self.roster("remove")
+        self.assertEqual(code, 0, err)
+        outside_git = lambda t: {k: v for k, v in t.items() if not k.startswith(".git")}
+        self.assertEqual(outside_git(tree(self.root)), outside_git(before))
+
+    def test_init_keeps_an_override_of_yours_and_says_what_to_add(self):
+        (self.root / ".roster.json").write_text('{"allow_providers": ["company-codex"]}')
+        (self.root / "AGENTS.override.md").write_text("mine\n")
+        _, out, _ = self.roster("init")
+        self.assertEqual((self.root / "AGENTS.override.md").read_text(), "mine\n")
+        self.assertIn("add to your AGENTS.override.md a line telling Codex to read", out)
+        self.roster("remove")
+        self.assertEqual((self.root / "AGENTS.override.md").read_text(), "mine\n")
+
     def test_init_says_when_jev_is_not_allowed(self):
         data = json.loads(self.w.global_path.read_text())
         data.update(gate={"model": "deepseek", "question": "q"})

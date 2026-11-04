@@ -15,6 +15,8 @@ from .config import ConfigError
 MARKER = "<!-- generated — edit roles/ and rebuild -->"
 AGENTS_DIR = Path(".claude") / "agents"
 MANIFEST = Path(".roster") / "manifest.json"
+OVERRIDE = "AGENTS.override.md"
+OVERRIDE_MARKER = "<!-- written by roster init; roster remove deletes it -->"
 
 
 def _read_manifest(root: Path) -> dict | None:
@@ -43,6 +45,17 @@ def agent_text(r: config.Resolved) -> str:
         lines.append(f"effort: {r.effort}")
     lines += ["---", MARKER, "", runner.compose_prompt(r.role)]
     return "\n".join(lines)
+
+
+def override_text() -> str:
+    """Codex has no @import, and AGENTS.override.md replaces the AGENTS.md beside it: it points at
+    both instead."""
+    return (f"{OVERRIDE_MARKER}\n# roster\n\n"
+            "Codex reads this file in place of this folder's `AGENTS.md`. Before anything else:\n\n"
+            "1. Read `AGENTS.md` in this folder (or `CLAUDE.md` when there is no `AGENTS.md`), if one\n"
+            "   exists: the project's own rules, binding as if Codex had loaded it.\n"
+            "2. Unless your prompt names a task card (\"Card: <path>\"), read\n"
+            f"   `{config.ROOT / 'session.md'}`: how to work with roster when the user asks for it.\n")
 
 
 def init(cwd: Path, profile: str | None = None, out=print) -> int:
@@ -89,6 +102,13 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
     _write_manifest(cwd, manifest)
     code = build(cwd, out)
     data = config.load(cwd).data
+    if config.session_file(data) == OVERRIDE and not (cwd / OVERRIDE).exists():
+        (cwd / OVERRIDE).write_text(override_text(), encoding="utf-8")
+        manifest = _read_manifest(cwd)
+        manifest["files"].append(OVERRIDE)
+        _write_manifest(cwd, manifest)
+        out(f"wrote {OVERRIDE}: no Claude provider is allowed here, so the main session is Codex; "
+            f"this file points it at roster's guide and at the project's own rules")
     out(f"who works where (profile {config.chain(data)[0]}; change it in roster.json, or for this "
         f"project in {config.PROJECT_FILE}):")
     for line in doctor.compact_seats(data)[0][1:]:
@@ -100,17 +120,29 @@ def init(cwd: Path, profile: str | None = None, out=print) -> int:
 def next_steps(cwd: Path, out=print) -> None:
     """What is left to do by hand after init, skipping what is already done."""
     steps = []
-    left = doctor.unignored(cwd)
+    data = config.load(cwd).data
+    left = doctor.unignored(cwd, data)
     if left:
         steps.append(f"keep roster's files out of git: add {', '.join(f'`{p}`' for p in left)} to "
                      f".git/info/exclude (a client's repo) or .gitignore (your own)")
-    session = "@" + str(config.ROOT / "session.md").replace(str(Path.home()), "~", 1)
-    local = cwd / "CLAUDE.local.md"
-    if not (local.is_file() and "roster/session.md" in local.read_text(encoding="utf-8")):
+    codex = config.session_file(data) == OVERRIDE
+    local = cwd / config.session_file(data)
+    if local.is_file() and "roster/session.md" in local.read_text(encoding="utf-8"):
+        pass
+    elif codex:
+        steps.append(f"let the main session know roster: add to your {OVERRIDE} a line telling Codex to "
+                     f"read {config.ROOT / 'session.md'} unless its prompt names a task card")
+    else:
+        session = "@" + str(config.ROOT / "session.md").replace(str(Path.home()), "~", 1)
         steps.append(f"let the main session know roster: echo '{session}' >> CLAUDE.local.md "
                      f"(allow the external import when Claude Code asks)")
     steps.append("check: roster doctor (roster doctor --live calls every model once)")
-    steps.append("open a new Claude Code session here and give the intent, e.g. \"Dùng roster cho …\"")
+    if codex:
+        steps.append("open a new Codex session here with full access (`codex --sandbox danger-full-access`: "
+                     "roster writes its state outside the project and starts codex workers) and give the "
+                     "intent, e.g. \"Dùng roster cho …\"")
+    else:
+        steps.append("open a new Claude Code session here and give the intent, e.g. \"Dùng roster cho …\"")
     out("next:")
     for i, step in enumerate(steps, 1):
         out(f"  {i}. {step}")
@@ -161,7 +193,8 @@ def remove(cwd: Path, out=print) -> int:
         path = root / rel
         if not path.is_file():
             continue
-        if rel.startswith(str(AGENTS_DIR)) and MARKER not in path.read_text(encoding="utf-8"):
+        mark = OVERRIDE_MARKER if rel == OVERRIDE else MARKER
+        if (rel.startswith(str(AGENTS_DIR)) or rel == OVERRIDE) and mark not in path.read_text(encoding="utf-8"):
             out(f"kept {rel}: it no longer has the generated marker")
             continue
         path.unlink()

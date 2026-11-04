@@ -1,6 +1,6 @@
 # roster
 
-**roster biến một phiên Claude Code thành người điều phối một nhóm AI có vai rõ ràng**: một AI lên
+**roster biến một phiên Claude Code (hoặc Codex) thành người điều phối một nhóm AI có vai rõ ràng**: một AI lên
 kế hoạch, một AI khác phản biện kế hoạch, nhiều AI làm từng phần việc, một AI khác review từng phần,
 một AI kiểm cuối. Mỗi việc chạy trong một tiến trình riêng với context sạch, và những gì kiểm được
 bằng code thì roster kiểm bằng code, không dựa vào lời hứa của model.
@@ -36,8 +36,10 @@ sửa nhanh hay khám phá thì dùng Claude Code bình thường sẽ nhanh hơ
 
 ## Cài đặt
 
-Python 3.11+, chỉ dùng thư viện chuẩn. Cần `claude` (đăng nhập gói Claude); `codex`, `pi` và
-`OPENROUTER_API_KEY` (cho [Jev](docs/jev.md), model nhỏ chấm rủi ro) là tuỳ chọn.
+Python 3.11+, chỉ dùng thư viện chuẩn. Cần `claude` (đăng nhập gói Claude) hoặc `codex` (đăng nhập
+ChatGPT, xem [chỉ có Codex](#chỉ-có-codex)); `pi` và `OPENROUTER_API_KEY` (cho [Jev](docs/jev.md),
+model nhỏ chấm rủi ro) là tuỳ chọn. Không có Jev, card chạy ở hạng `mid` (card `security` từ `senior`)
+và mức review theo dòng `review:` của card.
 
 ```bash
 git clone <địa chỉ repo roster> ~/tools/roster
@@ -70,9 +72,23 @@ Rồi làm theo những gì `init` in ra:
    - provider riêng của máy (ví dụ gateway công ty), khi project đó cho phép.
 
    Provider không có trong danh sách thì roster từ chối gửi, kể cả khi được bảo bằng prompt.
-4. `roster doctor` (`--live` gọi thử mỗi model một lần), rồi mở phiên Claude Code mới.
+4. `roster doctor` (`--live` gọi thử mỗi model một lần), rồi mở phiên Claude Code mới (hoặc Codex,
+   [chỉ có Codex](#chỉ-có-codex)).
 
 Mẫu `.roster.json` cho một repo và cho thư mục nhiều repo: [cấu hình](docs/config.md#mẫu).
+
+### Chỉ có Codex
+
+`roster init --profile codex-sub` cho một project mà mọi ghế chạy trên `codex` và `allow_providers`
+chỉ có `codex-sub`. Không provider Claude nào được phép thì phiên chính là Codex CLI:
+
+- `init` ghi `AGENTS.override.md` thay cho bước `CLAUDE.local.md`. Codex không có `@import`, và file
+  này thay `AGENTS.md` cùng thư mục, nên nó dặn Codex đọc `AGENTS.md` (hoặc `CLAUDE.md`) của project
+  rồi đọc `session.md`. Đã có `AGENTS.override.md` của bạn thì `init` không đụng tới, chỉ in dòng cần
+  thêm. Giữ file đó ngoài git như các file khác của roster.
+- Mở Codex với quyền đầy đủ (`codex --sandbox danger-full-access`): roster ghi trạng thái ngoài
+  project (`~/.local/state/roster/`) và tự chạy các worker `codex`.
+- Chi phí hiện `$?` vì codex chạy theo quota gói ChatGPT; `roster status` ghi số token.
 `roster remove` gỡ đúng những gì `init` tạo ra và giữ lại `.roster/runs`.
 
 ## Dùng hằng ngày

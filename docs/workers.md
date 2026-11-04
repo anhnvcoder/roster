@@ -86,8 +86,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 
 ## Ranh giới
 
-- **Worker không gọi worker:** worker đọc `CLAUDE.md`/`CLAUDE.local.md` của project, nên thấy cả
-  `session.md`. roster đánh dấu tiến trình worker (`ROSTER_WORKER`) và từ chối `roster run`/`review`
+- **Worker không gọi worker:** worker đọc `CLAUDE.md`/`CLAUDE.local.md` (codex: `AGENTS.override.md`)
+  của project, nên thấy cả `session.md`. roster đánh dấu tiến trình worker (`ROSTER_WORKER`) và từ chối `roster run`/`review`
   gọi từ bên trong; đầu `session.md` cũng dặn worker bỏ qua file đó.
 - **Luật của project thắng:** worker coi CLAUDE.md, AGENTS.md và các file luật chúng trỏ tới là chỉ thị
   cao hơn prompt vai, và dừng `blocked` nếu card đòi điều luật cấm.
