@@ -57,7 +57,11 @@ until you report it.
    when nothing orders them: every
    card whose `after:` cards are done and reviewed can start now, each `roster run` (or `roster
    review`) as its own background command, at most 3 at once. Start them, then wait for each to
-   finish; do not poll. roster refuses a card whose `owns` overlap a running one (exit 2, "not
+   finish; do not poll. While any card of the run works, keep `roster watch <run>` running under a
+   monitor (start it again when it expires) and tell the user each line it prints in one short
+   sentence: what finished and its verdict or gate, what stopped and why, and at each progress line
+   what the running cards are doing. A run of cards that take half an hour each is silent otherwise,
+   and the user has to ask. roster refuses a card whose `owns` overlap a running one (exit 2, "not
    started"): run it when that one ends. Cards that share something outside their files (a
    database, a port, a dev server, a heavy render) run one after the other even without `after:`.
    A card that stops `blocked` waiting on something outside the machine (a CI run, a deploy)

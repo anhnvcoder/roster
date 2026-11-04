@@ -68,6 +68,11 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("status", help="every card of a run on one line: who, how seated, status, time, cost")
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
 
+    p = sub.add_parser("watch", help="one line per change in a run's cards while it works, and what each "
+                                     "running card does every few minutes (run it under a monitor)")
+    p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
+    p.add_argument("--every", type=float, default=10, help="minutes between progress lines (default 10)")
+
     p = sub.add_parser("stats", help="what the events ledger holds: runs, time and cost by project and seat, "
                                      "what reviews found")
     p.add_argument("--project", type=Path, help="only this project (its root)")
@@ -152,6 +157,9 @@ def main(argv: list[str] | None = None) -> int:
             if note:
                 print(note)
             return code
+        if args.cmd == "watch":
+            from . import watch
+            return watch.watch(config.load(Path.cwd()), args.run, every=args.every * 60)
         if args.cmd == "stats":
             if args.import_:
                 cfg = config.load(Path.cwd())

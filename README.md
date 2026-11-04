@@ -93,6 +93,7 @@ flowchart TD
 | `roster run <role> <card> [--skip-plan-review] [--dry-run]` | chạy một card; một dòng tóm tắt, log đầy đủ trong `.roster/runs/<run>/logs/` |
 | `roster review <card> [--level L] [--final] [--also P] [--dry-run]` | card dev: review thay đổi; card lead: advisor phản biện kế hoạch, `--final` review cả run; `--also` thêm reviewer/advisor của profile P |
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, gate, trạng thái, thời gian, chi phí; tổng; P2 còn lại; card chưa review; review cuối còn thiếu |
+| `roster watch [run] [--every MIN]` | một dòng cho mỗi thay đổi của card trong run (bắt đầu, xong kèm verdict hay gate, dừng vì sao), và cứ MIN phút (mặc định 10) một dòng cho mỗi card đang chạy: đã bao lâu, đang làm gì. Phiên chính chạy nó dưới monitor để tự báo tiến độ |
 | `roster stats [--project <root>] [--since D] [--import]` | thống kê từ sổ sự kiện chung của máy ([eval và thống kê](docs/eval.md)) |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
 | `roster doctor [--profile P] [--live] [-v]` | công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm |
@@ -103,7 +104,7 @@ flowchart TD
 | `roster label <card> --gate risky\|plain --tier T` | giữ một card thật làm ca có nhãn trong eval của project |
 | `roster eval <role> [--case C] [--trials N]` | chấm vai trên bộ eval; `eval gate`, `eval staffing`, `eval judge` cho Jev |
 
-`run`, `review`, `eval` nhận `--profile`, `--engine`, `--provider`, `--model`, `--effort`; `doctor` nhận `--profile`.
+`roster watch` chạy mãi tới khi bị dừng; `run`, `review`, `eval` nhận `--profile`, `--engine`, `--provider`, `--model`, `--effort`; `doctor` nhận `--profile`.
 
 ## Tài liệu chi tiết
 
