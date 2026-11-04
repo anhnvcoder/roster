@@ -7,17 +7,17 @@ profile đang dùng. Bảng dưới là của `claude-sub` (mặc định) và `
 
 ```
                      claude-sub (mặc định)   codex-sub
-Anh: "dùng roster cho …"
+Bạn: "dùng roster cho …"
  │
  ▼  phiên chính viết card lead
 ① lead               Opus 5.5 high           Sol 6.1 high      đọc code, chia việc thành card dev
  │
  ▼  kế hoạch có ≥ 2 card, hoặc có card cần judgment / gắn security
 ② advisor            Fable 5.1 high          Astra high        approve | revise
-                     + advisor của profile khác khi anh bảo (--also <profile>), chạy song song
+                     + advisor của profile khác khi bạn bảo (--also <profile>), chạy song song
  │
  ▼  phiên chính sửa card theo phát hiện
-③ DỪNG               anh duyệt kế hoạch
+③ DỪNG               bạn duyệt kế hoạch
  │
  ▼  từng card dev; card không phải chờ nhau thì chạy song song, tối đa 3
 ④ Jev xếp hạng       Jev 1.13 (cả hai)                         card security: ít nhất senior
@@ -31,7 +31,7 @@ Anh: "dùng roster cho …"
 ⑤ reviewer security  Opus 5.5 xhigh          Sol 6.1 xhigh
            judgment  Opus 5.5 high           Sol 6.1 high
            pattern   Sonnet 5.5 high         Terra 6.1 high
-                     + reviewer của profile khác khi anh bảo (--also <profile>), chạy lần lượt
+                     + reviewer của profile khác khi bạn bảo (--also <profile>), chạy lần lượt
  │
  ├─ approve ─────────────────────────────────▶ ⑦
  ▼  changes-requested
@@ -44,12 +44,12 @@ Anh: "dùng roster cho …"
                      P0/P1 → vòng bổ sung (cùng các P2 muốn sửa), review như thường
  │
  ▼
-⑧ báo cáo            roster status: ai làm, hạng, review, thời gian, chi phí, P2 còn lại → anh quyết commit
+⑧ báo cáo            roster status: ai làm, hạng, review, thời gian, chi phí, P2 còn lại → bạn quyết commit
 ```
 
 - Mặc định là cột `claude-sub`. Cột `codex-sub` áp dụng khi run dùng profile đó (`run.json` hoặc
   `--profile`; codex phải đăng nhập ChatGPT).
-- `claude-api` và `company-claude` xếp người như cột Claude, `company-codex` như cột codex, chỉ khác
+- `claude-api` và provider Claude của gateway riêng xếp người như cột Claude, provider codex của gateway như cột codex, chỉ khác
   đường vào.
 - Không có Jev (thiếu key, hoặc project không cho `openrouter-decisions`): dev chạy ghế mặc định của
   vai (Sonnet 5.5 high / Terra 6.1 high), mức review theo dòng `review:` của card.
@@ -101,19 +101,19 @@ chạy đó.
 lệnh sau đó) hoặc thêm cờ vào đúng một lệnh. Không có câu nào dưới đây thì roster chỉ dùng
 `claude-sub`.
 
-| Anh nói | Phiên chính làm |
+| Bạn nói | Phiên chính làm |
 |---|---|
 | "dùng API" | `run.json` = profile `claude-api` (tốn tiền key trả phí) |
-| "về lại sub", "bỏ API", "bỏ company" | xoá `run.json` |
-| "dùng gateway công ty" | `run.json` = `["company-claude", "company-codex"]` |
-| "dùng company, lỗi thì về sub" | `run.json` = `["company-claude", "company-codex", "claude-sub"]` |
-| "để company làm việc tay chân" | profile của project làm việc đó (Acme: `company-hands`) |
+| "về lại sub", "bỏ API", "bỏ gateway" | xoá `run.json` |
+| "dùng gateway" | `run.json` = các profile của gateway trong config riêng của máy, ví dụ `["gw-claude", "gw-codex"]` ([providers](providers.md#config-riêng-của-máy)) |
+| "dùng gateway, lỗi thì về sub" | `run.json` = `["gw-claude", "gw-codex", "claude-sub"]` |
+| "để gateway làm việc tay chân" | profile của project làm việc đó (card junior và mid qua gateway) |
 | nêu tên một profile trong `.roster.json` của project | profile đó vào `run.json` |
 | "card này dùng API" | `--provider claude-api` cho đúng lệnh đó |
-| "card này / review này / lead dùng company codex" | `--engine codex --provider company-codex --model sol` cho đúng lệnh đó |
-| "chỉ codex review", "review bằng codex thôi" | `run.json` có `"review": "codex-sub"`: card vẫn theo profile của run, mọi review (plan, card, final) ngồi ghế review của `codex-sub` theo mức; profile khác cũng được (`"review": "company-codex"`, `"review": "claude-api"`) |
+| "card này / review này / lead dùng codex của gateway" | `--engine codex --provider gw-codex --model sol` cho đúng lệnh đó |
+| "chỉ codex review", "review bằng codex thôi" | `run.json` có `"review": "codex-sub"`: card vẫn theo profile của run, mọi review (plan, card, final) ngồi ghế review của `codex-sub` theo mức; profile khác cũng được (`"review": "gw-codex"`, `"review": "claude-api"`) |
 | "mọi review của project dùng API" | `.roster.json` có `"review_profile": "claude-api"` (sửa giữa hai run): mọi run không có `review` trong `run.json` review trên profile đó |
 | "chỉ review cuối", "bỏ review từng card", "ít quota" | `run.json` có `"card_reviews": "security"` ([review](review.md#ít-thời-gian-hay-quota)) |
 | "review bằng Fable" | `roster review <card> --model fable` |
-| "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (qua gateway: `--also company-codex`) |
-| "review chéo bằng codex", "thêm reviewer codex" | `roster review <dev card> --also codex-sub` cho card anh nêu, không nêu thì card `security` |
+| "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (qua gateway: `--also gw-codex`) |
+| "review chéo bằng codex", "thêm reviewer codex" | `roster review <dev card> --also codex-sub` cho card bạn nêu, không nêu thì card `security` |

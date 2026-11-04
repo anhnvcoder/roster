@@ -17,7 +17,6 @@ def fake_run(argv, env=None):
     return 0, f"{argv[0]} 1.0"
 
 
-# what claude -p and codex exec printed against the company gateway on 2026-10-10
 CLAUDE_402 = json.dumps({"type": "result", "is_error": True, "api_error_status": 402, "result":
                          'API Error: 402 {"detail":"{\\n  \\"error\\": {\\n    \\"message\\": \\"Payment Required\\",'
                          '\\n    \\"code\\": \\"deactivated_workspace\\"\\n  }\\n}"}'})

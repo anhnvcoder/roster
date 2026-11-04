@@ -96,8 +96,6 @@ class ReviewCommandTest(RunnerBase):
         self.assertIn("claude/max/opus:high → done · review judgment (gate 0.49 is borderline)", out)
 
     def test_a_card_that_has_not_run_is_not_reviewed(self):
-        # svp 261026: a script ran `roster review` after `roster run` refused the card (its owns
-        # overlapped a running one); Codex reviewed a card with no work of its own
         self.card.write_text(CARD.format(attempts=0))
         code, _, err = self.roster("review", str(self.card))
         self.assertEqual(code, 2)
@@ -105,8 +103,6 @@ class ReviewCommandTest(RunnerBase):
         self.assertFalse(self.review_card.exists())
 
     def test_a_card_blocked_on_its_blockers_is_not_reviewed(self):
-        # svp 261030-svp-web: card 93 stopped blocked asking for a path outside its owns; a review
-        # then found that same path again
         self.card.write_text(self.card.read_text().replace("status: done", "status: blocked"))
         asks = "STATUS: blocked — docs/a.md is outside owns\nFILES: src/a.go\nOPEN: widen owns"
         with mock.patch.object(runner, "last_reply", return_value=asks):
@@ -149,7 +145,6 @@ class ReviewCommandTest(RunnerBase):
         self.assertIn("→ claude/max/opus:medium (profile cheap)", out)
 
     def test_reviews_follow_the_runs_review_profile_and_cards_keep_the_runs_profile(self):
-        # the user, 2026-10-26: "Claude is near its quota: Claude does the cards, Codex reviews"
         data = json.loads((self.w.project / ".roster.json").read_text())
         data["profiles"] = {"cheap": {"extends": "default", "review": {"pattern": {"model": "opus"}}}}
         (self.w.project / ".roster.json").write_text(json.dumps(data))
@@ -438,7 +433,6 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(card.read(self.card.with_name("T-1.final-review.md"))[0]["attempts"], "2")
 
     def test_the_final_review_waits_on_every_card_review(self):
-        # svp 261101: cards committed without their review, then the final review read around them
         self.run_with_two_cards()
         (self.card.parent / "D-2.review.md").unlink()
         code, _, err = self.roster("review", str(self.card), "--final")
@@ -451,8 +445,6 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(code, 0, err)
 
     def test_a_run_can_leave_its_cards_reviews_to_the_final_review(self):
-        # the user, 2026-11-02: short of time or quota, review only the security cards one by one
-        # (or none), and have the final review read every card in full
         self.run_with_two_cards()
         for cid in ("D-1", "D-2"):
             (self.card.parent / f"{cid}.review.md").unlink()
@@ -472,8 +464,6 @@ class ReviewCommandTest(RunnerBase):
         self.assertNotIn("Each card of this run was reviewed on its own", body)
 
     def test_a_run_that_merges_in_parts_gets_a_final_review_at_each_merge(self):
-        # svp 261030-svp-web: PR-A's final review ran with PR-B's cards still todo; the next one
-        # reads the run as it is then, PR-B's cards marked, PR-A's verdict kept aside
         self.run_with_two_cards()
         d2 = self.card.parent / "D-2.md"
         d2.write_text(d2.read_text().replace("status: done", "status: todo"))
@@ -496,8 +486,6 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n<!-- worker: at most 15 lines -->")
 
     def test_the_final_review_is_told_what_runs_still_open_beside_it_own(self):
-        # svp 261028: three runs in one worktree; the final review of one took the ADRs another run
-        # had written (done, not committed yet) for work no card owned
         self.run_with_two_cards()
         other = self.card.parent.parent.parent / "r2" / "cards"
         other.mkdir(parents=True)

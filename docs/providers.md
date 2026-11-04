@@ -6,13 +6,35 @@
 | Provider / profile | Đường vào | Ghi chú |
 |---|---|---|
 | `claude-sub` | đăng nhập gói Claude của `claude` | mặc định |
-| `claude-api` | key Anthropic trả phí trong `ANTHROPIC_PAID_KEY` | chỉ khi anh bảo; không dùng `ANTHROPIC_API_KEY` vì `claude -p` sẽ ưu tiên nó thay gói |
+| `claude-api` | key Anthropic trả phí trong `ANTHROPIC_PAID_KEY` | chỉ khi bạn bảo; không dùng `ANTHROPIC_API_KEY` vì `claude -p` sẽ ưu tiên nó thay gói |
 | `codex-sub` | đăng nhập ChatGPT của `codex` | roster từ chối nếu codex đang đăng nhập bằng API key, vì sẽ tính tiền key đó |
-| `company-claude`, `company-codex` | gateway công ty (gateway), key trong `GW_API_KEY` | chỉ khi anh bảo |
 | `openrouter` | key OpenRouter, model rẻ chạy qua `pi` | `pi` không có sandbox |
 | `openrouter-decisions` | cùng key OpenRouter, API decisions | chỉ dùng cho Jev |
 
 Profile thêm: `fable` (như `claude-sub` nhưng lead dùng Fable), `ext` (dev dùng DeepSeek).
+
+## Config riêng của máy
+
+Provider chỉ máy bạn dùng (một gateway của công ty, một key riêng) không nên nằm trong `roster.json`
+của repo. Khai nó trong `~/.config/roster/roster.json` (hoặc `$XDG_CONFIG_HOME/roster/roster.json`):
+roster trộn file này ngay sau `roster.json`, trước `.roster.json` của project. Ví dụ một gateway có
+cả Claude lẫn codex:
+
+```json
+{
+  "providers": {
+    "gw-claude": {"api": "anthropic", "base_url": "https://gateway.example.com/claude",
+                  "key_env": "GW_API_KEY", "models": {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}},
+    "gw-codex": {"api": "openai", "base_url": "https://gateway.example.com/codex/v1",
+                 "key_env": "GW_API_KEY", "codex_provider": "gw", "models": {"sol": "gpt-6.1-sol"}}
+  },
+  "profiles": {
+    "gw-claude": {"extends": "claude-sub", "judgment": {"provider": "gw-claude"}, "pattern": {"provider": "gw-claude"}}
+  }
+}
+```
+
+Project nào được dùng thì thêm `gw-claude` vào `allow_providers` của nó.
 
 ## Profile dự phòng
 
@@ -41,7 +63,7 @@ Profile thêm: `fable` (như `claude-sub` nhưng lead dùng Fable), `ext` (dev d
 
 Ví dụ Fable 5.5 hay Opus 6 ra mắt. Ghế chỉ tham chiếu alias (`fable`, `opus`), nên:
 
-1. Sửa id trong `models` của các provider dùng nó (`claude-sub`, `claude-api`, `company-claude`), ví
+1. Sửa id trong `models` của các provider dùng nó (`claude-sub`, `claude-api`, và provider riêng của máy nếu có), ví
    dụ `"fable": "claude-fable-5-5"`. Muốn giữ cả hai thì thêm alias mới (`"fable55": …`).
 2. `roster doctor --live`: provider có phục vụ id đó không, gọi thử được không.
 3. `roster eval <role> --model <alias>` so với model đang ngồi ghế; `roster eval gate` nếu đổi Jev.

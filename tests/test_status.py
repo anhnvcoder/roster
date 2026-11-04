@@ -257,7 +257,6 @@ class FinalReviewReminderTest(unittest.TestCase):
         write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done",
                    "updated: 2026-10-30T13:50:00Z\n")
         self.assertEqual(lines(), [])
-        # svp 261030-svp-web: the run merges in parts; PR-B's code finished after PR-A's final review
         write_card(cards / "D-3.md", "D-3", "dev", "done", "updated: 2026-10-30T18:00:00Z\n")
         write_card(cards / "T-4.md", "T-4", "tester", "done", "updated: 2026-10-30T18:30:00Z\n")
         write_card(cards / "91-final-fixes.md", "91-final-fixes", "dev", "done", "updated: 2026-10-30T19:00:00Z\n")
@@ -265,8 +264,6 @@ class FinalReviewReminderTest(unittest.TestCase):
         write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done",
                    "updated: 2026-10-30T18:10:00Z\n")
         self.assertEqual(lines(), [])
-        # svp 261031-stage7-aws: the main session fixed a P2 of the final review in card 20 (`roster
-        # fixed`); a small fix is not reviewed again, so it asks no new final review
         (cards / "D-3.md").write_text("---\nid: D-3\nrole: dev\nstatus: done\nattempts: 1\n"
                                       "updated: 2026-10-30T18:20:00Z\nowns: []\n---\n## Main session fixes\n"
                                       "- 2026-10-30T18:20:00Z final review P2 a.md:3: fixed\n\n## Result\n")
@@ -304,7 +301,6 @@ class FinalReviewReminderTest(unittest.TestCase):
 
 class UnreviewedTest(unittest.TestCase):
     def test_a_finished_dev_card_no_review_read_is_named(self):
-        # svp 261031-stage7-aws: card 92 (gate judgment 0.90) was committed without its review
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
@@ -364,7 +360,6 @@ class ChangedAfterRunTest(unittest.TestCase):
         self.assertIn("changed after the run's last card ended (no card, no review): src/after.go", out)
 
     def test_the_work_of_another_run_still_open_is_not_named(self):
-        # svp 261028: three runs in one worktree; one run's ADRs were named as no card's change
         self.touch("src/after.go", self.ended + 120)
         self.touch("docs/adr/0025.md", self.ended + 120)
         other = self.root / ".roster" / "runs" / "r4" / "cards"

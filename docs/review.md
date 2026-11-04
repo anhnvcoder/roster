@@ -15,14 +15,14 @@ trên ghế `final`).
   thêm hoặc đã đổi; vòng không có gì đổi thì chỉ kiểm lại các P0/P1 còn mở.
 - **Định nghĩa dùng chung:** công thức số liệu, ánh xạ field ↔ cột, hợp đồng giữa các card được lead
   ghi một lần ở mục `## Definitions` của card lead; card khác trỏ tới, không chép lại. Advisor đối
-  chiếu mọi card với mục đó trong cùng một vòng và nêu hết chỗ lệch một lượt (Acme 261103: định
-  nghĩa chép ở nhiều card làm critique lặp 7 lượt, mỗi lượt lộ một chỗ lệch mới).
-- `--skip-plan-review` chỉ dùng khi anh bảo bỏ bước này.
+  chiếu mọi card với mục đó trong cùng một vòng và nêu hết chỗ lệch một lượt (định nghĩa chép ở nhiều card làm critique lặp
+  nhiều lượt, mỗi lượt lộ một chỗ lệch mới).
+- `--skip-plan-review` chỉ dùng khi bạn bảo bỏ bước này.
 - **Thêm ý kiến:** `--also <profile>` (lặp được) thêm advisor ngồi ghế `plan` của profile đó, ví dụ
   `--also codex-sub` là Astra high.
   - Các advisor chạy song song trong cùng một lệnh, mỗi người một card `<id>.review-<profile>.md` và
     không đọc kết luận của nhau.
-  - Phiên chính sửa phát hiện P0/P1 của mọi advisor và đưa anh xem từng kết luận; nếu chạy lại lead,
+  - Phiên chính sửa phát hiện P0/P1 của mọi advisor và đưa bạn xem từng kết luận; nếu chạy lại lead,
     roster chép phát hiện của mọi advisor đòi sửa vào card lead.
   - Provider của profile thêm phải nằm trong `allow_providers`, nếu không roster từ chối trước khi chạy
     advisor nào.
@@ -42,7 +42,7 @@ Reviewer làm gì:
   chờn (phụ thuộc thời gian hay trạng thái dùng chung).
 - P0/P1 phải có đường xảy ra thật (input hay sự kiện mà card, project hay cách dùng bình thường tạo
   ra); lỗi chỉ input gượng ép mới gây ra là P2.
-- Phát hiện mà card ghi anh hay phiên chính đã chốt (hạ mức, nhận, dời sang card sau) thì không nêu lại
+- Phát hiện mà card ghi bạn hay phiên chính đã chốt (hạ mức, nhận, dời sang card sau) thì không nêu lại
   ở mức cao hơn.
 - Review lần sau của cùng card chuyển kết quả cũ xuống `## Previous review` và nói từng phát hiện cũ
   đã sửa chưa.
@@ -62,7 +62,7 @@ Quy định cho phiên chính:
   - Chạy lần lượt (chạy cùng lúc thì hai lượt test đụng nhau ở DB test và Redis dùng chung), card
     riêng `<id>.review-<profile>.md`.
   - Card qua khi mọi reviewer `approve`; vòng sửa nhận phát hiện của mọi reviewer đòi sửa.
-- **Theo run** (chỉ khi anh bảo; mặc định mỗi review một người soát, phiên chính không hỏi): `"cross": true` trong `run.json` thì có
+- **Theo run** (chỉ khi bạn bảo; mặc định mỗi review một người soát, phiên chính không hỏi): `"cross": true` trong `run.json` thì có
   thêm một người soát thuộc họ model khác, chạy sau người soát chính (bảng `review.cross.profiles`):
   - plan → advisor họ khác với lead (lead Claude → Astra);
   - card judgment / security → reviewer họ khác với người viết card (Claude viết → Codex soát, và
@@ -103,7 +103,7 @@ topic, mã lỗi lệch nhau; code lệch ADR; luồng đi qua nhiều card; vi�
 ## Ít thời gian hay quota
 
 `"card_reviews"` trong `run.json` bỏ review từng card, dồn cho review cuối. Phiên chính chỉ bật khi
-anh bảo.
+bạn bảo.
 
 | `run.json` | Review riêng từng card | Review cuối |
 |---|---|---|

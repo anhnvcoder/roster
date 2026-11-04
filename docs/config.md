@@ -23,7 +23,7 @@ phiên khác cũng sửa (svp):
 }
 ```
 
-`run.json` của một run (đặt cạnh `cards/`, phiên chính ghi khi anh nói): review chéo, review trên key
+`run.json` của một run (đặt cạnh `cards/`, phiên chính ghi khi bạn nói): review chéo, review trên key
 trả phí, chỉ review riêng card security:
 
 ```json
@@ -52,10 +52,10 @@ Thường chỉ có:
 | `allow_providers` | luôn có: provider nào dữ liệu được đi tới ([bật cho project](../README.md#bật-cho-một-project)) |
 | `sandbox: false` | công cụ của project bị sandbox chặn |
 | `profile` | muốn ghim một profile |
-| `profiles` | profile riêng (ví dụ `company-hands`) |
+| `profiles` | profile riêng (ví dụ một profile để việc tay chân chạy qua gateway) |
 | `gate`, `staffing` | câu hỏi gate riêng, mô tả hạng riêng |
 | `review_profile` | mọi review của project trên một profile (ví dụ `claude-api`) |
-| `shared` | đường dẫn mà phiên khác hay anh cũng sửa, xoá, commit, amend trong lúc card chạy (Acme: mọi folder không phải code như `plans/`, `docs/`, `infra/`, ghi chép của mọi ticket). Ở đó thay đổi ngoài `owns` và HEAD đổi chỉ tính cho worker khi chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run |
+| `shared` | đường dẫn mà phiên khác hay bạn cũng sửa, xoá, commit, amend trong lúc card chạy (ví dụ mọi folder không phải code như `plans/`, `docs/`, `infra/`, ghi chép của mọi ticket). Ở đó thay đổi ngoài `owns` và HEAD đổi chỉ tính cho worker khi chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run |
 | `resources` | tài nguyên dùng chung (dưới) |
 
 `roster init` không ghim profile, nên project đi theo `roster.json` chung. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được thay đổi của `roster.json` sau này.

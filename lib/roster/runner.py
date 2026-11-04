@@ -172,7 +172,7 @@ class Outcome:
 
 
 def hop(a: Resolved, b: Resolved) -> str:
-    """`fable→opus` on one provider, `company-claude/sonnet→max/sonnet` across providers."""
+    """`fable→opus` on one provider, `claude-api/sonnet→claude-sub/sonnet` across providers."""
     if a.provider == b.provider:
         return f"{a.model}→{b.model}"
     return f"{a.provider}/{a.model}→{b.provider}/{b.model}"
@@ -336,8 +336,7 @@ def needs_judgment(meta: dict, body: str) -> bool:
     security."""
     tags = meta.get("tags") or []
     decision = LEAD_DECISION.search(body)
-    # svp 261031-stage7-aws: card 65, added after the critique with `review: judgment` in its
-    # frontmatter, ran without one; its review read that field as judgment all the same
+    # a `review: judgment` written in the frontmatter before the gate ran counts as the lead's decision
     written = str(meta.get("review") or "").lower() == "judgment" and not meta.get("review_p")
     return "security" in ([tags] if isinstance(tags, str) else tags) or written or bool(
         decision and decision.group(1).lower() == "judgment")
@@ -545,7 +544,7 @@ def role_of(path: Path) -> str | None:
 
 def review_sep(cards_dir: Path) -> str:
     """How review cards are named beside a card: `<id>.review.md`, which sorts right after the
-    card, or `<id>-review.md` in a run that already named them so (runs before 2026-10-11)."""
+    card, or `<id>-review.md` in an older run that already named them so."""
     old = [p for p in cards_dir.glob("*-review*.md")  # `.final-review` holds "-review" too: not old
            if ".review" not in p.stem and ".final-review" not in p.stem and role_of(p) in REVIEW_ROLES]
     return "-" if old else "."
@@ -860,7 +859,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     status = meta.get("status")
     # a tester's card is done once its gate is computed, PASS or FAIL (roles/tester.md): a gate
     # that failed is a finding about the code, not a failed run, so the run after the fix is a
-    # recheck that keeps its seat (svp 261102 card 60 was moved up a tier for finding two bugs)
+    # recheck that keeps its seat
     if job.role == "tester" and status == "failed" and gate_of(body):
         status = "done"
         card.set_fields(job.card_path, {"status": "done"})
@@ -900,7 +899,6 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         outside = [p for p in outside if p not in claimed]
     # a file git ignores (a tool's lock file, a cache) that changed in a repository a card alongside
     # works in too may be either card's: it is this worker's only when what it asked names it
-    # (svp 261031 card 93 was failed for the lock file card 96's `make check` rewrote)
     busy = [repo for repo in own_repos if any(repo in owned_repos(root, e["owns"]) for e in others)]
     beside = [p for p in outside or [] if "stat" in (_kind(before.get(p, "-")), _kind(after.get(p, "-")))
               and any(_inside(root / p, repo) for repo in busy) and not by_worker(root, p, repos, [], asked)]
@@ -908,7 +906,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         outside = [p for p in outside if p not in beside]
     # a file git ignores that a tool rewrote (a tsbuildinfo, a module's lock file, a cache) never
     # reaches a commit: it is noted, not failed; a dotenv file holds secrets and settings, so it
-    # still fails (svp: ten of the first twenty-three `roster accept`s were such tool output)
+    # still fails
     generated = [p for p in outside or [] if "stat" in (_kind(before.get(p, "-")), _kind(after.get(p, "-")))
                  and not Path(p).name.startswith(".env")]
     if generated:
@@ -1325,7 +1323,6 @@ def moved_by_worker(root: Path, repo: Path, asked: list[tuple[str, str, float | 
         if not count:
             continue
         # every such command runs in a folder its `cd` and `-C` tell: it moves the repository it runs in
-        # (svp 261101 card 85 checked out a clone in /tmp that named svp-backend)
         dirs = _history_dirs(text)
         if len(dirs) == count and None not in dirs:
             if any(_inside(d, repo) for d in dirs):
@@ -1458,8 +1455,7 @@ def _only_reads(tool: str, text: str, names: set[str]) -> bool:
         return False
     if tool == "shell":  # codex runs each command as `/bin/zsh -lc '<command>'`
         text = _unwrapped(text)
-    # a script (a python heredoc) that names the file and writes nothing anywhere only reads it
-    # (Acme 261103: a codex advisor parsed the spec page the user was editing, and was failed);
+    # a script (a python heredoc) that names the file and writes nothing anywhere only reads it;
     # one that writes anywhere may write it through a variable
     if not WRITES.search(text):
         return True

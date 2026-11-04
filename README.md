@@ -1,23 +1,53 @@
 # roster
 
-Phiên Claude Code chính (người điều phối) giao việc dưới dạng **card** cho các **vai** cố định:
+**roster biến một phiên Claude Code thành người điều phối một nhóm AI có vai rõ ràng**: một AI lên
+kế hoạch, một AI khác phản biện kế hoạch, nhiều AI làm từng phần việc, một AI khác review từng phần,
+một AI kiểm cuối. Mỗi việc chạy trong một tiến trình riêng với context sạch, và những gì kiểm được
+bằng code thì roster kiểm bằng code, không dựa vào lời hứa của model.
 
-- `lead` lập kế hoạch, `advisor` phản biện kế hoạch, `dev` làm, `reviewer` review, `tester` chạy test.
-  Prompt của mỗi vai cố định trong `roles/`.
-- **Ai đóng vai** là cấu hình: engine (`claude`, `codex`, `pi`), provider (gói hay key nào trả tiền),
-  model và effort, khai trong `roster.json`.
-- **Những gì kiểm được bằng code thì code làm:** card chỉ được sửa file trong `owns`, tối đa 2 vòng
-  sửa, kế hoạch phải qua phản biện, không review thì không có review cuối, log đầy đủ, chi phí cộng dồn.
+## Vì sao cần
+
+Một phiên Claude làm từ đầu tới cuối một việc lớn thường gặp ba vấn đề:
+
+- **Tự soát code của chính mình** thì khó thấy lỗi của mình.
+- **Phiên càng dài càng quên**, chi tiết đầu việc bị trộn hoặc lẫn với cuối việc.
+- **Không có chốt chặn:** model có thể sửa lan ra ngoài phạm vi, tự commit, sửa mãi một lỗi không xong,
+  và không ai đo nó tốn bao nhiêu.
+
+## roster làm gì
+
+- **Chia việc thành card.** Mỗi card là một file Markdown: mục tiêu, các trường hợp cần lường trước,
+  điều kiện xong (chạy được để kiểm), và `owns`: những file card đó được sửa.
+- **Mỗi vai một prompt cố định** trong `roles/`: `lead` lên plan, `advisor` phản biện plan, `dev` làm,
+  `reviewer` review, `tester` chạy test. Bước chỉ người làm được (tạo tài khoản, điền key) là card
+  `human`.
+- **Ba tầng soát:** phản biện plan trước khi code, review từng card sau khi làm, và review cuối cho
+  những gì nằm giữa các card. Lỗi P0/P1 phải sửa xong mới đi tiếp.
+- **Chốt chặn bằng code:** card sửa file ngoài `owns`, tự đổi git history hay hết 2 vòng sửa thì bị dừng;
+  không review thì không có review cuối; hai card dùng chung một port hay một cluster thì chạy lần lượt.
+- **Đúng model cho đúng việc:** ai ngồi ghế nào là cấu hình (engine `claude`, `codex` hay `pi`; gói hay
+  key nào trả tiền; model; effort). Việc vặt cho model rẻ, việc tiền, bảo mật, hạ tầng cho model mạnh;
+  card trượt review thì tự lên hạng. Mặc định dùng gói Claude, review có thể chuyển sang Codex.
+- **Theo dõi được:** `roster status` cho từng card ai làm, bao lâu, tốn bao nhiêu, review nói gì;
+  `roster watch` báo tiến độ trong lúc chạy; `roster stats` thống kê qua mọi dự án.
+
+**Khi nào nên dùng:** việc lớn (vài card trở lên) hoặc rủi ro (tiền, auth, dữ liệu, hạ tầng). Việc nhỏ,
+sửa nhanh hay khám phá thì dùng Claude Code bình thường sẽ nhanh hơn: roster chậm hơn vì soát kỹ hơn.
+
+## Cài đặt
 
 Python 3.11+, chỉ dùng thư viện chuẩn. Cần `claude` (đăng nhập gói Claude); `codex`, `pi` và
-`OPENROUTER_API_KEY` (cho [Jev](docs/jev.md)) là tuỳ chọn.
+`OPENROUTER_API_KEY` (cho [Jev](docs/jev.md), model nhỏ chấm rủi ro) là tuỳ chọn.
 
 ```bash
-git clone git@github.com:anhnvcoder/roster.git ~/Dev/anhnv/tools/roster   # repo private
-ln -s ~/Dev/anhnv/tools/roster/bin/roster ~/.local/bin/roster
+git clone <địa chỉ repo roster> ~/tools/roster
+ln -s ~/tools/roster/bin/roster ~/.local/bin/roster
 roster doctor              # CLI, đăng nhập, key, model mỗi provider có thật không, ai ngồi ghế nào
 python3 -m unittest        # chạy ở thư mục repo
 ```
+
+Provider chỉ máy bạn dùng (gateway của công ty, key riêng) khai trong `~/.config/roster/roster.json`,
+không sửa `roster.json` của repo: [config riêng của máy](docs/providers.md#config-riêng-của-máy).
 
 ## Bật cho một project
 
@@ -31,13 +61,13 @@ Rồi làm theo những gì `init` in ra:
 1. **Giữ file của roster ngoài git:** `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`,
    `CLAUDE.local.md` vào `.git/info/exclude` (repo khách) hoặc `.gitignore` (repo của mình). Log trong
    `.roster/` chứa toàn bộ phiên làm việc của worker; `roster doctor` báo lỗi khi còn file nào git sẽ commit.
-2. **Cho phiên chính biết roster:** `echo '@~/Dev/anhnv/tools/roster/session.md' >> CLAUDE.local.md`,
+2. **Cho phiên chính biết roster:** `echo '@~/tools/roster/session.md' >> CLAUDE.local.md` (đúng đường dẫn bạn cài),
    rồi cho phép import file ngoài khi Claude Code hỏi.
 3. **Quyết định dữ liệu được đi đâu:** `allow_providers` trong `.roster.json` bắt đầu chỉ với
    `claude-sub`. Thêm khi cần:
    - `openrouter-decisions`: cho Jev đọc card và diff;
    - `claude-api`: có thể dùng key trả phí;
-   - `company-claude` / `company-codex`: khách cho phép gateway công ty.
+   - provider riêng của máy (ví dụ gateway công ty), khi project đó cho phép.
 
    Provider không có trong danh sách thì roster từ chối gửi, kể cả khi được bảo bằng prompt.
 4. `roster doctor` (`--live` gọi thử mỗi model một lần), rồi mở phiên Claude Code mới.
@@ -47,18 +77,18 @@ Mẫu `.roster.json` cho một repo và cho thư mục nhiều repo: [cấu hìn
 
 ## Dùng hằng ngày
 
-Trong phiên Claude Code của project, **chỉ khi anh nói "dùng roster …"** thì phiên chính mới đi qua
+Trong phiên Claude Code của project, **chỉ khi bạn nói "dùng roster …"** thì phiên chính mới đi qua
 roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thường. Khi đã dùng, phiên chính làm theo
 `session.md`:
 
 ```mermaid
 flowchart TD
-    ask(["Anh: dùng roster cho …"]) --> lead["① lead: đọc code, chia việc thành card<br/>owns · after · review: judgment / pattern / none"]
+    ask(["Bạn: dùng roster cho …"]) --> lead["① lead: đọc code, chia việc thành card<br/>owns · after · review: judgment / pattern / none"]
     lead --> critique{"② critique plan (advisor)"}
     critique -- revise --> edit["phiên chính sửa card"] --> critique
-    critique -- approve --> stop(["③ DỪNG: anh duyệt plan"])
+    critique -- approve --> stop(["③ DỪNG: bạn duyệt plan"])
     stop --> dev["④ card dev: Jev chọn hạng, tối đa 3 card song song<br/>roster kiểm owns, git history, số vòng"]
-    human[["card human: anh tự làm<br/>tài khoản, key, lệnh chạm cloud"]] -.->|"after:"| dev
+    human[["card human: bạn tự làm<br/>tài khoản, key, lệnh chạm cloud"]] -.->|"after:"| dev
     dev --> gate["gate Jev đọc diff → judgment / pattern"]
     gate --> review{"⑤ review card<br/>(bỏ khi card_reviews, trừ card security)"}
     review -- changes-requested --> fix["⑥ vòng sửa: chạy lại ở hạng cao hơn, tối đa 2"] --> dev
@@ -68,7 +98,7 @@ flowchart TD
     final -- "P0/P1 (+ P2 muốn sửa)" --> follow["card 9x: sửa, review như thường"] --> check
     final -- approve --> check{"final check (tester)"}
     check -- "gate FAIL" --> refix["sửa theo phát hiện, kiểm lại (không tính vòng sửa)"] --> check
-    check -- "gate PASS" --> report(["⑧ roster status / stats → anh quyết commit, push"])
+    check -- "gate PASS" --> report(["⑧ roster status / stats → bạn quyết commit, push"])
 ```
 
 - ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Model nào ngồi từng ghế: [ai làm ghế nào](docs/seats.md).
@@ -80,7 +110,7 @@ flowchart TD
   qua card và review, trừ sửa nhỏ đã chỉ rõ cách sửa (`roster fixed`). `roster status` liệt kê file bị
   sửa sau khi card cuối kết thúc mà không card nào làm (ở thư mục nhiều repo: chỉ trong đường dẫn mà
   card của run sở hữu).
-- Phiên chính **dừng hỏi anh** khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa
+- Phiên chính **dừng hỏi bạn** khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa
   ngoài `owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; tới card `human`; trước mọi
   commit hoặc push.
 - Phiên chính nạp `session.md` một lần lúc mở phiên. File đổi sau khi run đã bắt đầu thì

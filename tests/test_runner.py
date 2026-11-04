@@ -32,7 +32,7 @@ print(json.dumps({"type": "system", "subtype": "init", "model": "claude-" + mode
                   "worker_mark": os.environ.get("ROSTER_WORKER")}))
 if scenario == "silent":
     sys.exit(0)
-if scenario == "gone":  # what claude -p printed for an unknown model (captured 2026-10-10)
+if scenario == "gone":
     print('[claude-code:unrecognized_model] {"model":"%s","query_source":"sdk"}' % model)
     print(json.dumps({"type": "assistant", "error": "model_not_found", "message": {"model": "<synthetic>",
           "content": [{"type": "text", "text": "There's an issue with the selected model (%s)." % model}]}}))
@@ -43,7 +43,7 @@ if scenario == "ratelimit":
     print(json.dumps({"type": "assistant", "error": "rate_limit", "message": {"content": []}}))
     print(json.dumps({"type": "result", "is_error": True, "api_error_status": 429, "result": "API Error: 429"}))
     sys.exit(1)
-if scenario == "login":  # what claude -p printed when its OAuth session expired (captured 2026-10-21)
+if scenario == "login":
     print(json.dumps({"type": "assistant", "error": "authentication_failed", "message": {"model": "<synthetic>",
           "content": [{"type": "text", "text": "Failed to authenticate: OAuth session expired and could not be refreshed"}]}}))
     print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "terminal_reason": "api_error",
@@ -320,8 +320,6 @@ class RunnerTest(RunnerBase):
         self.assertIn("T-1.md uses cluster, which `resources` in .roster.json does not list (known: k3d-svp)", err)
 
     def test_a_fixed_port_is_a_resource_of_the_machine_without_listing_it(self):
-        # Acme 261103 card 25 found port 3002 taken by svp's next dev server: two projects that
-        # list no resources still never run two cards on one port at once
         self.uses({}, "port:3002")
         holder = subprocess.Popen(["sleep", "30"])
         self.addCleanup(holder.wait)
@@ -406,8 +404,6 @@ class RunnerTest(RunnerBase):
         self.assertEqual(self.meta()["attempts"], "1")
 
     def test_a_run_that_did_its_work_and_waits_on_ci_counts_like_a_finished_one(self):
-        # svp 261025 card 10a: each run fixed the review's findings, then stopped `waiting on` CI;
-        # counted as questions, its fix rounds had no limit and never moved it up a seat
         code, _, _ = self.run_card("waiting")
         self.assertEqual((code, self.meta()["status"], self.meta()["attempts"]), (1, "blocked", "1"))
         self.run_card("done")  # CI passed: reading its result is no fix round
@@ -431,7 +427,6 @@ class RunnerTest(RunnerBase):
         self.assertLess(body.index(heading), body.index("## Result"))
 
     def test_findings_on_a_card_whose_runs_all_stopped_blocked_still_reach_it(self):
-        # stage 6b card 91b: work done, stopped `waiting on` CI, reviewed, review asked for changes
         self.review_says("Verdict: changes-requested\nP1 src/a.py:1 — off by one")
         self.card.write_text(self.card.read_text().replace("status: done", "status: blocked")
                              .replace("attempts: 1", "attempts: 0"))
@@ -444,9 +439,6 @@ class RunnerTest(RunnerBase):
         self.assertEqual(self.card.read_text().count("P1 src/a.py:1 — off by one"), 1)
 
     def test_a_new_review_after_a_fix_round_that_asked_a_question_reaches_the_card(self):
-        # svp 261026 card 40a: fix round 1 stopped blocked on a question (not counted); the next
-        # review asked for something else, and the run after it, fix round 1 again, kept the old
-        # findings only
         self.review_says("Verdict: changes-requested\nP1 src/a.py:1 — off by one")
         self.run_card("blocked")
         self.assertIn("## Fix round 1", self.card.read_text())
@@ -577,8 +569,6 @@ class RunnerTest(RunnerBase):
         return code, out.getvalue(), err.getvalue()
 
     def test_a_small_fix_by_the_main_session_is_recorded_and_reviewed_with_the_card(self):
-        # the user, 2026-10-26: a one-line P1 left after the last fix round is the main session's to
-        # fix, written into roster so the next review and the status read it
         self.run_card("done")
         before = self.meta()
         self.card.with_name("T-1.review.md").write_text(
@@ -598,7 +588,6 @@ class RunnerTest(RunnerBase):
                          "- 2099-01-03T00:00:00Z P1 src/a.py:1 off by one: 2 → 3")
         self.assertIn("T-1 → main-session fix recorded", out)
         self.assertEqual(runner.changes_asked(self.card, meta), [])
-        # svp 261026: a review running meanwhile read the file and was failed for "changing" it
         entries = [e for _, e in runner.active._entries(self.w.project) if e.get("main")]
         self.assertEqual([(e["card"], e["owns"]) for e in entries], [(".roster/runs/r1/cards/T-1.md", ["src/a.py"])])
         self.assertLessEqual(entries[0]["start"], (self.w.project / "src/a.py").stat().st_mtime)
@@ -631,8 +620,6 @@ class RunnerTest(RunnerBase):
         self.assertIn("OUTSIDE owns: .env", out)
 
     def test_a_tester_that_found_failing_cases_is_done_with_its_gate(self):
-        # svp 261102 card 60: the tester marked its card failed for a Gate FAIL; the rerun after the
-        # fix counted as its fix round and moved it up a tier, though its work was right
         self.card.write_text(self.card.read_text().replace("role: dev", "role: tester"))
         data = json.loads(self.w.global_path.read_text())
         data["roles"]["tester"] = "pattern"
@@ -647,8 +634,6 @@ class RunnerTest(RunnerBase):
         self.assertIn("gate FAIL", status.card_line(self.card.parent.parent, self.card)[0])
 
     def test_a_commit_of_others_to_the_cards_own_paths_is_named_for_its_review(self):
-        # the user, 2026-11-04: a pull or the main session's commit in the card's paths while it runs
-        # lands in the card's diff, and its review would read it as the card's work
         code, out, err = self.run_card("upstream")
         self.assertEqual(code, 0, err)
         self.assertIn("HEAD moved meanwhile, not by this worker", out)
@@ -662,7 +647,6 @@ class RunnerTest(RunnerBase):
         self.assertIn("# warning: the repository is in the middle of a merge, rebase or cherry-pick", out)
 
     def test_an_ignored_file_a_tool_rewrote_is_noted_not_failed(self):
-        # svp 261021 web cards: tsc rewrote web/tsconfig.tsbuildinfo, and each card was failed for it
         code, out, err = self.run_card("build-output")
         self.assertEqual(code, 0, err)
         self.assertIn("owns ok · ignored files changed (tool output, never committed): app.tsbuildinfo", out)
@@ -676,8 +660,6 @@ class RunnerTest(RunnerBase):
         self.assertIn("owns ok", out)
 
     def test_a_directory_ignored_by_the_end_of_the_run_is_not_watched(self):
-        # web 261021: node_modules was untracked when a review started; a card alongside reinstalled
-        # its packages and added the ignore rule, and the review was failed for the .bin shims
         shim = self.w.project / "web" / "pkgs" / ".bin" / "eslint"
         shim.parent.mkdir(parents=True)
         shim.write_text("#!/bin/sh\nexec eslint\n")
@@ -846,7 +828,6 @@ class PlanReviewTest(RunnerBase):
         self.assertEqual(code, 0, err)
 
     def test_a_later_critique_round_reads_what_changed_since_the_last(self):
-        # svp 261030-svp-web: eleven rounds, each reading some 35 cards again ($33.56 on the API)
         self.plan()
         from roster import review
         lead = self.card.parent / "L-1.md"
@@ -865,7 +846,6 @@ class PlanReviewTest(RunnerBase):
         self.assertIn("no card of this plan changed since the last: say for each P0/P1", body)
         card.set_section(advisor, "## Result", "Verdict: approve")
         card.set_fields(advisor, {"status": "done"})
-        # svp 261031-stage7-aws: the lead ran `sed -i` over every card; T-3 came out as it was
         for p in self.card.parent.glob("[LT]-*.md"):
             os.utime(p, None)
         self.card.write_text(self.card.read_text().replace("# T-1\n", "# T-1\nrevised\n"))
@@ -877,7 +857,6 @@ class PlanReviewTest(RunnerBase):
         self.assertIn("/T-3.md`\n", body)
         self.assertIn("L-1.md` (the lead card: the goal and its Result)\n", body)
         self.assertIn("other cards only where the marked ones meet them", body)
-        # svp 261030-svp-web: a card added after the last round that ran already is reviewed on its own
         card.set_fields(advisor, {"status": "done"})
         (self.card.parent / "T-4.md").write_text(CARD.format(attempts=1).replace("T-1", "T-4")
                                                  .replace("status: todo", "status: done"))
@@ -919,7 +898,6 @@ class PlanReviewTest(RunnerBase):
         self.assertEqual(self.run_card("done")[0], 0)
 
     def test_a_card_rewritten_as_it_was_stays_held_by_its_p1(self):
-        # svp 261031-stage7-aws: `sed -i` over every card moves each mtime, changed or not
         self.plan()
         from roster import review
         lead = self.card.parent / "L-1.md"
@@ -1044,8 +1022,6 @@ class ParallelTest(RunnerBase):
         self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
 
     def test_an_ignored_file_changed_beside_a_card_in_the_same_repository_is_not_blamed_unnamed(self):
-        # svp 261031 card 93: card 96's `make check` alongside rewrote a module's ignored
-        # .terraform.lock.hcl; card 93, which never named it, was failed for it
         self.running("X-1", ["docs/"])
         code, out, err = self.run_card("dotenv")  # .env changes; this worker's calls never name it
         self.assertEqual(code, 0, err)
@@ -1053,8 +1029,6 @@ class ParallelTest(RunnerBase):
                       "its repository, never named by this worker: .env", out)
 
     def test_a_change_a_card_alongside_made_is_not_this_cards(self):
-        # web 261021: a dev card's worker edited a test outside every owns while a review ran; the
-        # review was failed for it although only the dev worker's tool call named the file
         self.running("X-1", ["docs/"])
         log = self.w.project / ".roster/runs/r9/logs/X-1.log"
         log.parent.mkdir(parents=True)
@@ -1068,8 +1042,6 @@ class ParallelTest(RunnerBase):
         self.assertIn("owns ok (alongside X-1) · changed by a card alongside, not by this worker: README.md (X-1)", out)
 
     def test_a_main_session_fix_while_a_card_runs_is_not_that_cards(self):
-        # svp 261026: a review read ADR-0024 while the main session fixed it for card 10a, and was
-        # failed for "changing" it
         self.run_card("done")
         other = self.card.with_name("P-2.md")
         other.write_text(CARD.format(attempts=0).replace("id: T-1", "id: P-2").replace("  - src/", "  - lib/p2/"))
@@ -1086,8 +1058,6 @@ class ParallelTest(RunnerBase):
         self.assertIn("owns ok (alongside T-1)", "\n".join(lines))
 
     def test_a_card_that_ended_between_the_main_sessions_fix_and_roster_fixed_gets_its_status_back(self):
-        # svp 261028: the plan review ended a second after the main session's edit and 20 s before
-        # its `roster fixed`, and was failed for the edited file
         self.run_card("done")
         other = self.card.with_name("P-2.md")
         other.write_text(CARD.format(attempts=0).replace("id: T-1", "id: P-2").replace("  - src/", "  - lib/p2/"))
@@ -1212,7 +1182,7 @@ class RunProfileTest(RunnerBase):
 
 
 class WorkspaceTest(unittest.TestCase):
-    """A project root that is not a repository but holds several (Acme's repos and worktrees)."""
+    """A project root that is not a repository but holds several (repositories and worktrees side by side)."""
 
     def setUp(self):
         self.w = World()
@@ -1379,20 +1349,15 @@ class GitHistoryTest(unittest.TestCase):
             self.assertTrue(self.moved(command), command)
 
     def test_commands_that_only_read(self):
-        # stage 6b card 70 was failed for `git merge-base`, which reads
         for command in ("git log --oneline main..HEAD | wc -l; git merge-base main HEAD",
                         "git log --merges -3", "git diff main -- a.txt && echo 'commit me later'",
                         "git show HEAD:docs/am.md", "grep -n checkout Makefile; git status",
-                        # a path after `--` restores files; HEAD stays (stage 6b card 91b)
                         "cd web && git checkout -- lib/format.ts 2>&1; git status --short",
                         "git reset -q -- a.txt", "git checkout HEAD -- a.txt b.txt",
-                        # with no branch or commit it only prints where HEAD is (svp 261102 lead card)
                         "cd backend && git checkout -q 2>/dev/null; git grep -n x origin/main"):
             self.assertFalse(self.moved(command), command)
 
     def test_git_in_a_folder_outside_the_repository_does_not_move_it(self):
-        # svp 261101 card 85: a tester checked out a clone in /tmp/rc85; its command named
-        # svp-backend and a clone called gitops, and the main session's commits were blamed on it
         ran = ("cd /tmp/rc85 && git clone -q https://github.com/o/svp-backend.git be"
                " && git -C be checkout -q 9d4a73a && cd be && bash run.sh")
         for repo in ("backend", "gitops"):
@@ -1435,8 +1400,6 @@ class SharedReadTest(unittest.TestCase):
             return runner.by_worker(root, "plans/qa.html", [], [], calls, ["plans/"])
 
     def test_a_script_that_only_reads_a_shared_file_does_not_claim_its_change(self):
-        # Acme 261103: a codex advisor read the spec QA page with a python heredoc while the
-        # user edited it, and was failed for "changing" it
         read = ("/bin/zsh -lc \"python3 - <<'PY'\nfrom pathlib import Path\n"
                 "s=Path('plans/qa.html').read_text()\nprint(s[:100])\nPY\"")
         self.assertFalse(self.named([("shell", read, None)]))
@@ -1462,8 +1425,6 @@ class CodexCallsTest(unittest.TestCase):
                          for t in ("item.started", "item.completed"))
 
     def test_what_a_codex_worker_read_is_not_a_command_it_ran(self):
-        # svp 261028 10e review: the ADR it read said "`git revert` bản lỗi"; the main session's
-        # commit meanwhile was blamed on the reviewer
         read = self.log("/bin/zsh -lc 'cat docs/adr/0024.md'", "- Revert (`d934ae2`, `git revert` bản lỗi)")
         self.assertFalse(runner.moved_by_worker(Path("/p"), Path("/p"), runner.codex_calls(read), named=False))
         ran = self.log("/bin/zsh -lc 'git commit -qam x'")
@@ -1486,7 +1447,6 @@ class FailureReasonTest(unittest.TestCase):
                          "stopReason": "error", "errorMessage": "429 Rate limit exceeded"}}), "rate limit or quota")
 
     def test_company_gateway_out_of_quota_as_captured(self):
-        # claude -p and codex exec against the company gateway on 2026-10-10
         claude = json.dumps({"type": "result", "is_error": True, "api_error_status": 402,
                              "terminal_reason": "api_error", "result": "API Error: 402 Payment Required"})
         self.assertEqual(runner.failure_reason(claude, ""), "rate limit or quota")
@@ -1500,7 +1460,6 @@ class FailureReasonTest(unittest.TestCase):
         self.assertEqual(self.reason({"type": "error", "message": "stream error: 503 Service Unavailable"}), "api error")
 
     def test_codex_model_at_capacity_as_captured(self):
-        # Acme 261026 card 30 review: counted as a failed review with a malformed reply
         msg = "Selected model is at capacity. Please try a different model."
         self.assertEqual(self.reason({"type": "error", "message": msg},
                                      {"type": "turn.failed", "error": {"message": msg}}), "api error")

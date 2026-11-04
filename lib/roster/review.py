@@ -67,8 +67,7 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
 
 
 def unreviewed(data: dict, cards_dir: Path) -> str:
-    """The finished dev cards whose level asks for a review that has none, each with its level
-    (svp 261031-stage7-aws card 92, gate judgment 0.90, was committed unreviewed)."""
+    """The finished dev cards whose level asks for a review that has none, each with its level."""
     names = []
     for path in sorted(cards_dir.glob("*.md")):
         meta, body = card.read(path)
@@ -167,8 +166,7 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
                  "round, and say for each P0/P1 under \"## Previous review\" whether it is resolved. Read the "
                  "other cards only where the marked ones meet them (shared paths, `after:`, contracts "
                  "between them); the earlier rounds critiqued them.") if any(marks) or lead_mark else ""
-        # svp 261031-repo-rename: a P1 resolved in another run's cards, nothing here changed, and the
-        # round read the whole plan again to say so
+        # a round with no card changed still checks the open P0/P1: they may be resolved elsewhere
         if not scope and re.search(r"^[-*\s]*\**P[01]\b", _result_of(old_body), re.M):
             scope = ("\n\nA later round, and no card of this plan changed since the last: say for each P0/P1 "
                      "under \"## Previous review\" whether it is resolved (it may be, outside these cards), "
@@ -392,8 +390,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     named = any((override or {}).values())  # a reviewer the user named outright: nobody is added
     cross = cross and not named and bool(runner.run_setting(dev_path, "cross"))
     if meta.get("role") == "lead" and final:
-        # the final review reads what falls between the cards; a card no review read leaves a hole
-        # in it (svp 261101: eight cards, one gated judgment at 0.90, were committed unreviewed)
+        # the final review reads what falls between the cards; a card no review read leaves a hole in it
         skipped = unreviewed(cfg.data, dev_path.parent)
         if skipped:
             raise ConfigError(f"final review waits on the review of {skipped}: run `roster review <card>` for "
@@ -426,8 +423,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         raise ConfigError(f"{meta.get('id', dev_path.stem)} has not run yet: review it after `roster run dev` "
                           f"has finished it")
     cid = str(meta.get("id") or dev_path.stem)
-    # svp 261030-svp-web: card 93 stopped blocked asking for a path outside its owns, was reviewed as
-    # it was, and the review found that same path again; a card waiting on CI did its work
+    # a card stopped blocked on its Blockers has not done its work yet; one waiting on CI has
     if meta.get("status") == "blocked" and not runner.WAITING.match(
             runner.last_reply(cfg.project_root, dev_path, cid).strip()):
         raise ConfigError(f"{cid} stopped blocked on its Blockers (a question, a path outside its owns): answer "

@@ -364,7 +364,7 @@ class ShippedConfigTest(unittest.TestCase):
 
     def test_every_role_resolves(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "config.toml").write_text("[model_providers.gw]\n")
+            (Path(tmp) / "config.toml").write_text("")
             with mock.patch.dict(os.environ, {"CODEX_HOME": tmp}):
                 data = config.read_json(config.GLOBAL_CONFIG)
                 for profile in data["profiles"]:
@@ -380,8 +380,6 @@ class ShippedConfigTest(unittest.TestCase):
                             config.resolve(one, role, seat=seat)
 
     def test_codex_sub_seats_terra_where_claude_sub_seats_sonnet(self):
-        # GPT-6.1 Terra ($1/$5 per 1M tokens, 2026-10-26) sits between Luna and Sol, as Sonnet does
-        # between Haiku and Opus
         data = config.deep_merge(config.read_json(config.GLOBAL_CONFIG), {"profile": "codex-sub"})
         self.assertEqual(config.resolve(data, "dev", seat=("tiers", "mid")).label, "codex/codex-sub/terra:high")
         self.assertEqual(config.resolve(data, "tester").label, "codex/codex-sub/terra:high")

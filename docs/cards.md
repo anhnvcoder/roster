@@ -36,8 +36,8 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
   - `uses`: tài nguyên dùng chung mà card giữ ([cấu hình](config.md#tài-nguyên-dùng-chung)).
 - Các mục: Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions.
 - Kết quả đọc từ Result và Blockers của card, không đọc từ câu trả lời của worker.
-- `role: human`: bước chỉ anh làm được (tài khoản, key, lệnh chạm cloud). roster không chạy nó; phiên
-  chính giao các bước cho anh và đánh `done` khi anh báo.
+- `role: human`: bước chỉ bạn làm được (tài khoản, key, lệnh chạm cloud). roster không chạy nó; phiên
+  chính giao các bước cho bạn và đánh `done` khi bạn báo.
 - Card tester `done` khi đã tính xong gate, PASS hay FAIL; `roster status` hiện `gate FAIL`, và
   `roster run` trả exit 1 khi FAIL.
 

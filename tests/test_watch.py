@@ -13,7 +13,6 @@ def write(path: Path, cid: str, role: str, status: str, result: str = "", blocke
 
 class WatchTest(unittest.TestCase):
     def test_each_change_and_what_a_running_card_does(self):
-        # the user, 2026-11-04: a Acme run went quiet for half an hour at a time
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()

@@ -39,7 +39,7 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 - **codex:** không có danh sách chặn, luật ghi trong prompt. Với sandbox thì `-s workspace-write` có
   mạng; không thì theo `~/.codex/config.toml`. Codex chỉ tự nạp `AGENTS.md`: project chỉ có
   `CLAUDE.md` thì prompt của worker codex có thêm một dòng bảo đọc `CLAUDE.md` trước khi làm. Luật
-  chung của anh tới codex qua `~/.codex/AGENTS.md`.
+  chung của bạn tới codex qua `~/.codex/AGENTS.md`.
 - **pi:** không có sandbox; `doctor` và `--dry-run` có cảnh báo.
 
 ## roster kiểm gì sau mỗi lần chạy (mọi engine)
@@ -47,7 +47,7 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 - **File sửa ngoài `owns`** (kể cả file bị ignore như `.env`) → card `failed`, với các ngoại lệ:
   - file bị ignore mà công cụ build ghi lại (`*.tsbuildinfo`, `.terraform.lock.hcl` của module, cache)
     chỉ được ghi chú, không fail; riêng file dotenv (`.env*`) vẫn fail;
-  - đường dẫn trong `shared` của `.roster.json` (phiên khác hay anh cũng sửa) chỉ tính cho worker khi
+  - đường dẫn trong `shared` của `.roster.json` (phiên khác hay bạn cũng sửa) chỉ tính cho worker khi
     chính lệnh của nó nhắc tới.
 - **HEAD bị đổi** bởi một lệnh git commit/reset/rebase/checkout/… của worker → card `failed`.
   - HEAD đổi mà worker không chạy lệnh nào như vậy (phiên chính commit card khác trong lúc card chạy)
@@ -63,12 +63,12 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   - HEAD đổi chỉ tính khi lệnh của worker vừa đổi history vừa nhắc tới repo đó;
   - worktree bị xoá trong lúc card chạy thì ghi `removed meanwhile`; chỉ fail khi đó là repo card sở
     hữu đường dẫn hoặc lệnh của worker xoá nó.
-- **Commit của người khác vào chính file card sở hữu** (anh `pull`, phiên chính commit) trong lúc card
+- **Commit của người khác vào chính file card sở hữu** (bạn `pull`, phiên chính commit) trong lúc card
   chạy: card không fail, nhưng diff của card (base_tree → head_tree) lẫn thay đổi đó. roster ghi mục
   `## Upstream changes` vào card (repo, hai HEAD, các file) và dặn reviewer bỏ phần đó ra. Trước khi
   chạy, `roster run` cảnh báo khi repo đang dở merge/rebase/cherry-pick hoặc thua upstream (theo lần
   fetch gần nhất). Quy định cho phiên chính: chỉ `pull`/`merge`/`rebase` giữa các card.
-- **Báo nhầm:** phiên chính xác nhận không phải lỗi của worker (anh tự sửa file đó, một phiên khác) thì
+- **Báo nhầm:** phiên chính xác nhận không phải lỗi của worker (bạn tự sửa file đó, một phiên khác) thì
   `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần dừng `blocked` khi đó không
   tính là vòng sửa.
 

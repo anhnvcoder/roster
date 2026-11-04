@@ -40,7 +40,7 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("review", help="review a dev card's change on the seat its risk calls for")
     p.add_argument("card", type=Path, help="the dev card")
     p.add_argument("--level", choices=["judgment", "pattern"], help="review at this level regardless of the card")
-    add_override_flags(p)  # who reviews, named outright (e.g. --model fable, --provider company-claude)
+    add_override_flags(p)  # who reviews, named outright (e.g. --model fable, --provider claude-api)
     p.add_argument("--final", action="store_true",
                    help="a lead card: review the run's whole change as one, after its cards were reviewed")
     p.add_argument("--also", action="append", default=[], metavar="PROFILE",

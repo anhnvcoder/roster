@@ -61,7 +61,7 @@ class ProjectTest(unittest.TestCase):
 
     def test_next_steps_only_list_what_is_left(self):
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
-        (self.root / "CLAUDE.local.md").write_text("@~/Dev/anhnv/tools/roster/session.md\n")
+        (self.root / "CLAUDE.local.md").write_text("@~/tools/roster/session.md\n")
         _, out, _ = self.roster("init")
         self.assertIn("1. keep roster's files out of git: add `.roster/`, `.roster.json`, `CLAUDE.local.md`, "
                       "`.claude/agents/roster-*.md` to", out)

@@ -210,8 +210,6 @@ class StaffingTest(RunnerBase):
         self.assertEqual(card.read(self.card)[0]["attempts"], "2")
 
     def test_a_run_cut_off_from_outside_is_not_a_fix_round(self):
-        # svp 261021: the user stopped card 80 mid-run (the machine swapped); roster was killed with
-        # it, so the card stayed `doing` with its attempt counted
         self.card.write_text(self.card.read_text().replace("status: todo", "status: doing")
                              .replace("attempts: 0", "attempts: 2").replace("owns:", "tier_used: mid\nowns:"))
         _, out, _ = self.run_card("done")
@@ -232,7 +230,6 @@ class StaffingTest(RunnerBase):
         self.assertEqual(card.read(self.card)[0]["attempts"], "2")
 
     def test_a_review_after_a_run_that_waits_on_ci_moves_the_card_up(self):
-        # svp 261025 card 10a: the work was done and reviewed; waiting on CI is not a question
         self.run_card("waiting")
         self.card.with_name("T-1-review.md").write_text(
             "---\nid: T-1-review\nrole: reviewer\nstatus: done\nupdated: 2099-01-02T00:00:00Z\nattempts: 1\n"
