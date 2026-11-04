@@ -300,7 +300,7 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         out(f"{job.card_id} {role} → refused: attempts {job.meta.get('attempts')}, the "
             f"{MAX_ATTEMPTS - 1} fix rounds are used up; decide what happens to this card")
         return 3
-    added = carry_review(job)
+    added = carry_review(job) or carry_changes(job)
     if added:
         job.staffing = f"{job.staffing} · {added}" if job.staffing else added
     outcome = execute(job)
@@ -608,6 +608,37 @@ def carry_review(job: Job) -> str:
     card.set_section(job.card_path, heading or f"## Fix round {rounds} — review findings (from {names})",
                      findings, before=before)
     return f"review findings added (fix round {rounds})"
+
+
+RECHECK = "## Recheck — changed since the last check"
+
+
+def carry_changes(job: Job) -> str:
+    """Before a tester checks a finished card again: name the dev cards of the run that finished
+    after its last check, so it re-proves what they reach instead of the whole run. Returns a note
+    for the summary, or ''."""
+    if job.role != "tester" or not job.recheck:
+        return ""
+    since = str(job.meta.get("updated", ""))
+    changed = []
+    for path in sorted(job.card_path.parent.glob("*.md")):
+        meta = card.read(path)[0]
+        if meta.get("role") == "dev" and str(meta.get("updated", "")) > since:
+            owns = meta.get("owns") or []
+            changed.append(f"- `{meta.get('id') or path.stem}`: "
+                           + ", ".join(f"`{o}`" for o in ([owns] if isinstance(owns, str) else owns)))
+    text = job.card_path.read_text(encoding="utf-8")
+    if not changed:
+        if RECHECK in text:  # an earlier recheck's list is not this one's
+            card.set_section(job.card_path, RECHECK, "No card changed code since your last check.")
+        return ""
+    before = "## Read first" if re.search(r"^## Read first\s*$", text, re.M) else "## Result"
+    card.set_section(job.card_path, RECHECK, "\n".join(
+        ["These cards changed code after your last check (their own reviews read them):", *changed, "",
+         "Run again the cases those changes can reach, and the checks over the whole change that",
+         "are cheap (typecheck, the scope of changed files). Keep the result of every other case",
+         "from your last check, saying it was not run again."]), before=before)
+    return f"recheck of {len(changed)} changed card{'s' if len(changed) > 1 else ''}"
 
 
 # a worker that did its work and stops only to wait on something outside (CI, a deploy) says so

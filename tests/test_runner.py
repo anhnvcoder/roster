@@ -633,6 +633,24 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 1)  # a failing gate is not a pass
         self.assertIn("gate FAIL", status.card_line(self.card.parent.parent, self.card)[0])
 
+    def test_a_tester_checked_again_is_told_which_cards_changed_since(self):
+        data = json.loads(self.w.global_path.read_text())
+        data["roles"]["tester"] = "pattern"
+        self.w.global_path.write_text(json.dumps(data))
+        self.card.write_text(CARD.format(attempts=1).replace("role: dev", "role: tester")
+                             .replace("status: todo", "status: done"))
+        card.set_fields(self.card, {"updated": "2026-11-04T10:00:00Z"})
+        for cid, updated in (("10-old", "2026-11-04T09:00:00Z"), ("75-late", "2026-11-04T11:00:00Z")):
+            (self.card.parent / f"{cid}.md").write_text(
+                f"---\nid: {cid}\nrole: dev\nstatus: done\nupdated: {updated}\nattempts: 1\nowns:\n"
+                f"  - src/{cid}.py\n---\n## Result\n")
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "done"}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["run", "tester", str(self.card)])
+        recheck = card.section(card.read(self.card)[1], runner.RECHECK)
+        self.assertIn("- `75-late`: `src/75-late.py`", recheck)
+        self.assertNotIn("10-old", recheck)
+
     def test_a_commit_of_others_to_the_cards_own_paths_is_named_for_its_review(self):
         code, out, err = self.run_card("upstream")
         self.assertEqual(code, 0, err)

@@ -40,6 +40,10 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
   chính giao các bước cho bạn và đánh `done` khi bạn báo.
 - Card tester `done` khi đã tính xong gate, PASS hay FAIL; `roster status` hiện `gate FAIL`, và
   `roster run` trả exit 1 khi FAIL.
+- Chạy lại card tester đã `done` (ví dụ final check sau khi có card sửa code mới): roster ghi vào card
+  mục `## Recheck — changed since the last check` liệt kê các card dev xong sau lần kiểm trước. Tester
+  chỉ chạy lại những gì các card đó chạm tới cùng các kiểm rẻ trên toàn bộ thay đổi (typecheck, phạm vi
+  file), phần còn lại giữ kết quả lần trước.
 
 ## roster tự lo những gì code làm được
 

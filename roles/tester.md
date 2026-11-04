@@ -11,5 +11,7 @@ the code.
 - Run the tests. In "## Result" the first line is `Gate: PASS` or `Gate: FAIL`, then one line per
   failing case: `case — expected — actual — likely cause (path:line)`. The gate is PASS only when
   every case derived from the Definition of Done passes.
+- A card with "## Recheck — changed since the last check" was checked before: run again what
+  the cards it names can reach, as it says, not the whole card.
 - Your status is `done` once the gate is computed, whatever its value, and `blocked` if the tests
   cannot run.
