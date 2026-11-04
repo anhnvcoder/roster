@@ -293,6 +293,9 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     power = power_problem()
     if power:
         out(f"# warning: {power}")
+    owns = job.meta.get("owns")
+    for problem in repo_problems(cfg.project_root, owns if isinstance(owns, list) else []):
+        out(f"# warning: {problem}")
     if job.exhausted:
         out(f"{job.card_id} {role} → refused: attempts {job.meta.get('attempts')}, the "
             f"{MAX_ATTEMPTS - 1} fix rounds are used up; decide what happens to this card")
@@ -943,6 +946,18 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if moved_meanwhile:
         where = ", ".join(os.path.relpath(repo, root) for repo in moved_meanwhile if repo != root)
         owns_note += f" · HEAD moved meanwhile, not by this worker{f': {where}' if where else ''}"
+        # a pull or commit by someone else that changed the card's own paths lands in its diff
+        # (base_tree..head_tree): name those paths so the review leaves them out
+        upstream = [(repo, upstream_paths(root, repo, head_before[repo], head_after[repo], owns))
+                    for repo in moved_meanwhile]
+        upstream = [(repo, paths) for repo, paths in upstream if paths]
+        if upstream:
+            lines = "\n".join(f"- {card.now_utc()} {os.path.relpath(repo, root)} {head_before[repo][:8]}.."
+                              f"{head_after[repo][:8]}: {', '.join(paths)}" for repo, paths in upstream)
+            done = card.section(card.read(job.card_path)[1], "## Upstream changes")
+            card.set_section(job.card_path, "## Upstream changes", f"{done}\n{lines}".strip(), before="## Result")
+            owns_note += " · commits of others changed owned paths: " + ", ".join(
+                p for _, paths in upstream for p in paths)
     removed = [repo for repo in gone if repo in strict or removed_by_worker(root, repo, asked)]
     if removed:
         card.add_blocker(job.card_path, "roster: a repository is gone after the run: "
@@ -1020,6 +1035,35 @@ def _owned_in(root: Path, owns: list[str]) -> set[Path]:
         if top:
             found.add(top)
     return found
+
+
+def upstream_paths(root: Path, repo: Path, before: str, after: str, owns: list[str]) -> list[str]:
+    """The card's owned paths (relative to `root`) that the commits between two HEADs changed."""
+    if not before or not after:
+        return []
+    proc = subprocess.run(["git", "diff", "--name-only", before, after], cwd=repo, capture_output=True, text=True)
+    paths = [os.path.relpath(repo / p, root) for p in proc.stdout.splitlines()] if proc.returncode == 0 else []
+    return [p for p in paths if any(owned(p, o) for o in owns)]
+
+
+def repo_problems(root: Path, owns: list[str]) -> list[str]:
+    """What in the repositories a card works in makes its run unsafe or stale: a merge, rebase or
+    cherry-pick left half done, or a branch behind its upstream as of the last fetch."""
+    problems = []
+    root = root.resolve()
+    for repo in owned_repos(root, owns):
+        name = os.path.relpath(repo, root) if repo.resolve() != root else "the repository"
+        proc = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=repo, capture_output=True, text=True)
+        git_dir = repo / proc.stdout.strip() if proc.returncode == 0 else None
+        if git_dir and any((git_dir / m).exists() for m in ("MERGE_HEAD", "rebase-merge", "rebase-apply",
+                                                            "CHERRY_PICK_HEAD")):
+            problems.append(f"{name} is in the middle of a merge, rebase or cherry-pick: finish it before a card runs")
+        behind = subprocess.run(["git", "rev-list", "--count", "HEAD..@{u}"], cwd=repo, capture_output=True,
+                                text=True)
+        if behind.returncode == 0 and behind.stdout.strip() not in ("", "0"):
+            problems.append(f"{name} is {behind.stdout.strip()} commits behind its upstream (as of the last "
+                            f"fetch): pull between cards, not while one runs")
+    return problems
 
 
 def heads_of(repos: list[Path]) -> dict[Path, str]:

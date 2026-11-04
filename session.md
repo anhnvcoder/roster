@@ -245,6 +245,13 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   keeps its seat). For a dev card that is done, run `roster gate <card>` before its review; say in
   your report what you accepted. Change project files and `.roster.json`
   between runs, not while one is running.
+- Pull, merge or rebase a repository between cards, never while a card that owns paths in it runs:
+  the commits land in that card's diff, and a pull over its half-made edits can conflict. When a
+  card's run ends with `commits of others changed owned paths`, its card gets an `## Upstream
+  changes` section and its reviewer leaves those changes out. `roster run` warns when a repository
+  is behind its upstream or stuck in a merge or rebase: settle that first. When main moved under
+  the plan (a PR it waits on merged, code it builds on changed), run the critique again before the
+  cards that depend on it.
 - The follow-up round for P2 findings has been reviewed: report what is left instead of opening
   another one.
 - `roster run`/`review` printed `# warning: this Mac is on battery` or `in Low Power Mode` before a card

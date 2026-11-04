@@ -360,6 +360,10 @@ Paths under review:
 - Between the two trees, paths outside the ones above also hold what other cards changed (cards
   run side by side and between fix rounds): that is not this card's change and no finding.
   roster already fails a card whose worker changed a path outside its `owns`.
+- The dev card's `## Upstream changes`, when it has one, names owned paths that commits of others
+  (a pull, the main session) changed while it ran: in those paths the diff holds their change too.
+  Review only the card's own (`git log <old>..<new> -- <path>` shows theirs); what came with those
+  commits is no finding.
 - Other reviewers may review the same change on their own: do not read the other
   `{dev_path.stem}{sep}review*.md` cards; your verdict is yours.
 

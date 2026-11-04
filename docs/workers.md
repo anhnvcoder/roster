@@ -63,6 +63,11 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   - HEAD đổi chỉ tính khi lệnh của worker vừa đổi history vừa nhắc tới repo đó;
   - worktree bị xoá trong lúc card chạy thì ghi `removed meanwhile`; chỉ fail khi đó là repo card sở
     hữu đường dẫn hoặc lệnh của worker xoá nó.
+- **Commit của người khác vào chính file card sở hữu** (anh `pull`, phiên chính commit) trong lúc card
+  chạy: card không fail, nhưng diff của card (base_tree → head_tree) lẫn thay đổi đó. roster ghi mục
+  `## Upstream changes` vào card (repo, hai HEAD, các file) và dặn reviewer bỏ phần đó ra. Trước khi
+  chạy, `roster run` cảnh báo khi repo đang dở merge/rebase/cherry-pick hoặc thua upstream (theo lần
+  fetch gần nhất). Quy định cho phiên chính: chỉ `pull`/`merge`/`rebase` giữa các card.
 - **Báo nhầm:** phiên chính xác nhận không phải lỗi của worker (anh tự sửa file đó, một phiên khác) thì
   `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần dừng `blocked` khi đó không
   tính là vòng sửa.

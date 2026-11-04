@@ -101,6 +101,10 @@ if scenario == "gate-fail":  # a tester that found failing cases and marks its c
     card.write_text(text.replace("## Result\n", "## Result\nGate: FAIL\n- a case — x — y — src/a.py:1\n"))
     print(json.dumps({"type": "result", "result": "STATUS: failed — gate FAIL\nFILES: none\nOPEN: none"}))
     sys.exit(0)
+if scenario == "upstream":  # someone else commits a change to the card's own file while it runs
+    import subprocess
+    Path("src/a.py").write_text("upstream\n")
+    subprocess.run(["git", "-c", "user.email=o@o", "-c", "user.name=o", "commit", "-qam", "o"], check=True)
 if scenario == "dotenv":
     Path(".env").write_text("SECRET=changed\n")
 if scenario == "build-output":  # its typecheck rewrites an ignored build file
@@ -641,6 +645,21 @@ class RunnerTest(RunnerBase):
         self.assertIn("gate FAIL", out.getvalue())
         self.assertEqual(code, 1)  # a failing gate is not a pass
         self.assertIn("gate FAIL", status.card_line(self.card.parent.parent, self.card)[0])
+
+    def test_a_commit_of_others_to_the_cards_own_paths_is_named_for_its_review(self):
+        # the user, 2026-11-04: a pull or the main session's commit in the card's paths while it runs
+        # lands in the card's diff, and its review would read it as the card's work
+        code, out, err = self.run_card("upstream")
+        self.assertEqual(code, 0, err)
+        self.assertIn("HEAD moved meanwhile, not by this worker", out)
+        self.assertIn("commits of others changed owned paths: src/a.py", out)
+        self.assertRegex(card.section(card.read(self.card)[1], "## Upstream changes"),
+                         r"^- \S+Z \. [0-9a-f]{8}\.\.[0-9a-f]{8}: src/a\.py$")
+
+    def test_a_half_done_merge_is_warned_about_before_the_card_runs(self):
+        (self.w.project / ".git" / "MERGE_HEAD").write_text("0" * 40 + "\n")
+        _, out, _ = self.run_card("done")
+        self.assertIn("# warning: the repository is in the middle of a merge, rebase or cherry-pick", out)
 
     def test_an_ignored_file_a_tool_rewrote_is_noted_not_failed(self):
         # svp 261021 web cards: tsc rewrote web/tsconfig.tsbuildinfo, and each card was failed for it
@@ -1385,6 +1404,28 @@ class GitHistoryTest(unittest.TestCase):
                         "cd sub && git checkout main"):
             self.assertTrue(runner.moved_by_worker(Path("/p"), Path("/p") / "backend", [("Bash", command, None)],
                                                    named=False), command)
+
+
+class RepoProblemsTest(unittest.TestCase):
+    def test_a_branch_behind_its_upstream_is_named(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        git(base, "init", "-q", "--bare", "remote.git")
+        git(base, "clone", "-q", "remote.git", "a")
+        (base / "a" / "f").write_text("1\n")
+        git(base / "a", "add", "f")
+        git(base / "a", "commit", "-qm", "1")
+        git(base / "a", "push", "-q", "origin", "HEAD")
+        git(base, "clone", "-q", "remote.git", "b")
+        self.assertEqual(runner.repo_problems(base / "b", ["f"]), [])
+        (base / "a" / "f").write_text("2\n")
+        git(base / "a", "commit", "-qam", "2")
+        git(base / "a", "push", "-q", "origin", "HEAD")
+        git(base / "b", "fetch", "-q")
+        self.assertEqual(runner.repo_problems(base / "b", ["f"]),
+                         ["the repository is 1 commits behind its upstream (as of the last fetch): "
+                          "pull between cards, not while one runs"])
 
 
 class SharedReadTest(unittest.TestCase):
