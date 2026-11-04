@@ -801,10 +801,13 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     with active.lock(job.root), (active.machine_lock() if job.uses else nullcontext()):
         # other cards may be running in this project right now, and cards of any project may
         # hold what this one uses
-        busy = active.conflict(job.root, card_rel, owns) or (job.uses and active.in_use(job.uses, job.card_path))
+        # a plan critique reads the plan's cards, which its lead rewrites: the two never run at once
+        reads = [str(rel(job.card_path.parent, job.root))] if job.role == "advisor" else []
+        busy = (active.conflict(job.root, card_rel, owns, reads)
+                or (job.uses and active.in_use(job.uses, job.card_path)))
         if busy:
             raise ConfigError(f"{job.card_id} not started: {busy}")
-        entry = active.register(job.root, job.paths.run_id, card_rel, owns)
+        entry = active.register(job.root, job.paths.run_id, card_rel, owns, reads)
         held = active.hold(job.uses, job.card_path) if job.uses else None
     try:
         with awake():

@@ -76,26 +76,28 @@ def running(root: Path, card_rel: str) -> bool:
     return any(entry.get("end") is None and entry["card"] == card_rel for _, entry in _entries(root))
 
 
-def conflict(root: Path, card_rel: str, owns: list[str]) -> str | None:
-    """Why this card cannot start now, or None."""
+def conflict(root: Path, card_rel: str, owns: list[str], reads: list[str] = ()) -> str | None:
+    """Why this card cannot start now, or None. What a running card reads (a plan critique, its
+    plan's cards) no other card may change meanwhile, and the other way round."""
     for _, entry in _entries(root):
         if entry.get("end") is not None:
             continue
         if entry["card"] == card_rel:
             return f"{card_rel} is already running"
-        clash = [f"{a} / {b}" for a in owns for b in entry["owns"] if overlap(a, b)]
+        clash = [f"{a} / {b}" for a in owns for b in [*entry["owns"], *entry.get("reads", [])] if overlap(a, b)]
+        clash += [f"{a} / {b}" for a in reads for b in entry["owns"] if overlap(a, b)]
         if clash:
             return f"its owns overlap {entry['card']}, which is running ({', '.join(clash)}); run it after that one"
     return None
 
 
-def register(root: Path, run_id: str, card_rel: str, owns: list[str]) -> Path:
+def register(root: Path, run_id: str, card_rel: str, owns: list[str], reads: list[str] = ()) -> Path:
     now = time.time()
     for path, entry in _entries(root):
         if entry.get("end") is not None and entry["end"] < now - KEEP_SECONDS:
             path.unlink(missing_ok=True)
     path = directory(root) / f"{run_id}--{Path(card_rel).stem}.json"
-    path.write_text(json.dumps({"card": card_rel, "owns": owns, "pid": os.getpid(),
+    path.write_text(json.dumps({"card": card_rel, "owns": owns, "reads": list(reads), "pid": os.getpid(),
                                 "start": now, "end": None}), encoding="utf-8")
     return path
 

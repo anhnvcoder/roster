@@ -37,6 +37,16 @@ class ActiveTest(unittest.TestCase):
         self.assertEqual(active.conflict(self.root, ".roster/runs/r1/cards/T-1.md", []),
                          ".roster/runs/r1/cards/T-1.md is already running")
 
+    def test_a_plan_critique_and_its_lead_never_run_at_once(self):
+        cards = ".roster/runs/r1/cards"
+        active.register(self.root, "r1", f"{cards}/00-plan.review.md", [], [cards])
+        self.assertIn("overlap", active.conflict(self.root, f"{cards}/00-plan.md", [cards]))
+        self.assertIsNone(active.conflict(self.root, f"{cards}/10-a.md", ["src/"]))
+        for path in active.directory(self.root).glob("*.json"):
+            path.unlink()
+        self.entry("00-plan", [cards])
+        self.assertIn("overlap", active.conflict(self.root, f"{cards}/00-plan.review.md", [], [cards]))
+
     def test_a_finished_or_dead_run_holds_nothing(self):
         self.entry("T-1", ["src/"], end=time.time())
         dead = subprocess.Popen(["true"])
