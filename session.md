@@ -152,6 +152,10 @@ until you report it.
   a card and its review (several small fixes can share one card). A change neither a card nor
   `roster fixed` made has no review and no record; `roster status` names the files changed after
   the run's last card ended.
+- A P0/P1 that shows a rule every card must keep (how test data is restored, how a term is
+  computed) also gets a line in the lead card's `## Definitions`: roster points every dev,
+  tester and review card of the run there, the cards you write later included, so the rule
+  is not lost to a card that never saw the finding.
 - Work goes out only as a task card, never as chat. Write cards from `templates/card.md` of the
   roster checkout (the folder of this file, named in the project's `CLAUDE.local.md` or
   `AGENTS.override.md`) to `.roster/runs/<run-id>/cards/<id>.md`, with

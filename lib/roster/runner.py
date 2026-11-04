@@ -232,6 +232,14 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
     root = cfg.project_root
     paths = run_paths(root, card_path, card_id)
     prompt = compose_prompt(role)
+    defs = definitions_of(card_path) if role in (*PLANNED_ROLES, "reviewer") else None
+    if defs:
+        # a card written after the plan (by the main session, after the final review) may not point
+        # there, and the rules learnt from the run's P0/P1 fixes are kept there
+        prompt += (f"\nThis run's shared definitions and rules are under `## Definitions` in "
+                   f"`{rel(defs, root)}`. Read them before you start: they bind this card"
+                   f"{' and the change you review' if role == 'reviewer' else ''}; where the card and "
+                   f"they disagree, say so under Blockers / Questions.\n")
     if role == "lead" and resources:
         prompt += ("\nShared resources of this project, the names a card's `uses:` takes:\n"
                    + "".join(f"- `{name}`: {what}\n" for name, what in resources.items()))
@@ -611,6 +619,18 @@ def carry_review(job: Job) -> str:
 
 
 RECHECK = "## Recheck — changed since the last check"
+
+
+def definitions_of(card_path: Path) -> Path | None:
+    """The lead card of this card's run when it has a `## Definitions` section with something in it."""
+    for path in sorted(card_path.parent.glob("*.md")):
+        try:
+            meta, body = card.read(path)
+        except card.CardError:
+            continue
+        if meta.get("role") == "lead" and card.section(body, "## Definitions").strip():
+            return path
+    return None
 
 
 def carry_changes(job: Job) -> str:

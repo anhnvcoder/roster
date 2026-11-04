@@ -342,6 +342,15 @@ class RunnerTest(RunnerBase):
         job = runner.prepare(self.w.load(), "lead", self.card)
         self.assertIn("names a card's `uses:` takes:\n- `k3d-svp`: the cluster svp\n", job.prompt)
 
+    def test_every_card_of_a_run_is_pointed_at_its_definitions(self):
+        lead = self.card.parent / "00-plan.md"
+        lead.write_text("---\nid: 00-plan\nrole: lead\nstatus: done\nattempts: 1\nowns: []\n---\n"
+                        "## Definitions\n")
+        self.assertNotIn("## Definitions", runner.prepare(self.w.load(), "dev", self.card).prompt)
+        lead.write_text(lead.read_text() + "- restore: only the rows a check added\n\n## Result\n")
+        job = runner.prepare(self.w.load(), "dev", self.card)
+        self.assertIn("under `## Definitions` in `.roster/runs/r1/cards/00-plan.md`. Read them", job.prompt)
+
     def test_a_finished_card_run_again_before_a_review_asked_for_changes_is_not_a_fix_round(self):
         self.run_card("done")
         self.run_card("done")  # given the answer to its question

@@ -17,6 +17,9 @@ trên ghế `final`).
   ghi một lần ở mục `## Definitions` của card lead; card khác trỏ tới, không chép lại. Advisor đối
   chiếu mọi card với mục đó trong cùng một vòng và nêu hết chỗ lệch một lượt (định nghĩa chép ở nhiều card làm critique lặp
   nhiều lượt, mỗi lượt lộ một chỗ lệch mới).
+  - roster tự nhắc mọi card dev, tester và review của run đọc mục này, kể cả card phiên chính viết
+    thêm sau review cuối. Vì thế luật rút ra từ một P0/P1 (ví dụ cách khôi phục dữ liệu test) được
+    phiên chính ghi vào đây, để card sau không mắc lại.
 - `--skip-plan-review` chỉ dùng khi bạn bảo bỏ bước này.
 - **Thêm ý kiến:** `--also <profile>` (lặp được) thêm advisor ngồi ghế `plan` của profile đó, ví dụ
   `--also codex-sub` là Astra high.
