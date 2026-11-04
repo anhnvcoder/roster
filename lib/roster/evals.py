@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -157,11 +158,13 @@ def score_gate(rows: list[dict], threshold: float) -> dict:
             "risky": len(risky), "missed": missed, "extra": extra}
 
 
-def eval_gate(threshold: float | None = None, out=print) -> int:
+def eval_gate(threshold: float | None = None, out=print, model: str | None = None) -> int:
     """How well the review gate separates changes that need a judgment review: every labelled
     diff is asked once, then scored at the configured threshold and at a sweep of others."""
     from . import gate as gate_module  # imported here: the gate uses the runner's git helpers
     cfg = config.load(Path.cwd())  # the project's config: its own cases obey its allow_providers
+    if model and cfg.data.get("gate"):  # another model in the gate's seat, to compare
+        cfg = replace(cfg, data=config.deep_merge(cfg.data, {"gate": {"model": model}}))
     settings = cfg.data.get("gate")
     if not settings:
         raise ConfigError("no `gate` in config")
@@ -210,11 +213,13 @@ def eval_gate(threshold: float | None = None, out=print) -> int:
 STAFFING_DIR = EVALS_DIR / "staffing"
 
 
-def eval_staffing(out=print) -> int:
+def eval_staffing(out=print, model: str | None = None) -> int:
     """How well the staffing model seats cards: every labelled card is asked once and the tier it
     picks is compared with the label. Under-staffing (a lower tier than the label) is the costly
     mistake; over-staffing only spends more."""
     cfg = config.load(Path.cwd())  # the project's config: its own cases obey its allow_providers
+    if model and cfg.data.get("staffing"):  # another model in the staffing seat, to compare
+        cfg = replace(cfg, data=config.deep_merge(cfg.data, {"staffing": {"model": model}}))
     if not cfg.data.get("staffing"):
         raise ConfigError("no `staffing` in config")
     order = staffing.tier_order(cfg.data)

@@ -185,9 +185,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "remove":
             return project.remove(Path.cwd())
         if args.cmd == "eval" and args.role == "gate":
-            return evals.eval_gate(args.threshold)
+            return evals.eval_gate(args.threshold, model=args.model)
         if args.cmd == "eval" and args.role == "staffing":
-            return evals.eval_staffing()
+            return evals.eval_staffing(model=args.model)
         if args.cmd == "eval" and args.role == "judge":
             return evals.eval_judge()
         if args.cmd == "eval":

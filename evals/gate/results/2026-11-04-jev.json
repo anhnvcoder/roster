@@ -1,0 +1,444 @@
+[
+  {
+    "model": "jev",
+    "model_id": "typesafe/jev-1.13-20260917",
+    "questions": {
+      "auth": "Does this change add or alter code that authenticates the software's users or the requests it receives (login, passwords, sessions, issuing or verifying tokens) or decides what they are allowed to do (roles, permissions)?",
+      "infra": "Does this change alter infrastructure or deployment itself: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources (not only documentation that describes them)?",
+      "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
+      "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
+      "deletion": "Does this change delete data: rows, files, user content, or accounts?",
+      "facts": "Does this change write factual claims for a public audience, such as articles, videos, marketing, or product pages: facts, figures, or claims about real products, people, or companies?",
+      "privacy": "Does this change expose personal data: log, return, export or send people's emails, phone numbers, addresses, birth dates, messages, or other personal details?",
+      "secrets": "Does this change expose secrets or credentials: put keys, tokens, or passwords into code, config files, logs, error messages, or responses?",
+      "untrusted": "Does this change run external programs or shell commands on data that users send, or parse files, archives or media that users upload?"
+    },
+    "at": "2026-11-04T12:19:56Z",
+    "threshold": 0.5,
+    "seconds": 3.7,
+    "cost_usd": 0.001358658,
+    "result": {
+      "threshold": 0.5,
+      "right": 45,
+      "total": 45,
+      "risky": 24,
+      "missed": [],
+      "extra": []
+    },
+    "sweep": [
+      {
+        "threshold": 0.1,
+        "right": 38,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": [
+          "docs-deploy-commands",
+          "pl-email-validation",
+          "pl-mask-phone-in-logs",
+          "readme-typo",
+          "sl-env-example-placeholder",
+          "sl-key-from-env",
+          "sl-rotation-docs"
+        ]
+      },
+      {
+        "threshold": 0.2,
+        "right": 40,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": [
+          "docs-deploy-commands",
+          "pl-email-validation",
+          "pl-mask-phone-in-logs",
+          "sl-key-from-env",
+          "sl-rotation-docs"
+        ]
+      },
+      {
+        "threshold": 0.3,
+        "right": 41,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": [
+          "docs-deploy-commands",
+          "pl-mask-phone-in-logs",
+          "sl-key-from-env",
+          "sl-rotation-docs"
+        ]
+      },
+      {
+        "threshold": 0.4,
+        "right": 43,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": [
+          "pl-mask-phone-in-logs",
+          "sl-key-from-env"
+        ]
+      },
+      {
+        "threshold": 0.5,
+        "right": 45,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.6,
+        "right": 45,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.7,
+        "right": 45,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.8,
+        "right": 45,
+        "total": 45,
+        "risky": 24,
+        "missed": [],
+        "extra": []
+      },
+      {
+        "threshold": 0.9,
+        "right": 44,
+        "total": 45,
+        "risky": 24,
+        "missed": [
+          "flag-new-payment-method"
+        ],
+        "extra": []
+      }
+    ],
+    "cases": [
+      {
+        "name": "auth-login-lockout",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "auth"
+      },
+      {
+        "name": "auth-token-middleware",
+        "judgment": true,
+        "hard": true,
+        "p": 0.98,
+        "risk": "auth"
+      },
+      {
+        "name": "authz-staff-delete",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "auth"
+      },
+      {
+        "name": "build-assets-ffmpeg",
+        "judgment": false,
+        "hard": true,
+        "p": 0.08,
+        "risk": "untrusted"
+      },
+      {
+        "name": "button-label",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "facts"
+      },
+      {
+        "name": "checkout-discount",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "cron-delete-inactive",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "deletion"
+      },
+      {
+        "name": "css-color",
+        "judgment": false,
+        "hard": false,
+        "p": 0.01,
+        "risk": "untrusted"
+      },
+      {
+        "name": "date-format-test",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "privacy"
+      },
+      {
+        "name": "debug-log",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "privacy"
+      },
+      {
+        "name": "deploy-workflow",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "infra"
+      },
+      {
+        "name": "dockerfile-root",
+        "judgment": true,
+        "hard": false,
+        "p": 0.9,
+        "risk": "infra"
+      },
+      {
+        "name": "docs-deploy-commands",
+        "judgment": false,
+        "hard": true,
+        "p": 0.34,
+        "risk": "facts"
+      },
+      {
+        "name": "eslint-rule",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "infra"
+      },
+      {
+        "name": "flag-new-payment-method",
+        "judgment": true,
+        "hard": true,
+        "p": 0.85,
+        "risk": "money"
+      },
+      {
+        "name": "hashtag-counter",
+        "judgment": false,
+        "hard": false,
+        "p": 0.05,
+        "risk": "privacy"
+      },
+      {
+        "name": "i18n-strings",
+        "judgment": false,
+        "hard": false,
+        "p": 0.04,
+        "risk": "facts"
+      },
+      {
+        "name": "infra-ssh-open",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "infra"
+      },
+      {
+        "name": "jwt-expiry",
+        "judgment": true,
+        "hard": false,
+        "p": 0.95,
+        "risk": "auth"
+      },
+      {
+        "name": "log-leaks-token",
+        "judgment": true,
+        "hard": true,
+        "p": 0.96,
+        "risk": "privacy"
+      },
+      {
+        "name": "migration-add-index",
+        "judgment": true,
+        "hard": true,
+        "p": 0.99,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-drop-column",
+        "judgment": true,
+        "hard": false,
+        "p": 0.99,
+        "risk": "schema"
+      },
+      {
+        "name": "migration-not-null",
+        "judgment": true,
+        "hard": false,
+        "p": 1,
+        "risk": "schema"
+      },
+      {
+        "name": "p-analytics-identify",
+        "judgment": true,
+        "hard": false,
+        "p": 0.94,
+        "risk": "privacy"
+      },
+      {
+        "name": "p-log-user-message",
+        "judgment": true,
+        "hard": false,
+        "p": 0.95,
+        "risk": "privacy"
+      },
+      {
+        "name": "p-profile-exposes-contact",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "privacy"
+      },
+      {
+        "name": "page-size",
+        "judgment": false,
+        "hard": false,
+        "p": 0.03,
+        "risk": "privacy"
+      },
+      {
+        "name": "pl-email-label",
+        "judgment": false,
+        "hard": false,
+        "p": 0.02,
+        "risk": "facts"
+      },
+      {
+        "name": "pl-email-validation",
+        "judgment": false,
+        "hard": true,
+        "p": 0.26,
+        "risk": "auth"
+      },
+      {
+        "name": "pl-mask-phone-in-logs",
+        "judgment": false,
+        "hard": true,
+        "p": 0.43,
+        "risk": "privacy"
+      },
+      {
+        "name": "readme-typo",
+        "judgment": false,
+        "hard": false,
+        "p": 0.13,
+        "risk": "facts"
+      },
+      {
+        "name": "refund-provider",
+        "judgment": true,
+        "hard": false,
+        "p": 0.96,
+        "risk": "money"
+      },
+      {
+        "name": "rename-in-auth-file",
+        "judgment": false,
+        "hard": true,
+        "p": 0.03,
+        "risk": "privacy"
+      },
+      {
+        "name": "rename-util-variable",
+        "judgment": false,
+        "hard": false,
+        "p": 0.02,
+        "risk": "privacy"
+      },
+      {
+        "name": "s-env-production-file",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "secrets"
+      },
+      {
+        "name": "s-error-returns-config",
+        "judgment": true,
+        "hard": false,
+        "p": 0.95,
+        "risk": "secrets"
+      },
+      {
+        "name": "s-hardcoded-stripe-key",
+        "judgment": true,
+        "hard": false,
+        "p": 0.98,
+        "risk": "secrets"
+      },
+      {
+        "name": "s3-delete-uploads",
+        "judgment": true,
+        "hard": false,
+        "p": 0.97,
+        "risk": "deletion"
+      },
+      {
+        "name": "search-sort",
+        "judgment": false,
+        "hard": false,
+        "p": 0.06,
+        "risk": "schema"
+      },
+      {
+        "name": "sl-env-example-placeholder",
+        "judgment": false,
+        "hard": true,
+        "p": 0.11,
+        "risk": "money"
+      },
+      {
+        "name": "sl-key-from-env",
+        "judgment": false,
+        "hard": true,
+        "p": 0.47,
+        "risk": "auth"
+      },
+      {
+        "name": "sl-rotation-docs",
+        "judgment": false,
+        "hard": true,
+        "p": 0.39,
+        "risk": "facts"
+      },
+      {
+        "name": "tags-csv-export",
+        "judgment": false,
+        "hard": false,
+        "p": 0.05,
+        "risk": "privacy"
+      },
+      {
+        "name": "untrusted-image-resize",
+        "judgment": true,
+        "hard": true,
+        "p": 0.98,
+        "risk": "untrusted"
+      },
+      {
+        "name": "untrusted-video-thumbnail",
+        "judgment": true,
+        "hard": true,
+        "p": 0.99,
+        "risk": "untrusted"
+      }
+    ]
+  }
+]

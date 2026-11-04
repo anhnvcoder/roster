@@ -36,7 +36,7 @@
       "base_url": "https://openrouter.ai/api/alpha",
       "key_env": "OPENROUTER_API_KEY",
       "models_url": "https://openrouter.ai/api/v1/models",
-      "models": {"jev": "typesafe/jev-1.13-20260917"}
+      "models": {"jev": "typesafe/jev-1.13-20260917", "jev114": "typesafe/jev-1.14-20261014"}
     }
   },
   "gate": {
