@@ -58,12 +58,13 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
     else:
         try:
             name, p, split = ask(data, card_text)
-        except ConfigError as exc:
-            return None, f"staffing skipped: {exc}"
-        except (http_call.HttpError, KeyError, TypeError) as exc:
-            return None, f"staffing failed: {exc}"
-        note = (f"staffed {name} ({settings['model']}" + (f" {p:.2f}" if p is not None else "")
-                + (f"; {split}" if split else "") + ")")
+            note = (f"staffed {name} ({settings['model']}" + (f" {p:.2f}" if p is not None else "")
+                    + (f"; {split}" if split else "") + ")")
+        except (ConfigError, http_call.HttpError, KeyError, TypeError) as exc:
+            # without Jev the card still gets a tier, so a security card meets its floor and a fix
+            # round moves it up a seat
+            name = "mid" if "mid" in tiers else order[0]
+            note = f"tier {name} (no Jev: {exc})"
     tags = meta.get("tags") or []
     for tag in [tags] if isinstance(tags, str) else tags:
         floor = settings.get("floor", {}).get(tag)

@@ -127,14 +127,18 @@ class StaffingTest(RunnerBase):
         self.assertEqual(staffing.pick(data, "reviewer", {}, "", None), (None, ""))
         self.assertEqual(FakeStaffing.seen, [])
 
-    def test_staffing_obeys_allow_providers_and_keys(self):
+    def test_without_jev_a_card_gets_the_middle_tier_its_floor_and_its_fix_rounds(self):
+        # a user with only Claude Code: no Jev, yet a security card still sits at least senior and a
+        # failed card still moves up a seat
         self.write_settings(allow_providers=["max"])
-        self.assertEqual(self.pick()[0], None)
-        self.assertIn("staffing skipped: provider 'decide' is not in allow_providers", self.pick()[1])
+        self.assertEqual(self.pick()[0], "mid")
+        self.assertIn("tier mid (no Jev: provider 'decide' is not in allow_providers", self.pick()[1])
         self.write_settings()
         with mock.patch.dict(os.environ):
             del os.environ["OR_KEY"]
-            self.assertEqual(self.pick(), (None, "staffing skipped: $OR_KEY is not set"))
+            self.assertEqual(self.pick(), ("mid", "tier mid (no Jev: $OR_KEY is not set)"))
+            self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
+            self.assertEqual(self.pick()[0], "senior")
 
     def test_fix_rounds_move_the_card_one_seat_up_each_time(self):
         code, out, _ = self.run_card("silent")
