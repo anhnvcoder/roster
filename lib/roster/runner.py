@@ -556,9 +556,12 @@ def changed_since_written(root: Path, card_path: Path, meta: dict) -> list[str]:
     planned = [o for p in card_path.parent.glob("*.md") if p.resolve() != card_path.resolve()
                for m in [card.read(p)[0]] if m.get("role") in PLANNED_ROLES and attempts_of(m)
                for o in ([m["owns"]] if isinstance(m.get("owns"), str) else m.get("owns") or [])]
+    # by its path in the repository: a card of the same run may own it in another worktree of it
+    planned = [k for k in (_in_repo(root, o) for o in planned) if k]
     for repo in owned_repos(root, owns) if owns else []:
+        common = _common_dir(repo)
         mine = lambda p: (any(owned(os.path.relpath(p, root), o) for o in owns)
-                          and not any(owned(os.path.relpath(p, root), o) for o in planned))
+                          and not any(c == common and owned(os.path.relpath(p, repo), o) for c, o in planned))
         # the main branch too: a card in a worktree meets what was merged there only at its own merge
         refs = [r for r in ("HEAD", "origin/HEAD", "main", "master") if subprocess.run(
             ["git", "rev-parse", "--verify", "-q", f"{r}^{{commit}}"], cwd=repo, capture_output=True).returncode == 0]
@@ -1193,6 +1196,25 @@ def owned_repos(root: Path, owns: list[str]) -> list[Path]:
     repositories each one an owned path lies in."""
     top = _toplevel(root)
     return [top] if top else sorted(_owned_in(root, owns))
+
+
+def _common_dir(repo: Path) -> Path | None:
+    """The repository a work tree belongs to: its worktrees share it."""
+    proc = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=repo,
+                          capture_output=True, text=True)
+    return Path(proc.stdout.strip()).resolve() if proc.returncode == 0 else None
+
+
+def _in_repo(root: Path, pattern: str) -> tuple[Path, str] | None:
+    """An owned path as (its repository, its path in the work tree it lies in)."""
+    base = root / pattern.split("*")[0]
+    while not base.is_dir() and base != root:
+        base = base.parent
+    top = _toplevel(base)
+    if not top:
+        return None
+    rel = os.path.relpath(root / pattern.removeprefix("./"), top.resolve())
+    return _common_dir(top), rel + "/" if pattern.endswith("/") else rel
 
 
 def _owned_in(root: Path, owns: list[str]) -> set[Path]:

@@ -1338,6 +1338,21 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("-original\n+changed", diff)
         self.assertNotIn("earlier", diff)
 
+    def test_a_change_a_card_of_the_same_run_made_in_another_worktree_is_not_named(self):
+        root = self.w.project
+        git(root / "repo-a", "worktree", "add", "-q", "-b", "next", str(root / "wt-a"))
+        self.card.write_text(self.card.read_text().replace("  - repo-a/src/", "  - wt-a/src/"))
+        (root / "wt-a" / "src" / "a.py").write_text("stacked on the earlier card's commit\n")
+        later = {"GIT_AUTHOR_DATE": "2026-02-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-02-01T00:00:00Z"}
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "feat: earlier card"],
+                       cwd=root / "wt-a", check=True, env={**os.environ, **later})
+        meta = card.read(self.card)[0]
+        self.assertEqual(len(runner.changed_since_written(root, self.card, meta)), 1)
+        # the card that made it owns the same file in the repository's main checkout
+        self.card.with_name("T-0.md").write_text("---\nid: T-0\nrole: dev\nstatus: done\nattempts: 1\n"
+                                                 "owns:\n  - repo-a/src/a.py\n---\n## Result\n")
+        self.assertEqual(runner.changed_since_written(root, self.card, meta), [])
+
     def test_change_in_another_repository_is_outside_owns(self):
         code, out = self.run_card("ws-outside")
         self.assertEqual(code, 1)
