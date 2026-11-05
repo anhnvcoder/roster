@@ -109,6 +109,7 @@ lệnh sau đó) hoặc thêm cờ vào đúng một lệnh. Không có câu nà
 | "dùng gateway, lỗi thì về sub" | `run.json` = `["gw-claude", "gw-codex", "claude-sub"]` |
 | "để gateway làm việc tay chân" | profile của project làm việc đó (card junior và mid qua gateway) |
 | nêu tên một profile trong `.roster.json` của project | profile đó vào `run.json` |
+| "thử ghế hẹp", "bớt Opus cho dev" | `run.json` = profile `claude-sub-lean`: như `claude-sub`, chỉ khác mô tả ghế mid/senior Jev đọc (card theo mẫu sẵn có, kể cả nhiều module, sang mid); đo bằng [`roster stats`](eval.md#sổ-sự-kiện-và-roster-stats) |
 | "card này dùng API" | `--provider claude-api` cho đúng lệnh đó |
 | "card này / review này / lead dùng codex của gateway" | `--engine codex --provider gw-codex --model sol` cho đúng lệnh đó |
 | "chỉ codex review", "review bằng codex thôi" | `run.json` có `"review": "codex-sub"`: card vẫn theo profile của run, mọi review (plan, card, final) ngồi ghế review của `codex-sub` theo mức; profile khác cũng được (`"review": "gw-codex"`, `"review": "claude-api"`) |

@@ -184,6 +184,15 @@ class StaffingTest(RunnerBase):
         self.run_card("silent")
         self.assertEqual(len(FakeStaffing.seen), 2)  # nothing to escalate from, so Jev picks again
 
+    def test_a_profile_can_describe_the_seats_its_own_way(self):
+        # a run can try other seat descriptions: run.json names a profile that holds its own
+        self.settings["profiles"] = {"lean": {"extends": "default", "staffing": {"choices": {"senior": "narrow"}}}}
+        self.write_settings()
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"profile": "lean"}))
+        self.run_card("done")
+        criteria = FakeStaffing.seen[0]["questions"]["tier"]["criteria"]
+        self.assertEqual(criteria, {"junior": "small", "mid": "ordinary", "senior": "narrow", "expert": "hard"})
+
     def test_a_profile_without_tiers_is_not_staffed(self):
         del self.settings["tiers"]
         self.write_settings()

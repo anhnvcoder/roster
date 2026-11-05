@@ -213,14 +213,15 @@ def eval_gate(threshold: float | None = None, out=print, model: str | None = Non
 STAFFING_DIR = EVALS_DIR / "staffing"
 
 
-def eval_staffing(out=print, model: str | None = None) -> int:
+def eval_staffing(out=print, model: str | None = None, profile: str | None = None) -> int:
     """How well the staffing model seats cards: every labelled card is asked once and the tier it
     picks is compared with the label. Under-staffing (a lower tier than the label) is the costly
-    mistake; over-staffing only spends more."""
-    cfg = config.load(Path.cwd())  # the project's config: its own cases obey its allow_providers
+    mistake; over-staffing only spends more. `profile`: its own seat descriptions, to compare."""
+    cfg = config.load(Path.cwd(), profile)  # the project's config: its own cases obey its allow_providers
     if model and cfg.data.get("staffing"):  # another model in the staffing seat, to compare
         cfg = replace(cfg, data=config.deep_merge(cfg.data, {"staffing": {"model": model}}))
-    if not cfg.data.get("staffing"):
+    settings = config.section(cfg.data, "staffing")
+    if not settings:
         raise ConfigError("no `staffing` in config")
     order = staffing.tier_order(cfg.data)
     found = {**_labelled(STAFFING_DIR), **_labelled(local_dir(cfg, "staffing"), "local:")}
@@ -233,7 +234,7 @@ def eval_staffing(out=print, model: str | None = None) -> int:
     seconds = time.monotonic() - started
     rows = [{"name": n, "label": labels[n], "pick": picks[n][0], "p": picks[n][1], "split": picks[n][2],
              "off": order.index(picks[n][0]) - order.index(labels[n])} for n in labels]
-    model = cfg.data["staffing"]["model"]
+    model = settings["model"]
     model_id = config.resolve_model(cfg.data, model).model_id
     out(f"staffing eval · {model} ({model_id}) · {len(rows)} labelled cards · {seconds:.1f}s")
     for row in sorted(rows, key=lambda x: (order.index(x["label"]), x["name"])):
@@ -249,7 +250,7 @@ def eval_staffing(out=print, model: str | None = None) -> int:
         + (f" ({', '.join(under)})" if under else "") + f" · over-staffed {len(over)}")
     record = {"model": model, "model_id": model_id, "at": card.now_utc(), "seconds": round(seconds, 1), "exact": exact,
               "within_one": near, "under": under, "over": over, "cases": rows,
-              "choices": cfg.data["staffing"]["choices"]}
+              "profile": cfg.data.get("profile"), "choices": settings["choices"]}
     path = RESULTS_ROOT / "staffing" / "results" / f"{record['at'][:10]}-{model}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     runs = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []

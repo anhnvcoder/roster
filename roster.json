@@ -158,6 +158,13 @@
       "overrides": {
         "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
       }
+    },
+    "claude-sub-lean": {
+      "extends": "claude-sub",
+      "staffing": {"choices": {
+        "mid": "An ordinary feature or fix, even across a few modules, with clear acceptance criteria, that follows patterns the repository already has (handlers, goroutines, CI jobs, scripts, tests) and does not change authentication, money or stored data.",
+        "senior": "Changes how users are authenticated or authorized or how money is handled, migrates or deletes stored data, adds new concurrency rules (locking, ordering, retries), or leaves a design decision across modules for the engineer to make."
+      }}
     }
   }
 }

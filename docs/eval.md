@@ -17,6 +17,11 @@
   dòng JSON vào `~/.local/state/roster/events.jsonl`, chung cho mọi dự án trên máy. Sổ còn lại khi
   `.roster/` của dự án mất.
 - `roster stats [--project <root>] [--since YYYY-MM-DD]`: giờ và chi phí theo dự án, theo vai và ghế,
-  review bắt được gì theo loại, gate p so với kết quả review, số lần roster báo và phiên chính tự sửa.
+  review bắt được gì theo loại, gate p so với kết quả review, card dev/tester theo ghế đầu tiên (mỗi
+  profile) và bao nhiêu phải quay lại sửa, số lần roster báo và phiên chính tự sửa.
+- So cách mô tả ghế: profile nào có `staffing.choices` riêng (như `claude-sub-lean`) thì Jev đọc mô
+  tả đó. `roster eval staffing --profile <p>` chấm nó trên các card có nhãn; chạy thật bằng `run.json`
+  = profile đó rồi so cột "needed a fix round" với `claude-sub` trong `roster stats`. Đo bằng số card
+  phải sửa sau review, không bằng tỉ lệ `done` (worker báo xong chưa phải là đúng).
 - `roster stats --import`: thêm lịch sử có từ trước sổ, đọc từ log và card của dự án đang đứng (verdict
   review chỉ biết được 2 vòng gần nhất).

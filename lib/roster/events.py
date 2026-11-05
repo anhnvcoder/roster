@@ -213,6 +213,23 @@ def stats(project: Path | None = None, since: str | None = None, out=print) -> i
         _table(out, ["gate p", "reviewed cards", "a review asked changes"], [
             [f"{i / 5:.1f}-{(i + 1) / 5:.1f}", n, f"{c} ({100 * c / n:.0f}%)"] for i, (n, c) in sorted(buckets.items())])
 
+    # how well a profile's seat descriptions seat cards: a card seated too low comes back for a fix
+    cards = defaultdict(list)
+    for e in runs:
+        if e.get("role") in ("dev", "tester"):
+            cards[(e["project"], e["run"], e["card"])].append(e)
+    first = [(rs[0], rs) for rs in cards.values() if rs[0].get("tier")]
+    if first:
+        out("\ndev and tester cards by the seat they started in")
+        rows = []
+        for (profile, tier), group in sorted(_group(first, lambda f: (f[0].get("profile"), f[0]["tier"])),
+                                             key=lambda kv: (str(kv[0][0]), kv[0][1])):
+            fixed = sum(any(re.search(r"\(fix round \d+\)", str(e.get("staffing") or "")) for e in rs)
+                        for _, rs in group)
+            rows.append([profile, tier, len(group), f"{fixed} ({100 * fixed // len(group)}%)",
+                         _money([e for _, rs in group for e in rs])])
+        _table(out, ["profile", "first seat", "cards", "needed a fix round", "cost of all their runs"], rows)
+
     checks = defaultdict(int)
     for e in runs:
         for mark in ("OUTSIDE owns", "HEAD MOVED", "REPOSITORY GONE"):

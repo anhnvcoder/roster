@@ -28,7 +28,7 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
     `recheck`: the card finished and no review asked for changes since, so this run checks it
     again (code elsewhere changed) and keeps its seat. `asked`: a review asked for changes since
     the card's last run, which then was no question: it stopped waiting on CI, say."""
-    settings, tiers = data.get("staffing"), config.section(data, "tiers")
+    settings, tiers = config.section(data, "staffing"), config.section(data, "tiers")
     if not settings or role not in settings.get("roles", []) or not tiers:
         return None, ""
     if any((override or {}).get(k) for k in ("engine", "provider", "model")):
@@ -88,7 +88,7 @@ def ask(data: dict, card_text: str) -> tuple[str, float | None, str]:
     Jev leans towards the option listed first, so the same question is asked a second time with
     the tiers in reverse order, in the same call; when the answers differ, the higher tier wins
     (a seat too low costs a fix round)."""
-    settings, tiers = data["staffing"], config.section(data, "tiers")
+    settings, tiers = config.section(data, "staffing"), config.section(data, "tiers")
     r = config.resolve_model(data, settings["model"])
     if not os.environ.get(r.provider_cfg["key_env"]):
         raise ConfigError(f"${r.provider_cfg['key_env']} is not set")

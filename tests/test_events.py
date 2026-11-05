@@ -88,6 +88,22 @@ class EventsTest(RunnerBase):
         self.assertIn("0.8-1.0  1               1 (100%)", out)
         self.assertIn("claude/claude-sub/opus:xhigh", out)
 
+    def test_stats_tell_how_often_a_cards_first_seat_needed_a_fix_round(self):
+        # the measure of how a profile describes the seats: a card seated too low comes back
+        def run(card, tier, profile, staffing, cost):
+            events.record("run", self.w.project, "r1", card, role="dev", tier=tier, profile=profile,
+                          staffing=staffing, status="done", seconds=60, cost=cost)
+        run("A", "senior", "claude-sub", "staffed senior (jev 0.80)", 2.0)
+        run("B", "mid", "claude-sub", "staffed mid (jev 0.70)", 0.5)
+        run("B", "senior", "claude-sub", "escalated mid → senior (fix round 1)", 2.0)
+        run("C", "mid", "claude-sub-lean", "staffed mid (jev 0.60)", 0.5)
+        run("C", "mid", "claude-sub-lean", "tier mid again (a finished card checked again)", 0.5)
+        out = self.stats()[1]
+        self.assertIn("dev and tester cards by the seat they started in", out)
+        self.assertRegex(out, r"claude-sub +mid +1 +1 \(100%\) +\$2\.50")
+        self.assertRegex(out, r"claude-sub +senior +1 +0 \(0%\) +\$2\.00")
+        self.assertRegex(out, r"claude-sub-lean +mid +1 +0 \(0%\) +\$1\.00")
+
     def test_stats_without_runs_says_how_to_fill_the_ledger(self):
         code, out = self.stats()
         self.assertEqual(code, 0)

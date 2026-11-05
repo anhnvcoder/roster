@@ -1,0 +1,362 @@
+[
+  {
+    "model": "jev",
+    "model_id": "typesafe/jev-1.13-20260917",
+    "at": "2026-11-05T17:46:06Z",
+    "seconds": 2.4,
+    "exact": 20,
+    "within_one": 20,
+    "under": [],
+    "over": [],
+    "cases": [
+      {
+        "name": "j-button-text",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-env-example",
+        "label": "junior",
+        "pick": "junior",
+        "p": 0.98,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-css-spacing",
+        "label": "junior",
+        "pick": "junior",
+        "p": 0.99,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-is-blank",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-i18n-keys",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-cursor-pagination",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.97,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-csv-export",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.52,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-hashtag-limit",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.78,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-search-date-filter",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.93,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-comment-email",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.94,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-upload-retry",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.97,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-account-lockout",
+        "label": "senior",
+        "pick": "senior",
+        "p": 0.98,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-partial-refund",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-split-name-migration",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-staff-role",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-oversell-race",
+        "label": "senior",
+        "pick": "senior",
+        "p": 0.99,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "e-duplicate-payouts",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.54,
+        "split": "staff in tier order, senior reversed",
+        "off": 0
+      },
+      {
+        "name": "e-multi-tenant",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.89,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "e-event-sourcing",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.88,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "e-p99-latency",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.86,
+        "split": "",
+        "off": 0
+      }
+    ],
+    "profile": "claude-sub",
+    "choices": {
+      "junior": "A small, fully specified change in one or two files that follows an existing pattern: text, config, styling, a simple function and its tests.",
+      "mid": "An ordinary feature or fix across a few files of one module, with clear acceptance criteria and no security, money or data-migration impact.",
+      "senior": "Touches authentication or authorization, payments, data migrations, concurrency or deletion of data, or needs design decisions across modules.",
+      "staff": "Architecture-level or long-running work (well over half an hour): a large refactor or migration across many modules, or a hard problem with an unclear root cause spread over services."
+    }
+  },
+  {
+    "model": "jev",
+    "model_id": "typesafe/jev-1.13-20260917",
+    "at": "2026-11-05T17:48:11Z",
+    "seconds": 1.9,
+    "exact": 19,
+    "within_one": 20,
+    "under": [],
+    "over": [
+      "m-upload-retry"
+    ],
+    "cases": [
+      {
+        "name": "j-button-text",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-env-example",
+        "label": "junior",
+        "pick": "junior",
+        "p": 0.99,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-css-spacing",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-is-blank",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "j-i18n-keys",
+        "label": "junior",
+        "pick": "junior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-cursor-pagination",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.98,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-csv-export",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.58,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-hashtag-limit",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.71,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-search-date-filter",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.9,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-comment-email",
+        "label": "mid",
+        "pick": "mid",
+        "p": 0.94,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "m-upload-retry",
+        "label": "mid",
+        "pick": "senior",
+        "p": 0.69,
+        "split": "mid in tier order, senior reversed",
+        "off": 1
+      },
+      {
+        "name": "s-account-lockout",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-partial-refund",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-split-name-migration",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-staff-role",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "s-oversell-race",
+        "label": "senior",
+        "pick": "senior",
+        "p": 1,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "e-duplicate-payouts",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.61,
+        "split": "staff in tier order, senior reversed",
+        "off": 0
+      },
+      {
+        "name": "e-multi-tenant",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.78,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "e-event-sourcing",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.78,
+        "split": "",
+        "off": 0
+      },
+      {
+        "name": "e-p99-latency",
+        "label": "staff",
+        "pick": "staff",
+        "p": 0.85,
+        "split": "",
+        "off": 0
+      }
+    ],
+    "profile": "claude-sub-lean",
+    "choices": {
+      "junior": "A small, fully specified change in one or two files that follows an existing pattern: text, config, styling, a simple function and its tests.",
+      "mid": "An ordinary feature or fix, even across a few modules, with clear acceptance criteria, that follows patterns the repository already has (handlers, goroutines, CI jobs, scripts, tests) and does not change authentication, money or stored data.",
+      "senior": "Changes how users are authenticated or authorized or how money is handled, migrates or deletes stored data, adds new concurrency rules (locking, ordering, retries), or leaves a design decision across modules for the engineer to make.",
+      "staff": "Architecture-level or long-running work (well over half an hour): a large refactor or migration across many modules, or a hard problem with an unclear root cause spread over services."
+    }
+  }
+]

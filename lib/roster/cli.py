@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "eval" and args.role == "gate":
             return evals.eval_gate(args.threshold, model=args.model)
         if args.cmd == "eval" and args.role == "staffing":
-            return evals.eval_staffing(model=args.model)
+            return evals.eval_staffing(model=args.model, profile=args.profile)
         if args.cmd == "eval" and args.role == "judge":
             return evals.eval_judge()
         if args.cmd == "eval":
