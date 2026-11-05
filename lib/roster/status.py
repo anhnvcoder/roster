@@ -397,8 +397,9 @@ def final_review_missing(cards_dir: Path, root: Path) -> list[tuple[Path, list[s
         return []
     missing = []
     for lead in (p for p, m in metas.items() if m.get("role") == "lead"):
-        finals = [card.read(r)[0] for sep in ".-" for r in cards_dir.glob(f"{lead.stem}{sep}final-review*.md")]
-        done = [str(m.get("updated") or "") for m in finals if m.get("status") == "done"]
+        finals = [(r, card.read(r)[0]) for sep in ".-" for r in cards_dir.glob(f"{lead.stem}{sep}final-review*.md")]
+        # from when the review started: a card finished while it ran is not in what it read
+        done = [runner.last_run_start(r) or str(m.get("updated") or "") for r, m in finals if m.get("status") == "done"]
         if not done:
             missing.append((runner.rel(lead, root), []))
             continue

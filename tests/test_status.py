@@ -273,6 +273,14 @@ class FinalReviewReminderTest(unittest.TestCase):
         (root / ".roster" / "runs" / "r2" / "logs" / "D-3.log").write_text(
             "# roster run dev .roster/runs/r2/cards/D-3.md · claude/max/sonnet:medium (profile x) · 2026-10-30T18:15:00Z\n")
         self.assertEqual(lines(), ["final review older than D-3: roster review .roster/runs/r2/cards/L-1.md --final"])
+        # a card that finished while the final review ran is not in what it read
+        write_card(cards / "D-3.md", "D-3", "dev", "done", "updated: 2026-10-30T18:05:00Z\n")
+        (root / ".roster" / "runs" / "r2" / "logs" / "D-3.log").unlink()
+        self.assertEqual(lines(), [])
+        (root / ".roster" / "runs" / "r2" / "logs" / "L-1-final-review.log").write_text(
+            "# roster run reviewer .roster/runs/r2/cards/L-1-final-review.md · claude/max/opus:high (profile x) · "
+            "2026-10-30T17:50:00Z\n# roster: done after 1200s\n")
+        self.assertEqual(lines(), ["final review older than D-3: roster review .roster/runs/r2/cards/L-1.md --final"])
 
     def test_a_small_plan_needs_no_final_review(self):
         tmp = tempfile.TemporaryDirectory()

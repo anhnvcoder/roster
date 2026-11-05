@@ -740,13 +740,24 @@ def definitions_of(card_path: Path) -> Path | None:
     return None
 
 
+def last_run_start(card_path: Path) -> str | None:
+    """When the card's latest run started (UTC ISO, from its log), or None when it never ran. A
+    card's `updated` is when that run ended: work finished while it ran came after its start."""
+    log = card_path.parent.parent / "logs" / f"{card_path.stem}.log"
+    if not log.is_file():
+        return None
+    starts = re.findall(r"(?m)^# roster run .* · (\S+Z)$", log.read_text(encoding="utf-8", errors="replace"))
+    return starts[-1] if starts else None
+
+
 def carry_changes(job: Job) -> str:
     """Before a tester checks a finished card again: name the dev cards of the run that finished
     after its last check, so it re-proves what they reach instead of the whole run. Returns a note
     for the summary, or ''."""
     if job.role != "tester" or not job.recheck:
         return ""
-    since = str(job.meta.get("updated", ""))
+    # a card that finished while the last check ran may have changed what it had already checked
+    since = last_run_start(job.card_path) or str(job.meta.get("updated", ""))
     changed = []
     for path in sorted(job.card_path.parent.glob("*.md")):
         meta = card.read(path)[0]

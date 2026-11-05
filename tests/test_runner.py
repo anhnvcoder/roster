@@ -719,7 +719,13 @@ class RunnerTest(RunnerBase):
         self.card.write_text(CARD.format(attempts=1).replace("role: dev", "role: tester")
                              .replace("status: todo", "status: done"))
         card.set_fields(self.card, {"updated": "2026-11-04T10:00:00Z"})
-        for cid, updated in (("10-old", "2026-11-04T09:00:00Z"), ("75-late", "2026-11-04T11:00:00Z")):
+        # its last check ran 09:30 to 10:00: a card finished meanwhile came after what it checked
+        logs = self.card.parent.parent / "logs"
+        logs.mkdir(exist_ok=True)
+        (logs / "T-1.log").write_text("# roster run tester .roster/runs/r1/cards/T-1.md · claude/max/sonnet:medium "
+                                      "(profile default) · 2026-11-04T09:30:00Z\n# roster: done after 1800s\n")
+        for cid, updated in (("10-old", "2026-11-04T09:00:00Z"), ("70-during", "2026-11-04T09:45:00Z"),
+                             ("75-late", "2026-11-04T11:00:00Z")):
             (self.card.parent / f"{cid}.md").write_text(
                 f"---\nid: {cid}\nrole: dev\nstatus: done\nupdated: {updated}\nattempts: 1\nowns:\n"
                 f"  - src/{cid}.py\n---\n## Result\n")
@@ -728,6 +734,7 @@ class RunnerTest(RunnerBase):
             cli.main(["run", "tester", str(self.card)])
         recheck = card.section(card.read(self.card)[1], runner.RECHECK)
         self.assertIn("- `75-late`: `src/75-late.py`", recheck)
+        self.assertIn("- `70-during`: `src/70-during.py`", recheck)
         self.assertNotIn("10-old", recheck)
 
     def test_a_commit_of_others_to_the_cards_own_paths_is_named_for_its_review(self):
