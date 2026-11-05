@@ -638,6 +638,12 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 2)
         self.assertIn("was done by its own run", err)
 
+    def test_a_card_marked_done_by_hand_can_still_be_recorded(self):
+        self.card.write_text(self.card.read_text().replace("status: todo", "status: done"))
+        code, out, err = self.done("PR #5", "--review", "codex read-only")
+        self.assertEqual(code, 0, err)
+        self.assertIn("reviewed: codex read-only", out)
+
     def test_a_cards_first_run_is_told_what_changed_in_its_paths_since_it_was_written(self):
         (self.w.project / "src/a.py").write_text("done in the main session\n")
         later = {"GIT_AUTHOR_DATE": "2026-02-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-02-01T00:00:00Z"}

@@ -519,7 +519,7 @@ def done_outside(cfg: Config, card_path: Path, what: str, review: str = "", out=
     if active.running(cfg.project_root, str(rel(card_path, cfg.project_root))):
         raise ConfigError(f"{cid} runs now; record work done outside roster after its run ends")
     record = card.section(body, OUTSIDE)
-    if meta.get("status") == "done" and not record:
+    if meta.get("status") == "done" and attempts_of(meta) and not record:  # one marked done by hand may be recorded
         raise ConfigError(f"{cid} was done by its own run; a small fix the main session made after it is "
                           f"`roster fixed`, a larger one is a new card")
     if not what and not review:
