@@ -849,6 +849,25 @@ class RunnerTest(RunnerBase):
         review.write_text(review.read_text().replace("changes-requested\nP1 src/a.py:1 — still wrong", "approve"))
         self.assertEqual(self.run_card("done")[0], 0)
 
+    def test_a_plan_its_critique_sends_back_after_two_fix_rounds_waits_on_the_user(self):
+        self.card.write_text(CARD.format(attempts=3).replace("role: dev", "role: lead")
+                             .replace("status: todo", "status: done"))
+        review = self.card.with_name("T-1.review.md")
+        review.write_text("---\nid: T-1.review\nrole: advisor\nstatus: done\nattempts: 3\nupdated: 2026-06-01T00:00:00Z\n"
+                          "owns: []\n---\n## Result\nVerdict: revise\nP1 T-2 — still unclear\n")
+
+        def run_lead():
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "done"}), contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                return cli.main(["run", "lead", str(self.card)]), out.getvalue()
+        code, out = run_lead()
+        self.assertEqual(code, 3)
+        self.assertIn("the critique still asks for changes", out)
+        # run again with no critique asking for changes (the user added to the Goal): not a fix round
+        review.write_text(review.read_text().replace("revise\nP1 T-2 — still unclear", "approve"))
+        self.assertEqual(run_lead()[0], 0)
+
     def test_refused_runs_leave_the_card_alone(self):
         before = self.card.read_text()
         with mock.patch.dict(os.environ):

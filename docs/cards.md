@@ -54,7 +54,9 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
   - Gate và reviewer dùng `git diff <base_tree> <head_tree> -- <owns>`, nên card sau không bị tính cả
     thay đổi card trước để lại ở cùng đường dẫn.
   - Ở thư mục chứa nhiều repo, mỗi repo mà `owns` nằm trong có một cặp, ghi dạng `<repo>=<tree id>`.
-- **Giới hạn vòng:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Không tính:
+- **Giới hạn vòng:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Card lead
+  cũng vậy: critique vẫn `revise` sau 2 vòng lead sửa thì `roster run lead` bị từ chối, phiên chính
+  hỏi bạn (tách plan, chấp nhận phát hiện, hay bỏ critique). Không tính:
   - lần chạy dừng `blocked` để hỏi (lần sau giữ nguyên hạng);
   - lần chạy làm xong việc rồi dừng chỉ để chờ CI (`STATUS: blocked — waiting on …`): tính như
     `done`, chạy lại để đọc kết quả CI thì không tính;

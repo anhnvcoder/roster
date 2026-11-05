@@ -124,7 +124,11 @@ class Job:
         """A card that changes code has used its fix rounds. A finished card run again is refused
         too when a review asked for changes since (that run would be a third fix round), not when
         it is checked again. A review card is not limited: its rounds follow the dev card's fix
-        rounds, or the plan's changes for an advisor."""
+        rounds, or the plan's changes for an advisor. A plan has the same two fix rounds: when its
+        critique still asks for changes after them, the user decides (split the plan, accept the
+        findings, skip the critique), not a third lead run."""
+        if self.role == "lead":
+            return attempts_of(self.meta) >= MAX_ATTEMPTS and review_asks_changes(self.card_path, self.meta)
         return self.role in PLANNED_ROLES and attempts_of(self.meta) >= MAX_ATTEMPTS and not self.recheck
 
 
@@ -306,8 +310,9 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     for problem in repo_problems(cfg.project_root, owns if isinstance(owns, list) else []):
         out(f"# warning: {problem}")
     if job.exhausted:
+        why = "the critique still asks for changes; ask the user" if role == "lead" else "decide what happens to this card"
         out(f"{job.card_id} {role} → refused: attempts {job.meta.get('attempts')}, the "
-            f"{MAX_ATTEMPTS - 1} fix rounds are used up; decide what happens to this card")
+            f"{MAX_ATTEMPTS - 1} fix rounds are used up; {why}")
         return 3
     added = carry_review(job) or carry_changes(job) or carry_written(job)
     if added:

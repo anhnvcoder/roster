@@ -243,7 +243,9 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
 - After the plan (and its critique), before running any dev card.
 - A card ends `blocked` with a question, or lists an `Assumed:` that changes the result.
 - `roster run` exits 3: the card has used its two fix rounds. Do not create a new card to get
-  around it.
+  around it. For the lead card it means the critique still says `revise` after two rounds of fixing
+  the plan: show the user the open P0/P1 and let them choose (split the plan into another run,
+  accept the findings, or skip the critique). Do not fix the plan yourself to get another round.
 - The summary says `OUTSIDE owns` or `HEAD MOVED`, or a reviewer returns `changes-requested` for
   the second time on the same work. Before a second fix round, check whether the failure repeats
   the first one; if it does, stop and ask instead of spending the round.
