@@ -837,6 +837,18 @@ class RunnerTest(RunnerBase):
         self.assertEqual(self.run_card("done")[0], 0)
         self.assertEqual(self.meta()["attempts"], "3")
 
+    def test_a_done_card_a_review_sends_back_after_two_fix_rounds_is_refused(self):
+        self.card.write_text(CARD.format(attempts=3).replace("status: todo", "status: done"))
+        review = self.card.with_name("T-1.review.md")
+        review.write_text("---\nid: T-1.review\nrole: reviewer\nstatus: done\nattempts: 3\nupdated: 2026-06-01T00:00:00Z\n"
+                          "owns: []\n---\n## Result\nVerdict: changes-requested\nP1 src/a.py:1 — still wrong\n")
+        code, out, _ = self.run_card("done")
+        self.assertEqual(code, 3)
+        self.assertIn("fix rounds are used up", out)
+        # without a review asking for changes it is a check again, not a fix round
+        review.write_text(review.read_text().replace("changes-requested\nP1 src/a.py:1 — still wrong", "approve"))
+        self.assertEqual(self.run_card("done")[0], 0)
+
     def test_refused_runs_leave_the_card_alone(self):
         before = self.card.read_text()
         with mock.patch.dict(os.environ):

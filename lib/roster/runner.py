@@ -121,10 +121,11 @@ class Job:
 
     @property
     def exhausted(self) -> bool:
-        """A card that changes code has used its fix rounds. A review card is not limited: its
-        rounds follow the dev card's fix rounds, or the plan's changes for an advisor."""
-        return (self.role in PLANNED_ROLES and attempts_of(self.meta) >= MAX_ATTEMPTS
-                and self.meta.get("status") != "done")
+        """A card that changes code has used its fix rounds. A finished card run again is refused
+        too when a review asked for changes since (that run would be a third fix round), not when
+        it is checked again. A review card is not limited: its rounds follow the dev card's fix
+        rounds, or the plan's changes for an advisor."""
+        return self.role in PLANNED_ROLES and attempts_of(self.meta) >= MAX_ATTEMPTS and not self.recheck
 
 
 @dataclass
