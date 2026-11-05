@@ -538,10 +538,11 @@ def done_outside(cfg: Config, card_path: Path, what: str, review: str = "", out=
     return 0
 
 
-def changed_since_written(root: Path, meta: dict) -> list[str]:
+def changed_since_written(root: Path, card_path: Path, meta: dict) -> list[str]:
     """For a card not run yet: the commits since it was written (its `updated`) that changed a
     path it owns, and the owned files changed since and not committed. Work done outside roster
-    may have done part of it, or changed what its Goal assumes."""
+    may have done part of it, or changed what its Goal assumes. Paths a card of the same run that
+    ran owns too are left out: the plan put that card's work before this one."""
     if meta.get("status") != "todo" or attempts_of(meta):
         return []
     since = str(meta.get("updated") or "")
@@ -552,8 +553,12 @@ def changed_since_written(root: Path, meta: dict) -> list[str]:
     owns = meta.get("owns") or []
     owns = [owns] if isinstance(owns, str) else owns
     found, root = [], root.resolve()  # git names the repository by its real path (/private/var on macOS)
+    planned = [o for p in card_path.parent.glob("*.md") if p.resolve() != card_path.resolve()
+               for m in [card.read(p)[0]] if m.get("role") in PLANNED_ROLES and attempts_of(m)
+               for o in ([m["owns"]] if isinstance(m.get("owns"), str) else m.get("owns") or [])]
     for repo in owned_repos(root, owns) if owns else []:
-        mine = lambda p: any(owned(os.path.relpath(p, root), o) for o in owns)
+        mine = lambda p: (any(owned(os.path.relpath(p, root), o) for o in owns)
+                          and not any(owned(os.path.relpath(p, root), o) for o in planned))
         # the main branch too: a card in a worktree meets what was merged there only at its own merge
         refs = [r for r in ("HEAD", "origin/HEAD", "main", "master") if subprocess.run(
             ["git", "rev-parse", "--verify", "-q", f"{r}^{{commit}}"], cwd=repo, capture_output=True).returncode == 0]
@@ -580,7 +585,7 @@ CHANGED_SINCE = "## Changed since this card was written"
 def carry_written(job: Job) -> str:
     """Before a card's first run: name what changed in its paths since it was written (work done
     outside roster), so the worker checks its Goal against the code as it is now."""
-    found = changed_since_written(job.root, job.meta)
+    found = changed_since_written(job.root, job.card_path, job.meta)
     if not found:
         return ""
     text = job.card_path.read_text(encoding="utf-8")

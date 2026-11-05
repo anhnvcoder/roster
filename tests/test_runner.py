@@ -665,8 +665,12 @@ class RunnerTest(RunnerBase):
         subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "feat: a on main"],
                        cwd=self.w.project, check=True, env={**os.environ, **later})
         git(self.w.project, "checkout", "-q", "work")
-        self.assertEqual(runner.changed_since_written(self.w.project, self.meta())[0].split(" ", 1)[1],
+        self.assertEqual(runner.changed_since_written(self.w.project, self.card, self.meta())[0].split(" ", 1)[1],
                          "feat: a on main (on the main branch, not in this checkout)")
+        # a card of the same run that ran owns it too: the plan put its work first
+        self.card.with_name("T-0.md").write_text("---\nid: T-0\nrole: dev\nstatus: done\nattempts: 1\n"
+                                                 "owns:\n  - src/a.py\n---\n## Result\n")
+        self.assertEqual(runner.changed_since_written(self.w.project, self.card, self.meta()), [])
 
     def test_a_running_card_takes_no_main_session_fix(self):
         self.card.write_text(self.card.read_text().replace("status: todo", "status: doing"))

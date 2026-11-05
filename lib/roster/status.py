@@ -94,7 +94,7 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
     reviewed = runner.outside_review(body)
     outside += [f"reviewed outside: {reviewed[:60]}"] if reviewed else []
     if not f["ran"]:
-        changed = runner.changed_since_written(run_dir.parents[2], meta)
+        changed = runner.changed_since_written(run_dir.parents[2], path, meta)
         if changed:
             outside.append(f"owns changed since written: {changed[0]}"
                            + (f" (+{len(changed) - 1})" if len(changed) > 1 else ""))
