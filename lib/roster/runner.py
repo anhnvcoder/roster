@@ -308,7 +308,7 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         out(f"{job.card_id} {role} → refused: attempts {job.meta.get('attempts')}, the "
             f"{MAX_ATTEMPTS - 1} fix rounds are used up; decide what happens to this card")
         return 3
-    added = carry_review(job) or carry_changes(job)
+    added = carry_review(job) or carry_changes(job) or carry_written(job)
     if added:
         job.staffing = f"{job.staffing} · {added}" if job.staffing else added
     outcome = execute(job)
@@ -492,6 +492,108 @@ def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
     events.record("fixed", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid, what=what)
     out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else ""))
     return 0
+
+
+OUTSIDE = "## Done outside roster"
+OUTSIDE_REVIEW = re.compile(r"^- review: (.+)$", re.M)
+
+
+def outside_review(body: str) -> str:
+    """Who reviewed a card's work done outside roster, as `roster done --review` wrote it, or ''."""
+    found = OUTSIDE_REVIEW.findall(card.section(body, OUTSIDE))
+    return found[-1] if found else ""
+
+
+def done_outside(cfg: Config, card_path: Path, what: str, review: str = "", out=print) -> int:
+    """The work a card asks for was done outside roster (in the main session, by its own
+    sub-agents, by hand): the card is marked done with where that work is (PRs, commits) and what
+    checked it, and with who reviewed it when a review ran elsewhere, so `roster status`, the
+    final review and the ledger know of it. Not a run: attempts and seat stay. Run again on a card
+    done this way, it adds to the record (a review that came later)."""
+    card_path = card_path.resolve()
+    meta, body = card.read(card_path)
+    cid = str(meta.get("id") or card_path.stem)
+    if meta.get("role") not in PLANNED_ROLES:
+        raise ConfigError(f"{cid} is a '{meta.get('role')}' card; `roster done` records the work of a dev or "
+                          f"tester card")
+    if active.running(cfg.project_root, str(rel(card_path, cfg.project_root))):
+        raise ConfigError(f"{cid} runs now; record work done outside roster after its run ends")
+    record = card.section(body, OUTSIDE)
+    if meta.get("status") == "done" and not record:
+        raise ConfigError(f"{cid} was done by its own run; a small fix the main session made after it is "
+                          f"`roster fixed`, a larger one is a new card")
+    if not what and not review:
+        raise ConfigError("say where the work is (PRs, commits) and what checked it, or --review who reviewed it")
+    now = card.now_utc()
+    lines = [record] if record else []
+    lines += [f"- {now} {what}"] if what else []
+    lines += [f"- review: {review}"] if review else []
+    card.set_section(card_path, OUTSIDE, "\n".join(lines), before="## Result")
+    card.set_fields(card_path, {"status": "done", "updated": now})
+    events.record("outside", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid,
+                  what=what, review=review)
+    reviewed = review or outside_review(body)
+    out(f"{cid} → done outside roster · " + (f"reviewed: {reviewed}" if reviewed else
+        f"not reviewed: `roster review {rel(card_path, cfg.project_root)}`, or --review who did"))
+    return 0
+
+
+def changed_since_written(root: Path, meta: dict) -> list[str]:
+    """For a card not run yet: the commits since it was written (its `updated`) that changed a
+    path it owns, and the owned files changed since and not committed. Work done outside roster
+    may have done part of it, or changed what its Goal assumes."""
+    if meta.get("status") != "todo" or attempts_of(meta):
+        return []
+    since = str(meta.get("updated") or "")
+    try:
+        at = dt.datetime.fromisoformat(since.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return []
+    owns = meta.get("owns") or []
+    owns = [owns] if isinstance(owns, str) else owns
+    found, root = [], root.resolve()  # git names the repository by its real path (/private/var on macOS)
+    for repo in owned_repos(root, owns) if owns else []:
+        mine = lambda p: any(owned(os.path.relpath(p, root), o) for o in owns)
+        # the main branch too: a card in a worktree meets what was merged there only at its own merge
+        refs = [r for r in ("HEAD", "origin/HEAD", "main", "master") if subprocess.run(
+            ["git", "rev-parse", "--verify", "-q", f"{r}^{{commit}}"], cwd=repo, capture_output=True).returncode == 0]
+        here = subprocess.run(["git", "rev-list", f"--since={since}", "HEAD"], cwd=repo, capture_output=True, text=True)
+        log = subprocess.run(["git", "log", f"--since={since}", "--format=%x00%H %h %s", "--name-only", *refs],
+                             cwd=repo, capture_output=True, text=True)
+        for chunk in log.stdout.split("\0")[1:] if log.returncode == 0 and refs else []:
+            head, *files = chunk.strip().split("\n")
+            full, line = head.split(" ", 1)
+            if any(mine(repo / f) for f in files if f):
+                found.append(line[:80] + ("" if full in here.stdout else " (on the main branch, not in this checkout)"))
+        try:
+            paths = status_paths(repo)
+        except (subprocess.CalledProcessError, OSError):
+            continue
+        found += [f"{os.path.relpath(p, root)} (not committed)" for p in paths
+                  if mine(p) and p.is_file() and p.stat().st_mtime > at + 2]
+    return found
+
+
+CHANGED_SINCE = "## Changed since this card was written"
+
+
+def carry_written(job: Job) -> str:
+    """Before a card's first run: name what changed in its paths since it was written (work done
+    outside roster), so the worker checks its Goal against the code as it is now."""
+    found = changed_since_written(job.root, job.meta)
+    if not found:
+        return ""
+    text = job.card_path.read_text(encoding="utf-8")
+    before = "## Read first" if re.search(r"^## Read first\s*$", text, re.M) else "## Result"
+    card.set_section(job.card_path, CHANGED_SINCE, "\n".join(
+        ["After this card was written, these commits or edits changed paths it owns:",
+         *(f"- {f}" for f in found[:10]), *([f"- … and {len(found) - 10} more"] if len(found) > 10 else []), "",
+         "Read them first (`git show <commit>`). Do the part of the Goal they did not do; when they did",
+         "all of it, or the Goal no longer fits the code, change nothing and stop `blocked` saying so.",
+         "A commit on the main branch, not in this checkout, meets your change only when it merges:",
+         "keep to what it changed, or stop `blocked` when your change would undo or contradict it."]),
+        before=before)
+    return f"{len(found)} change{'s' if len(found) > 1 else ''} in its paths since written"
 
 
 def _give_back(cfg: Config, fixed_path: Path, cid: str, changed: list[str], first: float, out) -> None:

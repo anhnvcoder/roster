@@ -73,7 +73,8 @@ def unreviewed(data: dict, cards_dir: Path) -> str:
         meta, body = card.read(path)
         if meta.get("role") != "dev" or meta.get("status") != "done":
             continue
-        if any(list(cards_dir.glob(f"{path.stem}{sep}review*.md")) for sep in ".-") or left_to_final(path, meta):
+        if (any(list(cards_dir.glob(f"{path.stem}{sep}review*.md")) for sep in ".-") or left_to_final(path, meta)
+                or runner.outside_review(body)):
             continue
         level = level_of(data, meta, body)[0]
         if level != "none":
@@ -232,14 +233,15 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     for p in sorted(lead_path.parent.glob("*.md")):
         if p == lead_path:
             continue
-        m, _ = card.read(p)
+        m, b = card.read(p)
         if m.get("role") in runner.PLANNED_ROLES:
             new = old is not None and m.get("status") == "done" and p.name not in seen
             since = since or new
             alone = m.get("role") == "dev" and left_to_final(p, m)
             unreviewed_cards += alone
             planned.append(f"- `{p}` ({m.get('status')}{', since the previous final review' if new else ''}"
-                           f"{', no review of its own' if alone else ''})")
+                           f"{', no review of its own' if alone else ''}"
+                           f"{', done outside roster: its change is in the commits or PRs it names' if card.section(b, runner.OUTSIDE) else ''})")
             owns += [o for o in m.get("owns") or [] if o not in owns]
     cid = meta.get("id", lead_path.stem)
     listed = "\n".join(planned) or "- (the lead wrote no cards)"
@@ -328,6 +330,9 @@ def review_card(dev_path: Path, meta: dict, reviewer: str = "") -> Path:
     if path.is_file():
         return _new_round(path)
     scope = "\n".join(f"- `{o}`" for o in owns) or "- (the dev card owns no paths)"
+    outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
+               "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above"
+               ) if card.section(card.read(dev_path)[1], runner.OUTSIDE) else ""
     path.write_text(f"""---
 id: {meta.get('id', dev_path.stem)}{suffix}
 role: reviewer
@@ -352,7 +357,7 @@ Paths under review:
   the two tree ids from the dev card's frontmatter (earlier cards may have changed the same
   paths; that is not this card's change). In a folder of repositories they read
   `<repository>=<tree id>`: run the diff inside each repository, on the paths that lie in it.
-  A dev card without them: `git diff` of the paths above, plus any new files there
+  A dev card without them: `git diff` of the paths above, plus any new files there{outside}
 
 ## Edge cases
 - Between the two trees, paths outside the ones above also hold what other cards changed (cards

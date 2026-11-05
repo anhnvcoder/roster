@@ -13,7 +13,7 @@
 
 ## Sổ sự kiện và `roster stats`
 
-- Mỗi lần chạy card, review, critique, final review, mỗi kết quả gate, mỗi `accept`/`fixed` được ghi một
+- Mỗi lần chạy card, review, critique, final review, mỗi kết quả gate, mỗi `accept`/`fixed`/`done` được ghi một
   dòng JSON vào `~/.local/state/roster/events.jsonl`, chung cho mọi dự án trên máy. Sổ còn lại khi
   `.roster/` của dự án mất.
 - `roster stats [--project <root>] [--since YYYY-MM-DD]`: giờ và chi phí theo dự án, theo vai và ghế,

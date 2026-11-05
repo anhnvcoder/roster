@@ -126,6 +126,11 @@ flowchart TD
   qua card và review, trừ sửa nhỏ đã chỉ rõ cách sửa (`roster fixed`). `roster status` liệt kê file bị
   sửa sau khi card cuối kết thúc mà không card nào làm (ở thư mục nhiều repo: chỉ trong đường dẫn mà
   card của run sở hữu).
+- Việc của một card mà vẫn làm ngoài roster (ở phiên chính, sub agent riêng, tay) thì ghi ngay vào
+  card đó bằng `roster done`: card thành `done`, `roster status` hiện `outside roster`, review riêng
+  hoặc review cuối đọc đúng commit/PR được nêu. Card chưa chạy mà đường dẫn nó sở hữu đã bị đổi sau khi
+  viết (commit ở nhánh của nó hay ở main, hoặc sửa chưa commit) thì `roster status` hiện `owns changed
+  since written`, và lần chạy đầu ghi các thay đổi đó vào card cho worker.
 - Phiên chính **dừng hỏi bạn** khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa
   ngoài `owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; tới card `human`; trước mọi
   commit hoặc push.
@@ -146,6 +151,7 @@ flowchart TD
 | `roster ask <model[@provider]> "prompt"` | một lần gọi HTTP, không công cụ (hỏi ý kiến, hỏi Jev) |
 | `roster gate <card>` | hỏi lại gate cho một card |
 | `roster fixed <card> "<finding>: <đã sửa gì>"` | phiên chính tự sửa một lỗi nhỏ đã chỉ rõ cách sửa: ghi vào `## Main session fixes`, dời `head_tree`; không tính vòng sửa, không review lại (final review / final check đọc nó) |
+| `roster done <card> "<PR/commit; đã kiểm gì>" [--review "<ai review, ở đâu>"]` | việc của card đã làm ngoài roster: ghi vào `## Done outside roster`, đặt `done`; có `--review` thì card không còn trong danh sách chưa review |
 | `roster accept <card> "<lý do>"` | card bị kiểm `owns`/HEAD đánh `failed` nhầm: trả về trạng thái worker đã báo |
 | `roster label <card> --gate risky\|plain --tier T` | giữ một card thật làm ca có nhãn trong eval của project |
 | `roster eval <role> [--case C] [--trials N]` | chấm vai trên bộ eval; `eval gate`, `eval staffing`, `eval judge` cho Jev |

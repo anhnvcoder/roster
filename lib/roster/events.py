@@ -1,6 +1,6 @@
 """A ledger of what roster did: one JSON line per event, in one file for the whole machine
 (`$XDG_STATE_HOME/roster/events.jsonl`, by default under ~/.local/state). Every worker run (cards,
-reviews, plan critiques, final reviews), every gate answer, `roster accept` and `roster fixed`,
+reviews, plan critiques, final reviews), every gate answer, `roster accept`, `roster fixed` and `roster done`,
 from every project. It outlives a project's `.roster/` (git-ignored, gone with its worktree), and
 `roster stats` reads it. `roster stats --import` adds what a project's logs and cards kept from
 before the ledger.
@@ -12,6 +12,7 @@ Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `ca
 - gate: level, p, on
 - accept: status, why
 - fixed: what
+- outside: what, review (`roster done`: a card's work done outside roster)
 """
 from __future__ import annotations
 
@@ -124,6 +125,8 @@ def import_project(root: Path, data: dict) -> int:
         # what the main session did by hand, from the lines roster wrote into the card
         for when, what in re.findall(r"^- (\S+Z) (.*)$", card.section(body, "## Main session fixes"), re.M):
             add("fixed", run, cid, what, ts=when, what=what)
+        for when, what in re.findall(r"^- (\S+Z) (.*)$", card.section(body, "## Done outside roster"), re.M):
+            add("outside", run, cid, what, ts=when, what=what)
         for status, why in re.findall(r"^- roster: accepted by the main session as (\w+): (.*)$",
                                       card.section(body, card.BLOCKERS), re.M):
             add("accept", run, cid, why, ts=updated, status=status, why=why)
@@ -216,8 +219,10 @@ def stats(project: Path | None = None, since: str | None = None, out=print) -> i
             checks[mark] += mark in str(e.get("owns") or "")
     accepted = sum(e["kind"] == "accept" for e in events)
     fixed = sum(e["kind"] == "fixed" for e in events)
+    outside = sum(e["kind"] == "outside" for e in events)
     out(f"\nroster checks: {checks['OUTSIDE owns']} outside owns, {checks['HEAD MOVED']} HEAD moved, "
-        f"{checks['REPOSITORY GONE']} repository gone · {accepted} accepted · {fixed} main-session fixes")
+        f"{checks['REPOSITORY GONE']} repository gone · {accepted} accepted · {fixed} main-session fixes"
+        f" · {outside} done outside roster")
     return 0
 
 

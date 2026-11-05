@@ -152,6 +152,18 @@ until you report it.
   a card and its review (several small fixes can share one card). A change neither a card nor
   `roster fixed` made has no review and no record; `roster status` names the files changed after
   the run's last card ended.
+- Work a card asks for that was done outside roster anyway (in this session, by your own
+  sub-agents, by hand, because the user said so) is recorded on that card right away:
+  `roster done <card> "<where it is: PRs, commits>; <what checked it>"`, and `--review "<who
+  reviewed it, where that review is>"` when a review ran outside roster. The card turns `done`,
+  `roster status` shows it as done outside roster, the ledger counts it, and its review (or the
+  final review) reads the commits it names. Without `--review` it stays among the cards not
+  reviewed. Product work outside roster that no card of an open run asks for has no record at
+  all: when it should count, write a card for it and record it the same way.
+- `roster status` marks a card not run yet whose owned paths changed after it was written (a
+  commit, on its branch or on the main branch, or an edit not committed): `owns changed since
+  written`. Before you run it, check its Goal against them; roster also names them in the card
+  for its worker, which stops `blocked` when they did its work or its Goal no longer fits.
 - A P0/P1 that shows a rule every card must keep (how test data is restored, how a term is
   computed) also gets a line in the lead card's `## Definitions`: roster points every dev,
   tester and review card of the run there, the cards you write later included, so the rule

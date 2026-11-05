@@ -65,6 +65,13 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("card", type=Path)
     p.add_argument("what", help="the finding and what was changed (written into the card)")
 
+    p = sub.add_parser("done", help="record a card's work done outside roster (main session, its own "
+                                    "sub-agents, by hand): where it is and what checked it")
+    p.add_argument("card", type=Path)
+    p.add_argument("what", nargs="?", default="",
+                   help="where the work is (PRs, commits) and what checked it (written into the card)")
+    p.add_argument("--review", default="", help="who reviewed it outside roster and where that review is")
+
     p = sub.add_parser("status", help="every card of a run on one line: who, how seated, status, time, cost")
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
 
@@ -122,7 +129,7 @@ def note_session(cfg: config.Config, card_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    if args.cmd in ("run", "review", "accept", "fixed") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
+    if args.cmd in ("run", "review", "accept", "fixed", "done") and os.environ.get(engines.WORKER_MARK) and not getattr(args, "dry_run", False):
         print(f"roster: `roster {args.cmd}` is for the main session, not a worker; if your card needs "
               f"another card's work, stop `blocked` and say so", file=sys.stderr)
         return 2
@@ -146,6 +153,12 @@ def main(argv: list[str] | None = None) -> int:
             cfg = config.load(Path.cwd())
             try:
                 return runner.fixed(cfg, args.card, args.what)
+            finally:
+                status.refresh_index(cfg, args.card)
+        if args.cmd == "done":
+            cfg = config.load(Path.cwd())
+            try:
+                return runner.done_outside(cfg, args.card, args.what, args.review)
             finally:
                 status.refresh_index(cfg, args.card)
         if args.cmd == "label":

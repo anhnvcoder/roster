@@ -208,8 +208,11 @@ owns:
 
 
 def git(cwd, *args):
+    # commits dated before the fixture cards were written (CARD's `updated`): a commit after it in a
+    # card's paths is work done outside roster, which a card's first run is told about
+    old = {"GIT_AUTHOR_DATE": "2025-12-31T00:00:00Z", "GIT_COMMITTER_DATE": "2025-12-31T00:00:00Z"}
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd,
-                   check=True, capture_output=True)
+                   check=True, capture_output=True, env={**os.environ, **old})
 
 
 class RunnerBase(unittest.TestCase):
@@ -601,6 +604,63 @@ class RunnerTest(RunnerBase):
         self.assertEqual([(e["card"], e["owns"]) for e in entries], [(".roster/runs/r1/cards/T-1.md", ["src/a.py"])])
         self.assertLessEqual(entries[0]["start"], (self.w.project / "src/a.py").stat().st_mtime)
         self.assertIsNotNone(entries[0]["end"])
+
+    def done(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["done", str(self.card), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_work_done_outside_roster_is_recorded_in_its_card(self):
+        from roster import events, review
+        with mock.patch.object(card, "now_utc", return_value="2099-01-03T00:00:00Z"):
+            code, out, err = self.done("PR #5 merged; make test ok")
+        self.assertEqual(code, 0, err)
+        meta, body = card.read(self.card)
+        self.assertEqual((meta["status"], meta["attempts"]), ("done", "0"))
+        self.assertEqual(card.section(body, runner.OUTSIDE), "- 2099-01-03T00:00:00Z PR #5 merged; make test ok")
+        self.assertIn("T-1 → done outside roster · not reviewed: `roster review .roster/runs/r1/cards/T-1.md`", out)
+        self.assertIn("T-1", review.unreviewed({}, self.card.parent))
+        self.assertIn("done outside roster", review.review_card(self.card, meta).read_text())
+        self.card.with_name("T-1.review.md").unlink()
+        line = status.card_line(self.card.parent.parent, self.card)[0]
+        self.assertIn("· outside roster: PR #5 merged; make test ok", line)
+        code, out, err = self.done("--review", "codex read-only, evidence/pr5.md")
+        self.assertEqual(code, 0, err)
+        self.assertIn("reviewed: codex read-only, evidence/pr5.md", out)
+        self.assertEqual(review.unreviewed({}, self.card.parent), "")
+        self.assertIn("reviewed outside: codex read-only", status.card_line(self.card.parent.parent, self.card)[0])
+        self.assertEqual([e["kind"] for e in events.read()], ["outside", "outside"])
+
+    def test_a_card_its_own_run_did_takes_no_outside_record(self):
+        self.run_card("done")
+        code, _, err = self.done("PR #5")
+        self.assertEqual(code, 2)
+        self.assertIn("was done by its own run", err)
+
+    def test_a_cards_first_run_is_told_what_changed_in_its_paths_since_it_was_written(self):
+        (self.w.project / "src/a.py").write_text("done in the main session\n")
+        later = {"GIT_AUTHOR_DATE": "2026-02-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-02-01T00:00:00Z"}
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "feat: a by hand"],
+                       cwd=self.w.project, check=True, env={**os.environ, **later})
+        line = status.card_line(self.card.parent.parent, self.card)[0]
+        self.assertRegex(line, r"todo +attempts 0 · owns changed since written: \w+ feat: a by hand$")
+        code, out, _ = self.run_card("done")
+        self.assertEqual(code, 0)
+        self.assertIn("1 change in its paths since written", out)
+        section = card.section(card.read(self.card)[1], runner.CHANGED_SINCE)
+        self.assertRegex(section, r"- \w+ feat: a by hand")
+        self.assertIn("stop `blocked` saying so", section)
+
+    def test_a_commit_merged_on_main_after_the_card_was_written_is_named_from_its_branch(self):
+        git(self.w.project, "branch", "work")
+        (self.w.project / "src/a.py").write_text("merged on main\n")
+        later = {"GIT_AUTHOR_DATE": "2026-02-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-02-01T00:00:00Z"}
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "feat: a on main"],
+                       cwd=self.w.project, check=True, env={**os.environ, **later})
+        git(self.w.project, "checkout", "-q", "work")
+        self.assertEqual(runner.changed_since_written(self.w.project, self.meta())[0].split(" ", 1)[1],
+                         "feat: a on main (on the main branch, not in this checkout)")
 
     def test_a_running_card_takes_no_main_session_fix(self):
         self.card.write_text(self.card.read_text().replace("status: todo", "status: doing"))

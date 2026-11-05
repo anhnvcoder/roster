@@ -89,11 +89,19 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
     f = facts(run_dir, path)
     meta, body = f["meta"], f["body"]
     head = f"{f['id']:{width}} {str(meta.get('role')):8} {str(meta.get('status')):7} attempts {meta.get('attempts', 0)}"
+    outside = re.findall(r"^- \S+Z (.+)$", card.section(body, runner.OUTSIDE), re.M)
+    outside = [f"outside roster: {outside[0][:80]}"] if outside else []
+    reviewed = runner.outside_review(body)
+    outside += [f"reviewed outside: {reviewed[:60]}"] if reviewed else []
     if not f["ran"]:
-        return f"{head} · not run", 0.0, None, {}
+        changed = runner.changed_since_written(run_dir.parents[2], meta)
+        if changed:
+            outside.append(f"owns changed since written: {changed[0]}"
+                           + (f" (+{len(changed) - 1})" if len(changed) > 1 else ""))
+        return " · ".join([head, *(outside or ["not run"])]), 0.0, None, {}
     if f["runs"] > 1:
         head += f" ({f['runs']} runs)"
-    parts = [head, f["label"]]
+    parts = [head, f["label"], *outside]
     if meta.get("staffing"):
         parts.append(str(meta["staffing"]))
     if meta.get("review"):

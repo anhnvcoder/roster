@@ -64,5 +64,13 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
   `## Fix round N — review findings` rồi nâng một hạng.
   - Card `done` kèm câu hỏi mà câu trả lời thêm việc: phiên chính ghi câu trả lời vào card và chạy lại
     trước khi review, không nhờ reviewer đòi phần đó (sẽ thành vòng sửa, nâng hạng).
+- **Việc làm ngoài roster:** `roster done <card> "…"` ghi vào `## Done outside roster` (khi nào, ở
+  PR/commit nào, đã kiểm gì; `--review` thêm dòng `- review: …`) và đặt `done`, không đổi `attempts`.
+  Card đã `done` nhờ chính lần chạy của nó thì bị từ chối (sửa nhỏ sau đó là `roster fixed`).
+- **Card chưa chạy mà đường dẫn đã đổi:** commit sau `updated` của card chạm `owns` (ở HEAD, hoặc ở
+  `origin/HEAD`/`main`/`master` mà checkout của card chưa có) và file trong `owns` sửa chưa commit sau
+  thời điểm đó: `roster status` hiện `owns changed since written`; lần chạy đầu ghi chúng vào mục
+  `## Changed since this card was written` để worker đối chiếu Goal, làm phần còn thiếu hoặc dừng
+  `blocked`.
 - **Log và chi phí:** mọi lần chạy ghi nối vào `logs/<id>.log`; `roster status` cộng thời gian và chi
   phí của tất cả, `roster stats` đọc sổ sự kiện chung của máy.
