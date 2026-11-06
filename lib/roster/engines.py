@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -51,6 +52,7 @@ class Command:
     stdin: str | None = None
     stdin_note: str = ""
     request: dict | None = None
+    handoff: str = ""  # engine manual: what the user gives their own agent
 
 
 def card_message(card: Path) -> str:
@@ -59,7 +61,7 @@ def card_message(card: Path) -> str:
 
 def build(r: Resolved, *, project: Path, card: Path, prompt: str, prompt_file: Path,
           last_message: Path) -> Command:
-    builders = {"claude": claude, "codex": codex, "pi": pi, "http": http}
+    builders = {"claude": claude, "codex": codex, "pi": pi, "http": http, "manual": manual}
     return builders[r.engine](r, project=project, card=card, prompt=prompt,
                               prompt_file=prompt_file, last_message=last_message)
 
@@ -122,6 +124,44 @@ def pi(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
     return cmd
 
 
+# engine manual: the user works the card in an agent of their own (an IDE agent whose terms do
+# not allow a harness to drive it). Its "process" only waits until the card is finished and has
+# stayed unchanged for SETTLE seconds (the agent may still be writing it); the runner checks the
+# card and `owns` after it as after any worker.
+MANUAL_POLL, MANUAL_SETTLE = 2.0, 6.0
+MANUAL_WAITER = r"""
+import os, re, sys, time
+card, poll, settle = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+print(sys.argv[4], flush=True)
+seen = None
+while True:
+    time.sleep(poll)
+    try:
+        text = open(card, encoding="utf-8").read()
+        mtime = os.stat(card).st_mtime
+    except OSError:
+        continue
+    head = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    done = head and re.search(r"^status:\s*(done|blocked|failed)\s*$", head.group(1), re.M)
+    if not done:
+        seen = None
+    elif seen is None or seen[0] != mtime:
+        seen = (mtime, time.monotonic())
+    elif time.monotonic() - seen[1] >= settle:
+        sys.exit(0)
+"""
+
+
+def manual(r: Resolved, *, project: Path, card: Path, prompt_file: Path, **_) -> Command:
+    rules = project_rules_note(project)
+    handoff = (f"Work this card by hand: open {project} in your agent ({r.provider}, model {r.model}) "
+               f"and send it:\n\n  Read {project / prompt_file} and follow it: it is your role and its "
+               f"rules. {rules + ' ' if rules else ''}{card_message(project / card)}\n\n"
+               f"roster waits until the card says done or blocked.")
+    return Command([sys.executable, "-I", "-c", MANUAL_WAITER, str(project / card), str(MANUAL_POLL),
+                    str(MANUAL_SETTLE), handoff], handoff=handoff)
+
+
 def http(r: Resolved, *, card: Path, prompt: str, **_) -> Command:
     return Command(request=http_call.build_request(r, prompt, card_message(card)))
 
@@ -151,6 +191,8 @@ def render(cmd: Command) -> str:
     """How --dry-run shows a command: copy-pasteable, references left as "$NAME"."""
     if cmd.request:
         return http_call.render_request(cmd.request)
+    if cmd.handoff:
+        return f"(by hand) {cmd.handoff}"
     parts = []
     if cmd.env_unset or cmd.env_set:
         parts.append("env")

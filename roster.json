@@ -31,6 +31,10 @@
       "pi_provider": "openrouter",
       "models": {"deepseek": "deepseek/deepseek-v4.1-flash", "deepseek-pro": "deepseek/deepseek-v4-pro", "kimi": "moonshotai/kimi-k2.7-code", "glm": "z-ai/glm-5.3"}
     },
+    "agy": {
+      "api": "manual",
+      "models": {"argon": "gemini-4-argon"}
+    },
     "openrouter-decisions": {
       "api": "decisions",
       "base_url": "https://openrouter.ai/api/alpha",
@@ -158,6 +162,10 @@
       "overrides": {
         "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
       }
+    },
+    "agy-manual": {
+      "judgment": {"engine": "manual", "provider": "agy", "model": "argon"},
+      "pattern": {"engine": "manual", "provider": "agy", "model": "argon"}
     },
     "claude-sub-lean": {
       "extends": "claude-sub",

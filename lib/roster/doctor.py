@@ -342,7 +342,7 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
 
     by_reason: dict[str, list[str]] = {}  # one line per cause, naming the seats it stops
     for name, r in seats:
-        if r.engine != "http" and not have.get(r.engine):
+        if r.engine not in ("http", "manual") and not have.get(r.engine):
             reason = f"{r.engine} is not installed"
         else:
             cmd = engines.build(r, project=cfg.project_root, card=Path("<card>"), prompt="",
@@ -484,7 +484,7 @@ def _detailed(cfg: Config, out=print, live_calls: bool = False) -> int:
         cmd = engines.build(r, project=cfg.project_root, card=Path("<card>"), prompt="",
                             prompt_file=Path("<prompt>"), last_message=Path("<last>"))
         issues = [f"${k} not set" for k in engines.missing_keys(cmd)]
-        if r.engine != "http" and not have[r.engine]:
+        if r.engine not in ("http", "manual") and not have[r.engine]:
             issues.append(f"{r.engine} not on PATH")
         elif runner.login_problem(r):
             issues.append(runner.login_problem(r))

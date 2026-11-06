@@ -10,6 +10,7 @@
 | `codex-sub` | đăng nhập ChatGPT của `codex` | roster từ chối nếu codex đang đăng nhập bằng API key, vì sẽ tính tiền key đó |
 | `openrouter` | key OpenRouter, model rẻ chạy qua `pi` | `pi` không có sandbox |
 | `openrouter-decisions` | cùng key OpenRouter, API decisions | chỉ dùng cho Jev |
+| `agy` / `agy-manual` | agent của bạn (Antigravity), **bạn tự chạy** | engine `manual`: roster không gọi model nào. Nó in câu để dán vào agent ("đọc file prompt này, card này"), chờ card ghi `done`/`blocked` rồi vẫn kiểm `owns`, HEAD và ghi sổ như mọi worker. Dùng cho agent mà điều khoản không cho harness điều khiển |
 
 Profile thêm: `fable` (như `claude-sub` nhưng lead dùng Fable), `ext` (dev dùng DeepSeek).
 
