@@ -293,7 +293,9 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
     width = max([len(n) for n in usable] or [0])
     for name, p in usable.items():
         mark = "✗" if name in used else "–"
-        if not p.get("base_url"):
+        if p.get("api") == "manual":
+            line = "✓ worked by hand"
+        elif not p.get("base_url"):
             if p.get("codex_provider"):
                 line = "✓ ChatGPT login" if runner.codex_login() == "chatgpt" else f"{mark} codex is not logged in with ChatGPT"
             else:
