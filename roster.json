@@ -192,7 +192,22 @@
     },
     "agy": {
       "judgment": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-      "pattern": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "medium"}
+      "pattern": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "high"},
+      "tiers": {
+        "junior": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "medium"},
+        "mid": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "high"},
+        "senior": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
+        "staff": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
+        "expert": {"engine": "agy", "provider": "agy", "model": "opus", "effort": "high"}
+      },
+      "review": {
+        "judgment": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
+        "pattern": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "high"},
+        "plan": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
+        "security": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
+        "final": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"}
+      },
+      "fallback": {"argon": ["opus", "flash"], "flash": ["sonnet", "argon"], "opus": ["argon"]}
     },
     "agy-manual": {
       "judgment": {"engine": "manual", "provider": "agy", "model": "argon"},
