@@ -19,6 +19,13 @@
       "auth": "x-api-key",
       "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
+    "claude-api-2": {
+      "api": "anthropic",
+      "base_url": "https://api.anthropic.com",
+      "key_env": "ANTHROPIC_PAID_KEY_2",
+      "auth": "x-api-key",
+      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+    },
     "codex-sub": {
       "api": "openai",
       "codex_provider": "openai",
@@ -112,6 +119,25 @@
         "plan": {"provider": "claude-api"},
         "security": {"provider": "claude-api"},
         "final": {"provider": "claude-api"}
+      }
+    },
+    "claude-api-2": {
+      "extends": "claude-sub",
+      "judgment": {"provider": "claude-api-2"},
+      "pattern": {"provider": "claude-api-2"},
+      "tiers": {
+        "junior": {"provider": "claude-api-2"},
+        "mid": {"provider": "claude-api-2"},
+        "senior": {"provider": "claude-api-2"},
+        "staff": {"provider": "claude-api-2"},
+        "expert": {"provider": "claude-api-2"}
+      },
+      "review": {
+        "judgment": {"provider": "claude-api-2"},
+        "pattern": {"provider": "claude-api-2"},
+        "plan": {"provider": "claude-api-2"},
+        "security": {"provider": "claude-api-2"},
+        "final": {"provider": "claude-api-2"}
       }
     },
     "codex-sub": {

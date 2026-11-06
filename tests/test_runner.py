@@ -1595,6 +1595,9 @@ class FailureReasonTest(unittest.TestCase):
         self.assertEqual(self.reason("Claude usage limit reached. Your limit will reset at 5pm"), "rate limit or quota")
         self.assertEqual(self.reason({"type": "message_end", "message": {"role": "assistant",
                          "stopReason": "error", "errorMessage": "429 Rate limit exceeded"}}), "rate limit or quota")
+        # an API key whose prepaid credit ran out: a 400, not a 402
+        self.assertEqual(self.reason({"type": "result", "is_error": True, "api_error_status": 400,
+                                      "result": "Credit balance is too low"}), "rate limit or quota")
 
     def test_company_gateway_out_of_quota_as_captured(self):
         claude = json.dumps({"type": "result", "is_error": True, "api_error_status": 402,

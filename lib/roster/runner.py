@@ -1786,7 +1786,8 @@ MODEL_GONE = re.compile(r"unrecognized_model|model_not_found|unknown model|issue
                         r"model\W[^\n]{0,60}(not found|does not exist|not available|unavailable|"
                         r"not supported|no access)", re.I)
 RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\b|\b402\b|"
-                        r"payment required|insufficient (credits|funds|balance)|deactivated_workspace", re.I)
+                        r"payment required|insufficient (credits|funds|balance)|credit balance is too low|"
+                        r"deactivated_workspace", re.I)
 LOGIN = re.compile(r"failed to authenticate|oauth (session|token)[^\n]{0,40}expired|not logged in|"
                    r"please run /login|invalid (api key|x-api-key)|unauthorized", re.I)
 # reasons a model could not work at all; refusal is not one (another seat may answer differently)
