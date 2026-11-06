@@ -74,7 +74,9 @@ until you report it.
    `review:` line; write `review: judgment` in a card when you know it needs one). Do not write
    reviewer cards yourself and do not pick the reviewer's model. When the user asks for a second
    reviewer, `--also <profile>` adds one on that profile's seat for the same level, run after the
-   first (their test runs would share test databases), in `<id>.review-<profile>.md`. The card passes when every reviewer approves; a fix round gets
+   first (their test runs would share test databases), in `<id>.review-<profile>.md`; a plan critique's or
+   the final review's extra reviewers run side by side. Never get a second opinion by running a finished
+   review again on another profile: it reads the first reviewer's findings and repeats them. The card passes when every reviewer approves; a fix round gets
    the findings of every reviewer that asked for changes. A card that stopped `blocked` on its
    Blockers (a question, a path outside its owns) is answered and run again before its review:
    roster refuses to review it as it is. One waiting on CI did its work and is reviewed.
@@ -220,6 +222,7 @@ Turn what the user says into config, and say back what you set:
 | "do this card / this review / the plan on the gateway", "card này dùng gateway", "lead dùng gateway" | `--engine codex --provider <gateway>-codex --model sol` (its Claude: `--provider <gateway>-claude`) on that one `roster run` or `roster review`; a named provider skips staffing |
 | "review this with Fable", "dùng Fable review" | `roster review <card> --model fable` for that one review; naming it outright lifts the guard, so do it only when the user named Fable |
 | "also have Codex review", "review chéo bằng codex", "thêm reviewer codex" | `roster review <dev card> --also codex-sub` (on a gateway: `--also <gateway>-codex`; Claude as the second reviewer when the run is on codex: `--also claude-sub`), for the cards the user named or, if they did not say, the cards tagged `security`; only if `allow_providers` allows it |
+| "also have Argon review", "cho argon review cùng", "thêm reviewer agy" | `--also agy` on that `roster review` (a dev card, the lead card for the plan critique, or `--final`): Argon on the review seat, in its own `<id>.review-agy.md` / `<id>.final-review-agy.md`, if `allow_providers` allows `agy`; its row in the ledger shows `flash` when Argon was not there (fallback): tell the user |
 | "also have Astra critique the plan", "thêm advisor Astra", "review plan bằng cả Fable và Astra" | `roster review <lead card> --also codex-sub` (Astra on the ChatGPT login; on a gateway: `--also <gateway>-codex`; Fable when the run is on codex: `--also claude-sub`), if `allow_providers` allows that provider; otherwise say it does not |
 
 This can change at any point of a session: `run.json` applies to every command after you write
