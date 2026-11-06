@@ -61,7 +61,7 @@ def card_message(card: Path) -> str:
 
 def build(r: Resolved, *, project: Path, card: Path, prompt: str, prompt_file: Path,
           last_message: Path) -> Command:
-    builders = {"claude": claude, "codex": codex, "pi": pi, "http": http, "manual": manual}
+    builders = {"claude": claude, "codex": codex, "pi": pi, "agy": agy, "http": http, "manual": manual}
     return builders[r.engine](r, project=project, card=card, prompt=prompt,
                               prompt_file=prompt_file, last_message=last_message)
 
@@ -121,6 +121,26 @@ def pi(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
     if r.effort:
         cmd.argv += ["--thinking", r.effort]
     cmd.argv += ["--append-system-prompt", str(prompt_file), card_message(card)]
+    return cmd
+
+
+# agy takes low, medium or high; a seat asking for more gets its highest
+AGY_EFFORTS = ("low", "medium", "high")
+
+
+def agy(r: Resolved, *, project: Path, card: Path, prompt_file: Path, **_) -> Command:
+    """The Antigravity CLI in print mode. It has no system-prompt flag: the message names the role
+    prompt to read, as a person would paste it. It loads ~/.gemini/config/hooks.json (the guards)
+    and AGENTS.md, never CLAUDE.md, hence the rules note."""
+    cmd = Command(["agy", "--model", r.model_id])
+    if r.effort:
+        cmd.argv += ["--effort", r.effort if r.effort in AGY_EFFORTS else AGY_EFFORTS[-1]]
+    if r.sandbox:
+        cmd.argv.append("--sandbox")  # terminal restrictions; agy has no write sandbox beyond it
+    rules = project_rules_note(project)
+    cmd.argv += ["--dangerously-skip-permissions", "--output-format", "json", "-p",  # -p takes the message
+                 f"Read {project / prompt_file} and follow it: it is your role and its rules. "
+                 f"{rules + ' ' if rules else ''}{card_message(project / card)}"]
     return cmd
 
 

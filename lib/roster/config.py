@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GLOBAL_CONFIG = ROOT / "roster.json"
 PROJECT_FILE = ".roster.json"
-ENGINES = ("claude", "codex", "pi", "http", "manual")
+ENGINES = ("claude", "codex", "pi", "agy", "http", "manual")
 
 
 class ConfigError(Exception):
@@ -185,10 +185,14 @@ def check_engine(engine: str, provider: str, cfg: dict) -> None:
     elif engine == "pi":
         if not cfg.get("pi_provider"):
             raise ConfigError(f"engine pi needs a provider with pi_provider; '{provider}' has none")
+    elif engine == "agy":
+        if api != "agy":
+            raise ConfigError(f"engine agy needs a provider with api=agy (the Antigravity CLI); "
+                              f"'{provider}' has api={api}")
     elif engine == "manual":
-        if api != "manual":
-            raise ConfigError(f"engine manual needs a provider with api=manual (an agent the user "
-                              f"works by hand); '{provider}' has api={api}")
+        if api not in ("manual", "agy"):
+            raise ConfigError(f"engine manual needs a provider with api=manual or agy (an agent the "
+                              f"user works by hand); '{provider}' has api={api}")
     elif engine == "http":
         if not (cfg.get("base_url") and cfg.get("key_env")):
             raise ConfigError(f"engine http needs a provider with base_url and key_env; "

@@ -1759,6 +1759,11 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
             u = event["usage"]
             add(input=u.get("input_tokens"), output=u.get("output_tokens"),
                 cache_read=u.get("cached_input_tokens"))
+        elif engine == "agy" and "response" in event and "usage" in event:
+            out.reply = event.get("response") or out.reply
+            u = event.get("usage") or {}
+            add(input=u.get("input_tokens"), output=(u.get("output_tokens") or 0) + (u.get("thinking_tokens") or 0),
+                cache_read=u.get("cache_read_tokens"))
         elif engine == "pi" and kind == "message_end":
             message = event.get("message") or {}
             if message.get("role") != "assistant":
@@ -1823,6 +1828,7 @@ def failure_reason(segment: str, reply: str) -> str | None:
         if event.get("is_error") or (isinstance(status, int) and status >= 500):
             errors.append(str(event.get("result") or error or status))
         for text in (error.get("message") if isinstance(error, dict) else None,
+                     error if isinstance(error, str) and event.get("status") == "ERROR" else None,  # agy
                      event.get("message") if isinstance(event.get("message"), str) else None,
                      message.get("errorMessage"), event.get("errorMessage")):
             if text:

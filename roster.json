@@ -39,8 +39,9 @@
       "models": {"deepseek": "deepseek/deepseek-v4.1-flash", "deepseek-pro": "deepseek/deepseek-v4-pro", "kimi": "moonshotai/kimi-k2.7-code", "glm": "z-ai/glm-5.3"}
     },
     "agy": {
-      "api": "manual",
-      "models": {"argon": "gemini-4-argon"}
+      "api": "agy",
+      "models": {"argon": "gemini-4-argon", "flash": "gemini-3.8-flash", "opus": "claude-opus-5-5",
+                 "sonnet": "claude-sonnet-5-5"}
     },
     "openrouter-decisions": {
       "api": "decisions",
@@ -188,6 +189,10 @@
       "overrides": {
         "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
       }
+    },
+    "agy": {
+      "judgment": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
+      "pattern": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "medium"}
     },
     "agy-manual": {
       "judgment": {"engine": "manual", "provider": "agy", "model": "argon"},

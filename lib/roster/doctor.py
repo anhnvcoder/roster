@@ -20,7 +20,7 @@ from pathlib import Path
 from . import config, engines, http_call, runner
 from .config import Config, ConfigError
 
-CLIS = ("claude", "codex", "pi")
+CLIS = ("claude", "codex", "pi", "agy")
 ROSTER_FILES = (".roster/", ".roster.json")
 
 
@@ -102,6 +102,8 @@ def live_check(r: config.Resolved) -> str:
                 "-m", r.model_id, "-c", f'model_provider="{r.provider_cfg["codex_provider"]}"',
                 "-c", 'model_reasoning_effort="low"', "--json", "-"]
         stdin = LIVE_PROMPT
+    elif r.engine == "agy":
+        argv = ["agy", "--model", r.model_id, "--output-format", "json", "-p", LIVE_PROMPT]
     elif r.engine == "pi":
         argv = ["pi", "-p", "--no-session", "--no-approve", "--no-tools", "--mode", "json",
                 "--provider", r.provider_cfg["pi_provider"], "--model", r.model_id, LIVE_PROMPT]
@@ -295,6 +297,8 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
         mark = "✗" if name in used else "–"
         if p.get("api") == "manual":
             line = "✓ worked by hand"
+        elif p.get("api") == "agy":
+            line = "✓ agy login" if have["agy"] else f"{mark} agy is not installed"
         elif not p.get("base_url"):
             if p.get("codex_provider"):
                 line = "✓ ChatGPT login" if runner.codex_login() == "chatgpt" else f"{mark} codex is not logged in with ChatGPT"

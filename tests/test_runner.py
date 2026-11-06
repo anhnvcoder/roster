@@ -1778,6 +1778,68 @@ if __name__ == "__main__":
     unittest.main()
 
 
+# A stand-in for `agy -p`: reads the card path from the message, works it, prints agy's one JSON object.
+FAKE_AGY = r'''#!/usr/bin/env python3
+import json, os, re, sys
+from pathlib import Path
+message = sys.argv[-1]
+Path(os.environ["AGY_ARGV"]).write_text(json.dumps(sys.argv[1:]))
+if os.environ.get("FAKE_AGY") == "quota":
+    print(json.dumps({"status": "ERROR", "response": "", "error": "429 RESOURCE_EXHAUSTED: quota exceeded",
+                      "usage": {}}))
+    sys.exit(1)
+card = Path(re.search(r"Card: (\S+)", message).group(1))
+Path("src/a.py").write_text("changed by agy\n")
+text = card.read_text().replace("status: doing", "status: done")
+card.write_text(text.replace("## Result\n", "## Result\nchanged a.py\n"))
+print(json.dumps({"conversation_id": "c1", "status": "SUCCESS",
+                  "response": "STATUS: done\nFILES: src/a.py\nOPEN: none\n", "num_turns": 3,
+                  "usage": {"input_tokens": 100, "output_tokens": 20, "thinking_tokens": 5,
+                            "cache_read_tokens": 40}}))
+'''
+
+
+class AgyTest(RunnerBase):
+    """Engine agy: the Antigravity CLI in print mode, run like any worker."""
+
+    def setUp(self):
+        super().setUp()
+        (self.w.project / ".roster.json").write_text(json.dumps(
+            {"providers": {"agy": {"api": "agy", "models": {"flash": "gemini-3.8-flash"}}}}))
+        fake = Path(os.environ["PATH"].split(os.pathsep)[0]) / "agy"
+        fake.write_text(FAKE_AGY)
+        fake.chmod(0o755)
+        self.argv_file = Path(self.w.tmp.name) / "agy-argv.json"
+        env = mock.patch.dict(os.environ, {"AGY_ARGV": str(self.argv_file)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_agy_works_the_card_and_its_reply_and_tokens_are_read(self):
+        code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash",
+                                       "--effort", "xhigh")
+        self.assertEqual(code, 0, err)
+        self.assertIn("agy/agy/flash:xhigh → done · reply ok · owns ok", out)
+        argv = json.loads(self.argv_file.read_text())
+        self.assertEqual(argv[:-1], ["--model", "gemini-3.8-flash", "--effort", "high", "--sandbox",
+                                     "--dangerously-skip-permissions", "--output-format", "json", "-p"])
+        self.assertRegex(argv[-1], r"^Read \S+/prompts/T-1\.md and follow it: .* Card: \S+/cards/T-1\.md$")
+        from roster import events
+        event = json.loads(events.path().read_text().splitlines()[-1])
+        self.assertEqual((event["engine"], event["model"]), ("agy", "flash"))
+        self.assertEqual(event["tokens"]["output"], 25)  # thinking counts as output
+
+    def test_agy_out_of_quota_is_a_quota_stop(self):
+        with mock.patch.dict(os.environ, {"FAKE_AGY": "quota"}):
+            code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        self.assertEqual(code, 1, err)
+        self.assertIn("rate limit or quota", out + err + self.card.read_text())
+
+    def test_agy_needs_an_agy_provider_and_manual_may_use_one(self):
+        with self.assertRaisesRegex(config.ConfigError, "engine agy needs a provider with api=agy"):
+            config.check_engine("agy", "claude-sub", {"api": "anthropic"})
+        config.check_engine("manual", "agy", {"api": "agy"})
+
+
 class ByHandTest(RunnerBase):
     """Engine manual: the user works the card in an agent of their own; roster waits, then checks."""
 
