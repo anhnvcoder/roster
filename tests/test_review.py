@@ -239,6 +239,20 @@ class ReviewCommandTest(RunnerBase):
             self.assertEqual(code, 0, err)
         self.assertEqual(card.read(self.review_card)[0]["attempts"], "4")
 
+    def test_a_plan_whose_critique_still_asks_for_changes_after_its_rounds_waits_for_the_user(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
+        self.review_card.write_text("---\nid: T-1.review\nrole: advisor\nstatus: done\nattempts: 3\n"
+                                    "updated: 2026-11-06T00:00:00Z\nowns: []\n"
+                                    "---\n## Result\nVerdict: revise\nP1 D-1 — x\n")
+        code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 3, err)
+        self.assertIn("T-1 plan review → refused: T-1.review asked for changes", out)
+        self.assertEqual(card.read(self.review_card)[0]["attempts"], "3")  # nothing ran
+        code, out, err = self.roster("review", str(self.card), "--another-round")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(card.read(self.review_card)[0]["attempts"], "4")
+
     def cross_setup(self, writer="claude", run=None):
         """The dev card's log says who wrote it; cross review maps the other family to profile `cx`,
         whose reviewers run on a fake codex."""

@@ -48,6 +48,8 @@ def parser() -> argparse.ArgumentParser:
                         "same level, side by side, in its own card (e.g. --also codex-sub); repeatable")
     p.add_argument("--no-cross", action="store_true",
                    help="no automatic reviewer from the other model family (to save its quota)")
+    p.add_argument("--another-round", action="store_true",
+                   help="a lead card: one more critique after its rounds all asked for changes (the user said so)")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
 
     p = sub.add_parser("label", help="keep a real card as a labelled case in this project's eval sets")
@@ -186,7 +188,8 @@ def main(argv: list[str] | None = None) -> int:
                               or runner.run_profile(args.card))
             try:
                 return review.review(cfg, args.card, args.level, args.dry_run, override=override_of(args),
-                                     also=args.also, final=args.final, cross=not args.no_cross)
+                                     also=args.also, final=args.final, cross=not args.no_cross,
+                                     another_round=args.another_round)
             finally:
                 if not args.dry_run:
                     status.refresh_index(cfg, args.card)

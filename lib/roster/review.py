@@ -382,14 +382,29 @@ Paths under review:
     return path
 
 
+def critique_spent(plan_path: Path) -> str | None:
+    """The critique of a plan that has run its rounds (the first plan and two fixes of it) and still
+    asks for changes, by name; None otherwise. The main session fixes a plan between rounds, so
+    the lead's own fix rounds do not count them."""
+    for path in runner.review_cards(plan_path):
+        rmeta, body = card.read(path)
+        result = "\n".join(ln for ln in card.section(body, "## Result").split("\n")
+                           if not ln.strip().startswith("<!--")).strip()
+        if (runner.attempts_of(rmeta) >= runner.MAX_ATTEMPTS and rmeta.get("status") == "done"
+                and runner.VERDICT_CHANGES.match(result)):
+            return path.stem
+    return None
+
+
 def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool = False,
            out=print, override: dict | None = None, also: list[str] = (), final: bool = False,
-           cross: bool = True) -> int:
+           cross: bool = True, another_round: bool = False) -> int:
     """`override` (--engine, --provider, --model, --effort) names who reviews outright, in place of
     the seat's entry, when the user asked for it; like any explicit --model it is not held back by
     model_guards. `also` names profiles that each add a reviewer (or an advisor, for a plan) on
     their own seat for the same card. `cross` lets a run that turned cross review on add one from
-    the other model family (`_cross_reviewer`)."""
+    the other model family (`_cross_reviewer`). `another_round` is the user's go-ahead for one more
+    critique of a plan whose critique asked for changes in each of its rounds so far."""
     dev_path = dev_path.resolve()
     meta, body = card.read(dev_path)
     named = any((override or {}).values())  # a reviewer the user named outright: nobody is added
@@ -412,6 +427,12 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     if final:
         raise ConfigError("--final reviews the whole run; it takes the run's lead card")
     if meta.get("role") == "lead":
+        spent = critique_spent(dev_path)
+        if spent and not another_round and not dry_run:
+            out(f"{meta.get('id', dev_path.stem)} plan review → refused: {spent} asked for changes in each of its "
+                f"{runner.MAX_ATTEMPTS} rounds or more; ask the user (split the plan, accept the findings, "
+                f"or one more round with --another-round)")
+            return 3
         seat = lambda c: ("review", "plan")
         workers = _workers(cfg, meta, "advisor", seat, override, also)
         write, target = (lambda name: plan_card(dev_path, meta, name)), _target(dev_path)

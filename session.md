@@ -247,6 +247,9 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   around it. For the lead card it means the critique still says `revise` after two rounds of fixing
   the plan: show the user the open P0/P1 and let them choose (split the plan into another run,
   accept the findings, or skip the critique). Do not fix the plan yourself to get another round.
+  `roster review <lead card>` exits 3 the same way when the critique said `revise` in each of
+  its three rounds or more (you fixed the plan between them): show the user the open P0/P1 and
+  let them choose; `--another-round` runs one more round only when the user said so.
 - The summary says `OUTSIDE owns` or `HEAD MOVED`, or a reviewer returns `changes-requested` for
   the second time on the same work. Before a second fix round, check whether the failure repeats
   the first one; if it does, stop and ask instead of spending the round.
