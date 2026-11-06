@@ -1848,66 +1848,7 @@ class AgyTest(RunnerBase):
             code, out, err = self.run_card("done")  # claude in its sandbox
             self.assertEqual(code, 0, err)
 
-    def test_agy_needs_an_agy_provider_and_manual_may_use_one(self):
+    def test_agy_needs_an_agy_provider(self):
         with self.assertRaisesRegex(config.ConfigError, "engine agy needs a provider with api=agy"):
             config.check_engine("agy", "claude-sub", {"api": "anthropic"})
-        config.check_engine("manual", "agy", {"api": "agy"})
 
-
-class ByHandTest(RunnerBase):
-    """Engine manual: the user works the card in an agent of their own; roster waits, then checks."""
-
-    def setUp(self):
-        super().setUp()
-        (self.w.project / ".roster.json").write_text(json.dumps(
-            {"providers": {"agy": {"api": "manual", "models": {"argon": "gemini-4-argon"}}}}))
-        for name, value in (("MANUAL_POLL", 0.05), ("MANUAL_SETTLE", 0.3)):
-            patch = mock.patch.object(engines, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
-
-    def work_by_hand(self, status="done", outside=False):
-        """What the user's agent does: waits for roster to hand the card over, then works it."""
-        def agent():
-            deadline = time.monotonic() + 20
-            while self.meta().get("status") != "doing" and time.monotonic() < deadline:
-                time.sleep(0.05)
-            (self.w.project / "src" / "a.py").write_text("changed\n")
-            if outside:
-                (self.w.project / "README.md").write_text("changed\n")
-            text = self.card.read_text().replace("status: doing", f"status: {status}")
-            self.card.write_text(text.replace("## Result\n", "## Result\nchanged a.py\n"))
-        worker = threading.Thread(target=agent)
-        worker.start()
-        self.addCleanup(worker.join)
-
-    def test_roster_says_what_to_give_the_agent_waits_for_the_card_then_checks_it(self):
-        self.work_by_hand()
-        code, out, err = self.run_card("done", "--engine", "manual", "--provider", "agy", "--model", "argon")
-        self.assertEqual(code, 0, err)
-        self.assertIn("Work this card by hand: open", err)
-        self.assertIn(f"Card: {self.card.resolve()}", err)
-        self.assertIn(".roster/runs/r1/prompts/T-1.md and follow it", err)
-        self.assertRegex(out, r"^T-1 dev manual/agy/argon(:\w+)? → done · worked by hand · owns ok")
-        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
-        from roster import events
-        last = json.loads(events.path().read_text().splitlines()[-1])
-        self.assertEqual((last["engine"], last["provider"], last["model"]), ("manual", "agy", "argon"))
-
-    def test_a_change_outside_owns_made_by_hand_still_fails_the_card(self):
-        self.work_by_hand(outside=True)
-        code, out, _ = self.run_card("done", "--engine", "manual", "--provider", "agy", "--model", "argon")
-        self.assertEqual(code, 1)
-        self.assertIn("OUTSIDE owns: README.md", out)
-        self.assertEqual(self.meta()["status"], "failed")
-
-    def test_dry_run_shows_the_handoff(self):
-        code, out, err = self.run_card("done", "--engine", "manual", "--provider", "agy", "--model", "argon",
-                                       "--dry-run")
-        self.assertEqual(code, 0, err)
-        self.assertIn("(by hand) Work this card by hand", out)
-        self.assertEqual(self.meta()["status"], "todo")
-
-    def test_engine_manual_needs_a_provider_worked_by_hand(self):
-        with self.assertRaisesRegex(config.ConfigError, "engine manual needs a provider with api=manual"):
-            config.check_engine("manual", "max", {"api": "anthropic"})

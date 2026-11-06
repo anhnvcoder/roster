@@ -973,8 +973,8 @@ def tunnel_problem(r: Resolved) -> str | None:
     """A worker with no sandbox does not start while a tunnel is open: the hooks stop a command that
     names a tunnel port, not code that finds one in a config file, and nothing else stands between
     such a worker and the server behind the tunnel (which may be production). agy and pi have no
-    sandbox of their own; the user works a manual seat."""
-    if r.engine in ("manual", "http") or (r.sandbox and r.engine not in ("agy", "pi")):
+    sandbox of their own."""
+    if r.engine == "http" or (r.sandbox and r.engine not in ("agy", "pi")):
         return None
     tunnels = listening_tunnels()
     if not tunnels:
@@ -1031,8 +1031,6 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         with open(paths.log, "a", encoding="utf-8") as log:
             log.write(f"# {engines.render(cmd)}\n\n")
             log.flush()
-            if cmd.handoff:  # engine manual: the user works the card; tell them how, then wait
-                print(cmd.handoff, file=sys.stderr, flush=True)
             # its own process group, so stopping it also stops what it started
             proc = subprocess.Popen(cmd.argv, cwd=root, env=env, text=True, stdout=log,
                                     stderr=subprocess.STDOUT, start_new_session=True,
@@ -1050,9 +1048,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         if budget_reached(segment):  # another model would spend the same money: no fallback
             reason = f"budget{f' ${r.max_budget_usd}' if r.max_budget_usd else ''} reached"
             break
-        reason = (BY_HAND_STOP if r.engine == "manual"
-                  else failure_reason(segment, read_output(r.engine, segment, paths.last_message).reply))
-        if reason is None or reason == BY_HAND_STOP or not fallback:
+        reason = failure_reason(segment, read_output(r.engine, segment, paths.last_message).reply)
+        if reason is None or not fallback:
             break
         nxt, plan = r.next_fallback(), None
         while nxt is not None:
@@ -1088,7 +1085,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if status not in FINISHED:
         why = f": {reason}" if reason else ""
         tried = f" after {' → '.join(a.model for a, _, _ in hops)} → {r.model}" if hops else ""
-        if reason in ENGINE_STOPS or reason == BY_HAND_STOP:
+        if reason in ENGINE_STOPS:
             # the model could not work at all (login, quota, outage): its card is cut off, not
             # wrong, so it stays `doing` and the next run keeps its seat and attempt
             card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
@@ -1211,8 +1208,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     card.set_fields(job.card_path, fields)
     with open(paths.log, "a", encoding="utf-8") as log:
         log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
-    # a card worked by hand has no reply roster can read: its card is the result
-    reply = "worked by hand" if r.engine == "manual" else check_reply(output.reply, status)
+    reply = check_reply(output.reply, status)
     if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
         events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
                       model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,
@@ -1835,8 +1831,6 @@ LOGIN = re.compile(r"failed to authenticate|oauth (session|token)[^\n]{0,40}expi
                    r"please run /login|invalid (api key|x-api-key)|unauthorized", re.I)
 # reasons a model could not work at all; refusal is not one (another seat may answer differently)
 ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error")
-# a card handed to the user that was stopped before they finished it: not a fix round either
-BY_HAND_STOP = "stopped before it was worked by hand"
 API_ERROR = re.compile(r"api error|internal server error|overloaded|at capacity|service unavailable|bad gateway|"
                        r"\b5\d\d\b|connection (error|refused|reset)", re.I)
 REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help|assist|do|comply|"

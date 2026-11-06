@@ -113,7 +113,7 @@ lệnh sau đó) hoặc thêm cờ vào đúng một lệnh. Không có câu nà
 | "card này dùng API" | `--provider claude-api` cho đúng lệnh đó |
 | "card này / review này / lead dùng codex của gateway" | `--engine codex --provider gw-codex --model sol` cho đúng lệnh đó |
 | "chỉ codex review", "review bằng codex thôi" | `run.json` có `"review": "codex-sub"`: card vẫn theo profile của run, mọi review (plan, card, final) ngồi ghế review của `codex-sub` theo mức; profile khác cũng được (`"review": "gw-codex"`, `"review": "claude-api"`) |
-| "review bằng agy", "codex hết quota, review bằng Argon" | `run.json` có `"review": "agy-manual"` và `agy` trong `allow_providers` của project (sửa khi không card nào chạy): mỗi review chờ bạn dán câu roster in ra vào agy |
+| "review bằng agy", "codex hết quota, review bằng Argon" | `run.json` có `"review": "agy"` và `agy` trong `allow_providers` của project (sửa khi không card nào chạy): mọi review (plan, card, final) chạy Argon high qua agy |
 | "mọi review của project dùng API" | `.roster.json` có `"review_profile": "claude-api"` (sửa giữa hai run): mọi run không có `review` trong `run.json` review trên profile đó |
 | "chỉ review cuối", "bỏ review từng card", "ít quota" | `run.json` có `"card_reviews": "security"` ([review](review.md#ít-thời-gian-hay-quota)) |
 | "review bằng Fable" | `roster review <card> --model fable` |

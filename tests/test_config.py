@@ -390,6 +390,14 @@ class ShippedConfigTest(unittest.TestCase):
         self.assertEqual([f.model for f in config.resolve(data, "dev", seat=("tiers", "senior")).fallbacks],
                          ["terra", "luna"])
 
+    def test_agy_reviews_on_argon_and_argon_does_not_fall_back_to_flash(self):
+        data = config.deep_merge(config.read_json(config.GLOBAL_CONFIG), {"profile": "agy"})
+        for level in ("judgment", "pattern", "security", "plan", "final"):
+            with self.subTest(level=level):
+                r = config.resolve(data, "reviewer", seat=("review", level))
+                self.assertEqual((r.label, r.fallbacks), ("agy/agy/argon:high", []))
+        self.assertEqual([f.model for f in config.resolve(data, "dev", seat=("tiers", "mid")).fallbacks], ["argon"])
+
 
 if __name__ == "__main__":
     unittest.main()

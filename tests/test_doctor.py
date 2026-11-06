@@ -155,13 +155,6 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("sub · api openai\n    subscription login of engine codex", text)
         self.assertIn("✗ dev: codex/sub/sol — codex is logged in with an API key, not ChatGPT", text)
 
-    def test_a_provider_worked_by_hand_needs_no_login(self):
-        data = self.w.load().data
-        data["providers"]["agy"] = {"api": "manual", "models": {"argon": "gemini-x"}}
-        lines = []
-        doctor.doctor(config.Config(data, self.w.project, None), lines.append)
-        self.assertIn("  agy            ✓ worked by hand", "\n".join(lines))
-
     def summary(self, profile=None):
         lines = []
         code = doctor.doctor(self.w.load(profile=profile), lines.append)
