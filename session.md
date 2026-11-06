@@ -251,6 +251,10 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   `roster review <lead card>` exits 3 the same way when the critique said `revise` in each of
   its three rounds or more (you fixed the plan between them): show the user the open P0/P1 and
   let them choose; `--another-round` runs one more round only when the user said so.
+- `roster run` or `roster review` says `not started: a tunnel is open`: a worker with no sandbox (agy, pi, or
+  a card with `sandbox: false`) waits while an ssh session or port-forward listens on a local port. Tell
+  the user which one and wait for them to close it; never close it yourself, and do not move the card
+  to another engine or turn its sandbox on just to get past this.
 - The summary says `OUTSIDE owns` or `HEAD MOVED`, or a reviewer returns `changes-requested` for
   the second time on the same work. Before a second fix round, check whether the failure repeats
   the first one; if it does, stop and ask instead of spending the round.

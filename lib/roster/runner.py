@@ -921,7 +921,7 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     env = engines.child_env(job.cmd)
     if not shutil.which(job.cmd.argv[0], path=env.get("PATH")):
         raise ConfigError(f"'{job.cmd.argv[0]}' is not on PATH")
-    problem = login_problem(job.resolved)
+    problem = login_problem(job.resolved) or tunnel_problem(job.resolved)
     if problem:
         raise ConfigError(problem)
     card_rel = str(rel(job.card_path, job.root))
@@ -943,6 +943,44 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
         active.finish(entry)
         if held:
             held.unlink(missing_ok=True)
+
+
+# programs that listen on a local port to carry it to another machine (ssh LocalForward, ...)
+TUNNEL_PROGRAMS = {"ssh", "autossh", "kubectl", "cloud-sql-proxy", "cloud_sql_proxy",
+                   "session-manager-plugin", "sshuttle", "gcloud"}
+
+
+def listening_tunnels() -> list[str]:
+    """`<program> :<port>` for each local port a tunnel program listens on now."""
+    tool = shutil.which("lsof")
+    if not tool:
+        return []
+    try:
+        out = subprocess.run([tool, "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "cn"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except subprocess.TimeoutExpired:
+        return []
+    found, program = set(), ""
+    for line in out.splitlines():
+        if line.startswith("c"):
+            program = line[1:]
+        elif line.startswith("n") and program in TUNNEL_PROGRAMS:
+            found.add(f"{program} :{line.rsplit(':', 1)[-1]}")
+    return sorted(found)
+
+
+def tunnel_problem(r: Resolved) -> str | None:
+    """A worker with no sandbox does not start while a tunnel is open: the hooks stop a command that
+    names a tunnel port, not code that finds one in a config file, and nothing else stands between
+    such a worker and the server behind the tunnel (which may be production). agy and pi have no
+    sandbox of their own; the user works a manual seat."""
+    if r.engine in ("manual", "http") or (r.sandbox and r.engine not in ("agy", "pi")):
+        return None
+    tunnels = listening_tunnels()
+    if not tunnels:
+        return None
+    return (f"not started: a tunnel is open ({', '.join(tunnels)}) and engine {r.engine} runs this card "
+            f"without a sandbox; close the ssh session or port-forward, then run the card again")
 
 
 @contextmanager

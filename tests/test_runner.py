@@ -246,6 +246,9 @@ class RunnerBase(unittest.TestCase):
         power = mock.patch.object(runner, "power_problem", return_value=None)  # whatever this machine runs on
         power.start()
         self.addCleanup(power.stop)
+        tunnels = mock.patch.object(runner, "listening_tunnels", return_value=[])  # whatever ssh is open here
+        tunnels.start()
+        self.addCleanup(tunnels.stop)
         cwd = os.getcwd()
         os.chdir(p)
         self.addCleanup(os.chdir, cwd)
@@ -1833,6 +1836,17 @@ class AgyTest(RunnerBase):
             code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
         self.assertEqual(code, 1, err)
         self.assertIn("rate limit or quota", out + err + self.card.read_text())
+
+    def test_no_worker_without_a_sandbox_starts_while_a_tunnel_is_open(self):
+        before = self.card.read_text()
+        tunnel = "ssh " + ":" + "4" * 5  # a made-up forward
+        with mock.patch.object(runner, "listening_tunnels", return_value=[tunnel]):
+            code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+            self.assertEqual(code, 2, out)
+            self.assertIn(f"a tunnel is open ({tunnel}) and engine agy runs this card without a sandbox", err)
+            self.assertEqual(self.card.read_text(), before)  # refused before the card was touched
+            code, out, err = self.run_card("done")  # claude in its sandbox
+            self.assertEqual(code, 0, err)
 
     def test_agy_needs_an_agy_provider_and_manual_may_use_one(self):
         with self.assertRaisesRegex(config.ConfigError, "engine agy needs a provider with api=agy"):
