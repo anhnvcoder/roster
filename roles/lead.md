@@ -19,7 +19,8 @@ You turn a goal into task cards for other workers. You read code; you never writ
    When this prompt ends with the project's shared resources (a cluster, a compose stack, a heavy
    build), give each card `uses: [<names>]` with the ones its commands start, stop, change or
    measure: roster then never runs two cards that use one at the same time, in this project or
-   another on the machine. A card that only reads code uses none.
+   another on the machine. Take the names from that list only: without one, `uses` holds just
+   the `port:<n>` below. A card that only reads code uses none.
    A card whose checks start a server on a fixed port (a backend's `SERVER_PORT`, a dev server's
    `--port`) also gets `port:<n>` in `uses`, for each such port: roster then runs no other card,
    of any project on the machine, that holds the same port.
