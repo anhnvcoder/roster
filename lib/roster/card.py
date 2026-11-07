@@ -90,6 +90,12 @@ def section(body: str, heading: str) -> str:
     return "\n".join(out).strip()
 
 
+def headings(text: str, wanted: tuple[str, ...]) -> list[str]:
+    """Those of `wanted` that stand on a line of their own in `text`."""
+    lines = {ln.strip() for ln in text.split("\n")}
+    return [h for h in wanted if h in lines]
+
+
 def set_section(path: Path, heading: str, text: str, before: str | None = None) -> None:
     """Replace the text under `heading`; a heading that is not there yet is inserted before the
     `before` heading (or at the end)."""

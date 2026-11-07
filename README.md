@@ -38,7 +38,7 @@ sửa nhanh hay khám phá thì dùng Claude Code bình thường sẽ nhanh hơ
 
 Python 3.11+, chỉ dùng thư viện chuẩn. Cần `claude` (đăng nhập gói Claude) hoặc `codex` (đăng nhập
 ChatGPT, xem [chỉ có Codex](#chỉ-có-codex)); `pi` và `OPENROUTER_API_KEY` (cho [Jev](docs/jev.md),
-model nhỏ chấm rủi ro) là tuỳ chọn. Không có Jev, card chạy ở hạng `mid` (card `security` từ `senior`)
+model nhỏ chấm rủi ro) là tuỳ chọn. Không có Jev, card chạy ở hạng `mid` (card `security` hay `review: judgment` từ `senior`)
 và mức review theo dòng `review:` của card.
 
 ```bash

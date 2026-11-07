@@ -4,7 +4,8 @@
 the junior seat from Haiku to DeepSeek is one line. For the roles listed in `staffing`, a card
 that names its `tier` gets that seat; otherwise a decisions model (Jev) reads the card and picks
 one. When the card comes back for a fix round, it moves one seat up from the one it last used
-instead; back from `blocked` (a question, not a fix round) it keeps that seat. A card tag can set a floor (`security` → at least `senior`). Explicit `--engine`,
+instead; back from `blocked` (a question, not a fix round) it keeps that seat. A card tag can set a floor (`security` → at least `senior`), and so can the card's
+`review:` level (`judgment` → at least `senior`). Explicit `--engine`,
 `--provider` or `--model` on the command line skip staffing.
 """
 from __future__ import annotations
@@ -71,6 +72,12 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         if floor and order.index(name) < order.index(floor):
             name = floor
             note += f" → {floor} (tag {tag})"
+    # a card the lead marked `review: judgment` needs judgment to write as well as to review
+    level = str(meta.get("review") or "").split(" ", 1)[0]
+    floor = settings.get("review_floor", {}).get(level)
+    if floor and order.index(name) < order.index(floor):
+        name = floor
+        note += f" → {floor} (review {level})"
     return name, note
 
 

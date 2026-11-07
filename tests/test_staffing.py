@@ -58,7 +58,7 @@ class StaffingTest(RunnerBase):
                       "expert": {"engine": "claude", "provider": "max", "model": "fable", "effort": "high"}},
             "staffing": {"model": "jev", "roles": ["dev"], "question": "Which level?",
                          "choices": {"junior": "small", "mid": "ordinary", "senior": "risky", "expert": "hard"},
-                         "floor": {"security": "senior"}}}
+                         "floor": {"security": "senior"}, "review_floor": {"judgment": "senior"}}}
         self.write_settings()
         env = mock.patch.dict(os.environ, {"OR_KEY": "k"})
         env.start()
@@ -107,6 +107,12 @@ class StaffingTest(RunnerBase):
     def test_security_tag_raises_the_floor(self):
         self.card_with(tags="[security]")
         self.assertEqual(self.pick(), ("senior", "staffed junior (jev 0.80) → senior (tag security)"))
+
+    def test_a_card_the_lead_marked_for_judgment_review_sits_at_least_senior(self):
+        self.card_with(review="judgment — the proof checker every later card relies on")
+        self.assertEqual(self.pick(), ("senior", "staffed junior (jev 0.80) → senior (review judgment)"))
+        self.card.write_text(self.card.read_text().replace("review: judgment", "review: pattern"))
+        self.assertEqual(self.pick()[0], "junior")
 
     def test_a_guarded_model_in_a_tier_is_still_guarded(self):
         self.card_with("EXPERT", tags="[security]")

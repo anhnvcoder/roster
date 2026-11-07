@@ -20,7 +20,7 @@ Bạn: "dùng roster cho …"
 ③ DỪNG               bạn duyệt kế hoạch
  │
  ▼  từng card dev; card không phải chờ nhau thì chạy song song, tối đa 3
-④ Jev xếp hạng       Jev 1.13 (cả hai)                         card security: ít nhất senior
+④ Jev xếp hạng       Jev 1.13 (cả hai)                         card security hay review: judgment: ít nhất senior
   dev   junior       Haiku 5.5 medium        Luna high
         mid          Sonnet 5.5 high         Terra 6.1 high
         senior       Opus 5.5 high           Sol 6.1 high

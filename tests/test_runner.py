@@ -79,7 +79,8 @@ if scenario == "review-ok":  # a reviewer: writes its verdict in the card, touch
 final = "blocked" if scenario in ("blocked", "outside-blocked", "waiting", "outside-waiting") else "done"
 text = re.sub(r"^status: .*$", "status: " + final, text, count=1, flags=re.M)
 text = re.sub(r"^updated: .*$", "updated: 2099-01-01T00:00:00Z", text, count=1, flags=re.M)
-card.write_text(text.replace("## Result\n", "## Result\nDid it.\n"))
+# "clobber": writes its Result over the card from the first `## Result` it finds, quoted or not
+card.write_text(text.replace("## Result\n", "Did it.\n" if scenario == "clobber" else "## Result\nDid it.\n"))
 if scenario in ("outside-blocked", "outside-waiting"):  # stops while someone else edits README.md
     Path("README.md").write_text("someone else\n")
 if scenario in ("waiting", "outside-waiting"):  # did the work, then stops to wait on CI
@@ -265,6 +266,11 @@ class RunnerBase(unittest.TestCase):
 
 
 class RunnerTest(RunnerBase):
+    def test_a_worker_that_removes_a_section_of_its_card_fails(self):
+        code, out, _ = self.run_card("clobber")
+        self.assertEqual((code, self.meta()["status"]), (1, "failed"))
+        self.assertIn("roster: the worker removed `## Result` from this card", self.card.read_text())
+
     def test_done(self):
         code, out, err = self.run_card("done")
         self.assertEqual(code, 0, err)

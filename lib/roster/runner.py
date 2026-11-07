@@ -793,6 +793,8 @@ def carry_changes(job: Job) -> str:
 WAITING = re.compile(r"STATUS:\s*blocked\W+waiting on\b", re.I)
 VERDICT_CHANGES = re.compile(r"Verdict:\s*(changes-requested|revise)\b", re.I)
 FINISHED = ("done", "blocked", "failed")
+# sections a worker fills in or reads, never removes: losing one means it overwrote the card
+KEPT_HEADINGS = ("## Goal", "## Definition of Done", "## Result")
 # A worker still running this long after its card is finished (and unchanged) is held open by
 # something it started, such as a command waiting on input or a background job: it is stopped.
 LINGER_SECONDS = 120
@@ -1012,6 +1014,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if job.tier:
         fields["tier_used"] = job.tier
     card.set_fields(job.card_path, fields)
+    kept = card.headings(job.card_path.read_text(encoding="utf-8"), KEPT_HEADINGS)
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
     # a planned card's own change, kept apart from what earlier cards left in the same paths
@@ -1097,6 +1100,15 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
             card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
                                             f"without updating this card{why}{tried}")
             status = "failed"
+    # a worker that rewrote the card with a find-the-first-match script can hit a heading quoted
+    # in the Goal and overwrite the text after it: the card's spec is gone, and a fix round would
+    # start without it
+    lost = [h for h in kept if h not in card.headings(card.read(job.card_path)[1], kept)]
+    if lost:
+        card.add_blocker(job.card_path, f"roster: the worker removed {', '.join(f'`{h}`' for h in lost)} "
+                                        "from this card; restore the card's sections from the log or "
+                                        "git, then run it again")
+        status = "failed"
     # what the cards running alongside changed under their own owns is theirs, not this card's
     others = active.alongside(root, entry, wall_start, time.time())
     outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root)

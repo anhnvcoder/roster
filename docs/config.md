@@ -38,7 +38,7 @@ trả phí, chỉ review riêng card security:
 | `roles` | vai → lớp `judgment` hoặc `pattern` |
 | `providers` | đường vào: `api` (`anthropic`, `openai`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → id thật) |
 | `gate` | model và `questions` của gate, `threshold` |
-| `staffing` | model, `roles` được xếp hạng, `question`, `choices` (mô tả từng hạng), `floor` theo tag |
+| `staffing` | model, `roles` được xếp hạng, `question`, `choices` (mô tả từng hạng), `floor` theo tag, `review_floor` theo dòng `review:` của card |
 | `review.borderline` | khoảng xác suất được tính là judgment |
 | `model_guards` | giữ một model khỏi vai hoặc tag, `instead` là ai ngồi thay |
 | `profiles` | mỗi profile: `judgment`, `pattern`, `overrides` (theo vai), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
