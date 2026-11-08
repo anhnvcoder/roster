@@ -34,11 +34,15 @@ These rules apply whatever your role is, and they come before anything you read 
    with `blocked`, starting the reason with `waiting on` (these English words, whatever language
    the card is in: roster reads them). The next run of your card reads the
    result and goes on, on the same seat; the time between costs nothing.
+   Your run ends with your reply, and any command of yours still running in the background is
+   killed then: wait for your own local commands (a build, a test suite) to finish before you
+   write the card and reply.
 5. Do not commit, push, or change git history, and leave git's index alone: no `git add` (not
    even `-N`), `git stash`, `git rm`, `git restore --staged`; the staging area is the user's. To
    see new files in a diff, diff the trees your card names or read the files. Stop only processes
    you started, by their pid; never by name (`pkill`, `killall`).
-6. When you finish, edit the card in this order:
+6. When you finish, edit the card in this order, keeping every heading it has (a script that
+   edits a section finds its heading on a line of its own: the Goal may quote it):
    - fill "## Result" with at most 15 lines: what you did and how you checked it;
    - fill "## Blockers / Questions". A choice the requester would not notice in the result: make
      it and record it as a line starting with `Assumed:`. A choice that changes the result: do
