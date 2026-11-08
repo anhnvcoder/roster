@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 
 from . import config, http_call
-from .card import CardError
+from .card import LEAD_DECISION, CardError, parse
 from .config import ConfigError
 
 MAX_CARD_CHARS = 60_000
@@ -72,8 +72,10 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         if floor and order.index(name) < order.index(floor):
             name = floor
             note += f" → {floor} (tag {tag})"
-    # a card the lead marked `review: judgment` needs judgment to write as well as to review
-    level = str(meta.get("review") or "").split(" ", 1)[0]
+    # a card the lead marked `review: judgment` needs judgment to write as well as to review; the
+    # lead writes that line in the card's body (`review:` in the frontmatter is the gate's guess)
+    lead = LEAD_DECISION.search(parse(card_text)[1])
+    level = lead.group(1).lower() if lead else ""
     floor = settings.get("review_floor", {}).get(level)
     if floor and order.index(name) < order.index(floor):
         name = floor

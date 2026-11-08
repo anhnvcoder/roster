@@ -109,10 +109,14 @@ class StaffingTest(RunnerBase):
         self.assertEqual(self.pick(), ("senior", "staffed junior (jev 0.80) → senior (tag security)"))
 
     def test_a_card_the_lead_marked_for_judgment_review_sits_at_least_senior(self):
-        self.card_with(review="judgment — the proof checker every later card relies on")
+        # the lead writes the line in the body; the frontmatter's `review:` is the gate's guess
+        self.card_with("\nreview: judgment — the proof checker every later card relies on\n", review="pattern")
         self.assertEqual(self.pick(), ("senior", "staffed junior (jev 0.80) → senior (review judgment)"))
         self.card.write_text(self.card.read_text().replace("review: judgment", "review: pattern"))
         self.assertEqual(self.pick()[0], "junior")
+        self.card.write_text(self.card.read_text().replace("review: pattern —", "review: judgment —")
+                             .replace("review: pattern\n", "review: none\n", 1))
+        self.assertEqual(self.pick()[0], "senior")
 
     def test_a_guarded_model_in_a_tier_is_still_guarded(self):
         self.card_with("EXPERT", tags="[security]")

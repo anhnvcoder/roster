@@ -11,6 +11,8 @@ from pathlib import Path
 
 STATUSES = ("todo", "doing", "done", "blocked", "failed")
 BLOCKERS = "## Blockers / Questions"
+# the lead's review decision, a line in the card's body: `review: judgment — why`
+LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
 
 
 class CardError(Exception):

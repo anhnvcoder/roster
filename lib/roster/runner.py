@@ -341,7 +341,7 @@ def gate_of(body: str) -> str | None:
 
 PLANNED_ROLES = ("dev", "tester")
 REVIEW_ROLES = ("reviewer", "advisor")
-LEAD_DECISION = re.compile(r"review:\s*\**\s*(judgment|pattern|none)", re.I)
+LEAD_DECISION = card.LEAD_DECISION
 
 
 def needs_judgment(meta: dict, body: str) -> bool:
