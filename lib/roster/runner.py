@@ -1052,7 +1052,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
             reason = f"budget{f' ${r.max_budget_usd}' if r.max_budget_usd else ''} reached"
             break
         reason = failure_reason(segment, read_output(r.engine, segment, paths.last_message).reply)
-        if reason is None or not fallback:
+        if reason is None or not fallback or reason == "offline":
             break
         nxt, plan = r.next_fallback(), None
         while nxt is not None:
@@ -1842,7 +1842,10 @@ RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\
 LOGIN = re.compile(r"failed to authenticate|oauth (session|token)[^\n]{0,40}expired|not logged in|"
                    r"please run /login|invalid (api key|x-api-key)|unauthorized", re.I)
 # reasons a model could not work at all; refusal is not one (another seat may answer differently)
-ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error")
+ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error", "offline")
+# this machine cannot reach the API at all: every model is out of reach alike, so no fallback
+OFFLINE = re.compile(r"can't reach the api server|check your internet|\bENOTFOUND\b|\bEAI_AGAIN\b|getaddrinfo|"
+                     r"network is unreachable|no route to host|failed to lookup address|dns error", re.I)
 API_ERROR = re.compile(r"api error|internal server error|overloaded|at capacity|service unavailable|bad gateway|"
                        r"\b5\d\d\b|connection (error|refused|reset)", re.I)
 REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help|assist|do|comply|"
@@ -1855,7 +1858,8 @@ def budget_reached(segment: str) -> bool:
 
 def failure_reason(segment: str, reply: str) -> str | None:
     """Why a worker that left its card unfinished could not work, when it is a reason another
-    model might not have: model unavailable, login failed, rate limit or quota, API error, refusal. None when
+    model might not have: model unavailable, login failed, rate limit or quota, API error, refusal, or no network
+    (offline: no fallback, every model needs the same network). None when
     nothing says so (then the card simply failed and no fallback runs)."""
     errors = []
     for event in _events(segment):
@@ -1879,6 +1883,8 @@ def failure_reason(segment: str, reply: str) -> str | None:
                 errors.append(str(text))
     errors += [ln for ln in segment.splitlines() if ln.strip() and not ln.startswith(("{", "# "))]
     text = "\n".join(errors)
+    if OFFLINE.search(text):
+        return "offline"
     if MODEL_GONE.search(text):
         return "model unavailable"
     if LOGIN.search(text):

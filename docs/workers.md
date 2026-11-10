@@ -76,7 +76,9 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 
 - **Bị dừng từ bên ngoài** (giết tiến trình, máy treo) hoặc engine không làm được (phiên đăng nhập hết
   hạn, hết quota, API lỗi, sau khi đã thử hết fallback): card còn `doing`, `roster status` ghi
-  "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa.
+  "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa. Máy mất
+  mạng (`offline`: không tới được API) thì dừng ngay, không thử fallback, vì model nào cũng cần cùng
+  mạng đó.
 - **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh con
   treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng worker.
 - **Mac không ngủ giữa chừng:** trên macOS, roster giữ máy thức (`caffeinate -i -s`; `-s` chỉ có tác

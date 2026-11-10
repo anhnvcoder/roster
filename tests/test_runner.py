@@ -39,6 +39,11 @@ if scenario == "gone":
     print(json.dumps({"type": "result", "is_error": True, "api_error_status": 404, "total_cost_usd": 0,
                       "result": "There's an issue with the selected model (%s)." % model}))
     sys.exit(1)
+if scenario == "offline":  # this machine lost its network: claude retries, then gives up
+    print(json.dumps({"type": "system", "subtype": "api_retry", "attempt": 10, "error_status": None, "error": "unknown"}))
+    print(json.dumps({"type": "result", "is_error": True, "result":
+                      "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"}))
+    sys.exit(1)
 if scenario == "ratelimit":
     print(json.dumps({"type": "assistant", "error": "rate_limit", "message": {"content": []}}))
     print(json.dumps({"type": "result", "is_error": True, "api_error_status": 429, "result": "API Error: 429"}))
@@ -1621,6 +1626,12 @@ class FailureReasonTest(unittest.TestCase):
                                       "result": "API Error: 529 overloaded"}), "api error")
         self.assertEqual(self.reason({"type": "error", "message": "stream error: 503 Service Unavailable"}), "api error")
 
+    def test_offline_as_captured(self):
+        self.assertEqual(self.reason({"type": "result", "is_error": True, "result": "API Error: Can't reach the "
+                                      "API server — check your internet or DNS (ENOTFOUND)"}), "offline")
+        self.assertEqual(self.reason({"type": "error", "message": "stream error: dns error: failed to lookup "
+                                      "address information"}), "offline")
+
     def test_codex_model_at_capacity_as_captured(self):
         msg = "Selected model is at capacity. Please try a different model."
         self.assertEqual(self.reason({"type": "error", "message": msg},
@@ -1699,6 +1710,15 @@ class FallbackTest(RunnerBase):
         self.assertIn("$5.20", out)
         _, body = card.read(self.card)
         self.assertIn("without updating this card: budget $5 reached", body)
+
+    def test_no_network_stops_the_card_on_its_seat_instead_of_falling_back(self):
+        # fable, then opus, then sonnet all failed in turn while the network was down, and the
+        # plan critique ran on sonnet once it came back
+        code, out, _ = self.run_lead("fable=offline,opus=done")
+        self.assertEqual(code, 1)
+        self.assertNotIn("fallback", out)
+        self.assertIn("→ doing", out)
+        self.assertIn("without updating this card: offline; that is the engine's doing", self.card.read_text())
 
     def test_plain_failure_does_not_fall_back(self):
         code, out, _ = self.run_lead("fable=silent,opus=done")
