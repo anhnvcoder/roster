@@ -49,6 +49,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
     chỉ được ghi chú, không fail; riêng file dotenv (`.env*`) vẫn fail;
   - đường dẫn trong `shared` của `.roster.json` (phiên khác hay bạn cũng sửa) chỉ tính cho worker khi
     chính lệnh của nó nhắc tới.
+  - file nằm trong thư mục bị ignore lúc card bắt đầu, ghi từ trước lúc đó, giờ hiện ra vì luật ignore
+    đổi (card sửa `.gitignore`) thì không tính là đổi.
 - **HEAD bị đổi** bởi một lệnh git commit/reset/rebase/checkout/… của worker → card `failed`.
   - HEAD đổi mà worker không chạy lệnh nào như vậy (phiên chính commit card khác trong lúc card chạy)
     thì ghi `HEAD moved meanwhile, not by this worker`, card không fail.

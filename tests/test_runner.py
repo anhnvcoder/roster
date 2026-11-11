@@ -1140,6 +1140,21 @@ class OwnsTest(unittest.TestCase):
             (root / "n.txt").unlink()
             self.assertEqual(runner.changed_outside(untracked, {}, [], "card.md", root), ["n.txt"])
 
+    def test_files_shown_by_an_ignore_rule_fixed_mid_run_are_not_changed(self):
+        # globex card 95 fixed `.gitignore`, and tests other cards wrote earlier under the
+        # directory it had hidden showed up as new files
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "cov").mkdir()
+            (root / "cov" / "old.php").write_text("x\n")
+            start = time.time() + 1
+            before = {"cov/": "dir"}
+            after = {"cov/old.php": runner._fingerprint_like(root / "cov" / "old.php", "0" * 40)}
+            self.assertEqual(runner.changed_outside(before, after, [], "card.md", root, since=start), [])
+            # one written during the run is still this worker's
+            self.assertEqual(runner.changed_outside(before, after, [], "card.md", root, since=start - 3600),
+                             ["cov/old.php"])
+
 
 class ParallelTest(RunnerBase):
     """Cards of one project running at the same time."""

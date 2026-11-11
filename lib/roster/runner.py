@@ -1111,7 +1111,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         status = "failed"
     # what the cards running alongside changed under their own owns is theirs, not this card's
     others = active.alongside(root, entry, wall_start, time.time())
-    outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root)
+    outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root,
+                              since=wall_start)
     # in a folder of repositories other tickets and sessions work beside the card: what changed
     # in a repository it owns no path in is its doing only when what it asked its tools names it
     engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
@@ -1480,7 +1481,7 @@ def _agent_file(path: str) -> bool:
 
 
 def changed_outside(before: dict | None, after: dict | None, owns: list[str],
-                    card_rel: str, root: Path | None = None) -> list[str] | None:
+                    card_rel: str, root: Path | None = None, since: float | None = None) -> list[str] | None:
     if before is None or after is None:
         return None
     # what lies in a directory ignored when the run ended (packages installed, then ignored) is
@@ -1494,6 +1495,14 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
         changed = {p for p in changed
                    if not (p in before and (p not in after or _kind(after[p]) != _kind(before[p]))
                            and _fingerprint_like(root / p, before[p]) == before[p])}
+        # a file that lay in a directory git ignored when the run began and was last written
+        # before it, shown now because an ignore rule changed (a card fixed `.gitignore`), is
+        # not a change either
+        hidden = [d for d in before if d.endswith("/")]
+        if since is not None and hidden:
+            changed = {p for p in changed
+                       if not (p not in before and any(p.startswith(d) for d in hidden)
+                               and _present(root / p) and (root / p).lstat().st_mtime < since)}
     return sorted(p for p in changed
                   if p != card_rel and not p.startswith(".roster/") and not _agent_file(p)
                   and not any(owned(p, o) for o in owns))
