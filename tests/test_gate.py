@@ -82,6 +82,17 @@ class GateTest(RunnerBase):
         cfg = config.load(self.w.project)
         self.assertIn("new file: src/new.py\ndef login(): ...", gate.owned_diff(cfg.project_root, ["src/"]))
 
+    def test_a_non_utf8_file_in_the_diff_does_not_crash_the_gate(self):
+        root = self.w.project
+        (root / "src" / "a.py").write_bytes("社員,部署\n".encode("shift_jis"))  # a Shift-JIS CSV, say
+        cfg = config.load(root)
+        self.assertIn("+�", gate.owned_diff(cfg.project_root, ["src/"]))
+        out = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+        base = out("rev-parse", "HEAD^{tree}")
+        out("add", "-A")
+        head = out("write-tree")
+        self.assertIn("+�", gate.owned_diff(cfg.project_root, ["src/"], (base, head)))
+
     def test_the_gate_reads_only_the_cards_own_change(self):
         (self.w.project / "src" / "earlier.py").write_text("left by an earlier card\n")  # same owns, not this card's
         self.run_card("done")
