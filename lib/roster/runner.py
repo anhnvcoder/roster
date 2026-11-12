@@ -310,6 +310,9 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     power = power_problem()
     if power:
         out(f"# warning: {power}")
+    early = not_yet(card_path) if role in PLANNED_ROLES else None
+    if early:
+        out(f"# warning: {early}")
     owns = job.meta.get("owns")
     for problem in repo_problems(cfg.project_root, owns if isinstance(owns, list) else []):
         out(f"# warning: {problem}")
@@ -382,6 +385,38 @@ def plan_seen(critique: Path) -> dict | None:
     before roster kept them."""
     path = plan_seen_path(critique)
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+AFTER = re.compile(r"\bafter:\s*(.+?)(?:\s+—|$)")
+
+
+def not_yet(card_path: Path) -> str | None:
+    """Why a planned card starts early: its line in a lead's Result list runs it `after:` cards of
+    the run that are not done. A warning only: the main session may start it on purpose (the card
+    it waits on stopped blocked on a question this card does not touch). Names there that are no
+    card of the run do not count."""
+    card_path = card_path.resolve()
+    cid = card_path.stem
+    waiting = []
+    for path in sorted(card_path.parent.glob("*.md")):
+        try:
+            meta, body = card.read(path)
+        except card.CardError:
+            continue
+        if meta.get("role") != "lead":
+            continue
+        for line in card.section(body, "## Result").splitlines():
+            found = AFTER.search(line)
+            if not found or not re.match(rf"[-*\s`]*{re.escape(cid)}\b", line):
+                continue
+            for other in re.split(r"[,\s`]+", found.group(1)):
+                dep = card_path.parent / f"{other}.md"
+                if other and other != cid and dep.is_file() and card.read(dep)[0].get("status") != "done":
+                    waiting.append(other)
+    if waiting:
+        return (f"{cid} runs after {', '.join(waiting)} (the lead's Result line), which are not done yet: "
+                f"what this card builds on may still change")
+    return None
 
 
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:

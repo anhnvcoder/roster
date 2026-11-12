@@ -16,6 +16,9 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 - Card dùng chung thứ ngoài file (database, port, dev server, render nặng) phải được lead xếp nối nhau
   bằng `after:` trong danh sách Result của card lead (card không có trường `after:`), hoặc khai qua
   `uses` ([cấu hình](config.md#tài-nguyên-dùng-chung)).
+- Card chạy khi card trong `after:` của nó (dòng Result của lead) chưa `done`: roster vẫn chạy nhưng in
+  `# warning: ... runs after ...` (main session có thể cố ý chạy sớm khi card kia blocked ở câu hỏi
+  không đụng tới card này).
 - Hai card chỉ được sửa chung một file (ví dụ `go.mod`) khi chạy nối nhau.
 - File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
 

@@ -940,6 +940,21 @@ class PlanReviewTest(RunnerBase):
         code, _, err = self.run_card("done")
         self.assertEqual(code, 0, err)
 
+    def test_a_card_started_before_the_cards_its_lead_line_runs_it_after_is_warned(self):
+        self.plan()
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace(
+            "## Result\n", "## Result\n- T-1 dev — the thing — after: T-2, T-3 — review: pattern\n"
+                           "- T-2 dev — first — review: pattern\n"))
+        self.advisor("done")
+        code, out, err = self.run_card("done")  # the main session may start it early on purpose
+        self.assertEqual(code, 0, err)
+        self.assertIn("# warning: T-1 runs after T-2, T-3 (the lead's Result line), which are not done yet", out)
+        for n in (2, 3):
+            other = self.card.parent / f"T-{n}.md"
+            other.write_text(other.read_text().replace("status: todo", "status: done"))
+        self.assertNotIn("runs after", self.run_card("done")[1])
+
     def test_the_user_can_skip_the_critique(self):
         self.plan()
         code, out, err = self.run_card("done", "--skip-plan-review")
