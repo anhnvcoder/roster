@@ -363,6 +363,9 @@ Paths under review:
 - Between the two trees, paths outside the ones above also hold what other cards changed (cards
   run side by side and between fix rounds): that is not this card's change and no finding.
   roster already fails a card whose worker changed a path outside its `owns`.
+- Work the plan gives another card (a path in that card's `owns`, a step in its Goal), such as
+  wiring a caller to this card's new input, is no finding against this card: this worker may not
+  change it, so a fix round cannot fix it. Say in Result what it waits on and which card does it.
 - The dev card's `## Upstream changes`, when it has one, names owned paths that commits of others
   (a pull, the main session) changed while it ran: in those paths the diff holds their change too.
   Review only the card's own (`git log <old>..<new> -- <path>` shows theirs); what came with those
