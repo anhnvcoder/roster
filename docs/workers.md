@@ -7,6 +7,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 
 - Card có `owns` trùng card đang chạy (hoặc chính nó đang chạy) bị từ chối trước khi bắt đầu (exit 2,
   "not started").
+- Một dòng `- ` của `owns` chứa nhiều đường dẫn (cách nhau bằng dấu cách) bị từ chối trước khi bắt đầu
+  (exit 2): mỗi đường dẫn một dòng `- `, không thì card không sở hữu đường dẫn nào và fail ở bước kiểm `owns`.
 - Khi kiểm `owns`, thay đổi nằm trong `owns` của card chạy cùng lúc được tính là của card đó.
 - Thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt, trừ khi worker (claude) của
   một card chạy cùng lúc đã gọi tool sửa đúng file đó còn worker của card này không nhắc tới: khi đó

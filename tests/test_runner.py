@@ -336,6 +336,13 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 2)
         self.assertIn("T-1.md uses cluster, which `resources` in .roster.json does not list (known: k3d-svp)", err)
 
+    def test_several_paths_on_one_owns_line_stop_the_card_before_it_runs(self):
+        self.card.write_text(self.card.read_text().replace("  - src/", "  - src/ README.md"))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("T-1.md: owns entry 'src/ README.md' holds several paths; write one path per `- ` line", err)
+        self.assertEqual(self.meta()["status"], "todo")
+
     def test_a_fixed_port_is_a_resource_of_the_machine_without_listing_it(self):
         self.uses({}, "port:3002")
         holder = subprocess.Popen(["sleep", "30"])

@@ -198,6 +198,10 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
         # record its end, or its engine could not work (login, quota, outage): like a run that
         # stopped blocked, it is not a fix round and keeps its seat
         meta = {**meta, "attempts": str(max(attempts_of(meta) - 1, 0))}
+    owns = meta.get("owns") or []
+    joined = [o for o in ([owns] if isinstance(owns, str) else owns) if len(str(o).split()) > 1]
+    if joined:  # one entry naming several paths owns none of them: the worker's change would fail owns
+        raise ConfigError(f"{card_path.name}: owns entry '{joined[0]}' holds several paths; write one path per `- ` line")
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
     uses = meta.get("uses") or []
