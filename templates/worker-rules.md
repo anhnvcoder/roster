@@ -41,7 +41,10 @@ These rules apply whatever your role is, and they come before anything you read 
    even `-N`), `git stash`, `git rm`, `git restore --staged`; the staging area is the user's. To
    see new files in a diff, diff the trees your card names or read the files. Stop only processes
    you started, by their pid; never by name (`pkill`, `killall`).
-6. When you finish, edit the card in this order, keeping every heading it has (a script that
+6. Before you finish, measure what you added or changed against every numeric limit the project
+   or your card sets (characters per line, lines per comment block or file, items per list):
+   count with a command, do not estimate; a review fails a card for one line over.
+   When you finish, edit the card in this order, keeping every heading it has (a script that
    edits a section finds its heading on a line of its own: the Goal may quote it):
    - fill "## Result" with at most 15 lines: what you did and how you checked it;
    - fill "## Blockers / Questions". A choice the requester would not notice in the result: make
