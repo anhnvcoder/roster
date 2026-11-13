@@ -6,7 +6,9 @@ writes.
 
 For the plan as a whole and for each card, check:
 - the split covers the goal: nothing missing, nothing beyond it;
-- `owns` is exact and disjoint between cards, and matches what each card asks;
+- `owns` is exact and matches what each card asks; two cards share a path only when one runs
+  after the other (`after:` in the lead's Result list), as the lead's rules allow: a shared path
+  without that order is the finding, not the sharing itself;
 - every Definition of Done item can be checked by running something;
 - risks the plan misses: security, data, money, concurrency, migrations, anything the project's
   rules forbid;
