@@ -14,7 +14,8 @@ round spent on counting. The project names its limits in `.roster.json` and rost
 
 Only what the card added counts: a comment line it added that is too long, a block of comments
 that holds a line it added and is too long, a file it made longer that is now over. Comments are
-the full-line ones of the languages below; Markdown has none (`#` is a heading there).
+the full-line ones of the languages below; in Markdown only those inside a fenced code block of a
+known language (`#` is a heading outside one).
 """
 from __future__ import annotations
 
@@ -31,6 +32,13 @@ MARKERS = {"#": (".sh", ".bash", ".zsh", ".py", ".rb", ".yaml", ".yml", ".tf", "
            "//": (".go", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".java", ".kt", ".swift", ".rs",
                   ".c", ".h", ".cc", ".cpp", ".proto", ".tf", ".hcl", ".scss"),
            "--": (".sql", ".lua")}
+# the language of a fenced code block in Markdown, mapped to its comment marker
+FENCED = {**dict.fromkeys(("bash", "sh", "shell", "zsh", "console", "python", "py", "yaml", "yml", "hcl",
+                           "terraform", "tf", "toml", "dockerfile", "make", "makefile", "rego", "ruby"), "#"),
+          **dict.fromkeys(("go", "js", "javascript", "ts", "typescript", "tsx", "jsx", "java", "rust", "c", "cpp",
+                           "proto", "kotlin", "swift"), "//"),
+          **dict.fromkeys(("sql", "lua"), "--")}
+FENCE = re.compile(r"^\s*(```|~~~)\s*([\w+-]*)")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
 
 
@@ -38,6 +46,25 @@ def markers(path: str) -> tuple[str, ...]:
     name = os.path.basename(path)
     return tuple(m for m, ends in MARKERS.items()
                  if any(name.endswith(e) or name.startswith(e) for e in ends))
+
+
+def line_markers(path: str, text: list[str]) -> list[tuple[str, ...]]:
+    """The comment markers of each line: the file's own, or in Markdown those of the fenced code
+    block the line is in (a shell comment in a runbook's command is a comment too)."""
+    if not path.endswith(".md"):
+        return [markers(path)] * len(text)
+    out, inside = [], None
+    for ln in text:
+        fence = FENCE.match(ln)
+        if fence and inside is None:
+            inside = FENCED.get(fence.group(2).lower(), "")
+            out.append(())
+        elif fence:
+            inside = None
+            out.append(())
+        else:
+            out.append((inside,) if inside else ())
+    return out
 
 
 def _glob(path: str, patterns: dict) -> int | None:
@@ -91,11 +118,11 @@ def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> 
         cap = _glob(path, limits.get("file_lines") or {})
         if cap is not None and len(text) > cap and len(text) > was:
             found.append(f"{path}:{len(text)}: {len(text)} lines, over the {cap} of `{_pattern(path, limits['file_lines'])}`")
-        marks = markers(path)
-        if not marks:
+        marks = line_markers(path, text)
+        if not any(marks):
             continue
-        comment = [bool(ln.lstrip().startswith(marks)) and not ln.lstrip().startswith("#!")
-                   and not (skip and skip.search(ln)) for ln in text]
+        comment = [bool(m) and ln.lstrip().startswith(m) and not ln.lstrip().startswith("#!")
+                   and not (skip and skip.search(ln)) for ln, m in zip(text, marks)]
         n = 0
         while n < len(text):
             if not comment[n]:

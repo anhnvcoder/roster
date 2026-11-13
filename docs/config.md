@@ -107,7 +107,8 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
 }
 ```
 
-- Comment là dòng chỉ có comment (`#`, `//`, `--` tuỳ đuôi file); Markdown không có comment.
+- Comment là dòng chỉ có comment (`#`, `//`, `--` tuỳ đuôi file); trong Markdown chỉ tính comment
+  nằm trong khối code có ngôn ngữ (```` ```sh ````, ```` ```go ````...), ngoài khối `#` là heading.
   `comment_skip`: directive của công cụ, không tính là comment. `comment_doc`: khối là doc comment
   của ngôn ngữ (dòng đầu khớp `first`, hoặc dòng code ngay sau khớp `next`) thì không giới hạn.
 - Chỉ tính phần card thêm: dòng comment nó thêm quá dài, khối comment chứa dòng nó thêm quá số dòng,

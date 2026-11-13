@@ -35,6 +35,12 @@ class OverTest(unittest.TestCase):
         rules = {"comment_lines": 1, "comment_chars": 120, "comment_skip": r"^\s*//\s*(nolint|shellcheck)"}
         self.assertEqual(limits.over(rules, self.root, {"a.go": ({1, 2, 3}, 0), "doc.md": ({1, 2, 3}, 0)}), [])
 
+    def test_a_comment_in_a_fenced_code_block_of_markdown_counts(self):
+        self.write("run.md", "# " + "h" * 130 + "\n\n```bash\n# " + "c" * 130 + "\naws x\n```\n\n```text\n# "
+                   + "t" * 130 + "\n```\n")
+        self.assertEqual(limits.over({"comment_chars": 120}, self.root, {"run.md": (set(range(1, 12)), 0)}),
+                         ["run.md:4: comment line of 132 characters, over 120"])
+
     def test_a_doc_comment_of_the_language_has_no_limit_here(self):
         self.write("a.go", "// 1\n// 2\n// " + "d" * 130 + "\nfunc A() {}\n\n// 1\n// 2\n// 3\nvar x = 1\n")
         self.write("values.yaml", "# -- 1\n# 2\n# 3\nkey: 1\n")
