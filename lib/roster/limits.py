@@ -12,7 +12,8 @@ round spent on counting. The project names its limits in `.roster.json` and rost
       "file_lines": {"docs/adr/0*.md": 200}       # lines per file
     }
 
-Only what the card added counts: a comment line it added that is too long, a block of comments
+Only what the card added counts: a comment line it added that is too long (or a code line it added
+whose trailing ` # ` / ` // ` comment makes it too long), a block of comments
 that holds a line it added and is too long, a file it made longer that is now over. Comments are
 the full-line ones of the languages below; in Markdown only those inside a fenced code block of a
 known language (`#` is a heading outside one).
@@ -123,6 +124,11 @@ def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> 
             continue
         comment = [bool(m) and ln.lstrip().startswith(m) and not ln.lstrip().startswith("#!")
                    and not (skip and skip.search(ln)) for ln, m in zip(text, marks)]
+        if chars:  # a comment after code on the line: the whole line counts, as a reader sees it
+            found += [f"{path}:{k}: line with a trailing comment of {len(text[k - 1])} characters, over {chars}"
+                      for k in sorted(lines) if k <= len(text) and not comment[k - 1] and marks[k - 1]
+                      and len(text[k - 1]) > chars and not (skip and skip.search(text[k - 1]))
+                      and any(re.search(rf"\s{re.escape(m)}\s", text[k - 1]) for m in marks[k - 1])]
         n = 0
         while n < len(text):
             if not comment[n]:

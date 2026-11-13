@@ -41,6 +41,12 @@ class OverTest(unittest.TestCase):
         self.assertEqual(limits.over({"comment_chars": 120}, self.root, {"run.md": (set(range(1, 12)), 0)}),
                          ["run.md:4: comment line of 132 characters, over 120"])
 
+    def test_a_code_line_made_too_long_by_its_trailing_comment_counts(self):
+        self.write("run.md", "```sh\nJOB=" + "p" * 100 + "  # " + "why" * 7 + "\nURL=" + "u" * 130 + "\n"
+                   "sed 's#a#b#' " + "s" * 120 + "\n```\n")
+        self.assertEqual(limits.over({"comment_chars": 120}, self.root, {"run.md": ({2, 3, 4}, 0)}),
+                         ["run.md:2: line with a trailing comment of 129 characters, over 120"])
+
     def test_a_doc_comment_of_the_language_has_no_limit_here(self):
         self.write("a.go", "// 1\n// 2\n// " + "d" * 130 + "\nfunc A() {}\n\n// 1\n// 2\n// 3\nvar x = 1\n")
         self.write("values.yaml", "# -- 1\n# 2\n# 3\nkey: 1\n")

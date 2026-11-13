@@ -111,7 +111,8 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
   nằm trong khối code có ngôn ngữ (```` ```sh ````, ```` ```go ````...), ngoài khối `#` là heading.
   `comment_skip`: directive của công cụ, không tính là comment. `comment_doc`: khối là doc comment
   của ngôn ngữ (dòng đầu khớp `first`, hoặc dòng code ngay sau khớp `next`) thì không giới hạn.
-- Chỉ tính phần card thêm: dòng comment nó thêm quá dài, khối comment chứa dòng nó thêm quá số dòng,
+- Chỉ tính phần card thêm: dòng comment nó thêm quá dài (cả dòng code có comment đuôi ` # `/` // `
+  làm dòng vượt `comment_chars`), khối comment chứa dòng nó thêm quá số dòng,
   file nó làm dài thêm mà vượt trần. Vi phạm có sẵn từ trước không tính.
 - Card dev xong mà vượt: roster ghi danh sách vào mục `## Over the project's limits` của card và cho
   đúng worker đó chạy thêm một lần chỉ để sửa các dòng ấy. Lần này không tính là vòng sửa. Còn vượt
