@@ -281,6 +281,39 @@ def show(job: Job, out=print) -> None:
         out(f"# note: {note}")
 
 
+OVER_LIMITS = "## Over the project's limits"
+
+
+def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
+                 override: dict | None = None) -> tuple["Outcome", str]:
+    """A finished dev card whose change goes over the project's `limits`: roster has counted, so
+    the same worker runs once more to fix just those lines, before any review. That run is not a
+    fix round; what is still over afterwards is left to the review."""
+    from . import limits  # imported here: limits uses this module's helpers
+    found = limits.check(cfg, job.card_path)
+    if not found:
+        return outcome, ""
+    shown = found[:20] + ([f"… and {len(found) - 20} more"] if len(found) > 20 else [])
+    card.set_section(job.card_path, OVER_LIMITS, "\n".join(
+        ["roster counted the change of your last run against the limits the project sets",
+         "(`limits` in .roster.json) and found these over. Fix only these lines: shorten or split",
+         "the text, or move a long explanation to a doc the code points to, as the project's rules say.",
+         "Change nothing else; finish as before.",
+         *(f"- {f}" for f in shown)]), before="## Result")
+    out(f"# {job.card_id}: {len(found)} over the project's limits; its worker fixes them before review")
+    rounds = attempts_of(card.read(job.card_path)[0])
+    seat = ("tiers", job.tier) if job.tier else None  # the same worker: the fix is its own text
+    again = prepare(cfg, job.role, job.card_path, override, staff=False, seat=seat)
+    again.staffing = f"{job.staffing} · limits fixed" if job.staffing else "limits fixed"
+    second = execute(again)
+    card.set_fields(job.card_path, {"attempts": rounds})  # roster's count, not a fix round
+    if second.status != "done":
+        return second, ""
+    left = limits.check(cfg, job.card_path)
+    return second, (f" · {len(left)} still over limits (left to the review)" if left
+                    else f" · {len(found)} over limits fixed")
+
+
 def limit_notes(r: Resolved) -> list[str]:
     """What the role's limits cannot do on its engine."""
     notes = []
@@ -325,7 +358,10 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     if added:
         job.staffing = f"{job.staffing} · {added}" if job.staffing else added
     outcome = execute(job)
-    line = outcome.line()
+    limit_note = ""
+    if role == "dev" and outcome.status == "done":
+        outcome, limit_note = limits_round(cfg, job, outcome, out, override)
+    line = outcome.line() + limit_note
     failed_gate = role == "tester" and gate_of(card.read(job.card_path)[1]) == "FAIL"
     if failed_gate:
         line += " · gate FAIL"

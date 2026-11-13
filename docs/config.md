@@ -57,6 +57,7 @@ Thường chỉ có:
 | `review_profile` | mọi review của project trên một profile (ví dụ `claude-api`) |
 | `shared` | đường dẫn mà phiên khác hay bạn cũng sửa, xoá, commit, amend trong lúc card chạy (ví dụ mọi folder không phải code như `plans/`, `docs/`, `infra/`, ghi chép của mọi ticket). Ở đó thay đổi ngoài `owns` và HEAD đổi chỉ tính cho worker khi chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run |
 | `resources` | tài nguyên dùng chung (dưới) |
+| `limits` | giới hạn số của project (dòng mỗi khối comment, ký tự mỗi dòng comment, dòng mỗi file): roster đếm trên phần card dev vừa thêm, trước review ([dưới](#giới-hạn-của-project)) |
 
 `roster init` không ghim profile, nên project đi theo `roster.json` chung. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được thay đổi của `roster.json` sau này.
 
@@ -89,3 +90,29 @@ giẫm lên nhau.
 - **Port cố định không cần khai:** `uses: [port:3002]` hợp lệ ở mọi dự án mà không cần có trong
   `resources`, nên hai dự án cùng cần một port sẽ tự chạy lần lượt. Lead tự ghi cho card mở server
   trên port cố định.
+
+## Giới hạn của project
+
+Worker được dặn đếm vẫn hay ước lượng, rồi review đánh trượt card vì thừa một dòng, tốn một vòng sửa.
+Project khai giới hạn trong `.roster.json` thì roster tự đếm:
+
+```json
+"limits": {
+  "comment_lines": 4,
+  "comment_chars": 120,
+  "comment_head_lines": {"*/.github/workflows/**": 8},
+  "comment_skip": "^\\s*(#|//)\\s*(shellcheck|renovate:|zizmor:)|^\\s*//(nolint|go:)",
+  "comment_doc": {"first": "^\\s*# --", "next": "^(func|type|package|var|const)\\b"},
+  "file_lines": {"backend/docs/adr/0*.md": 200}
+}
+```
+
+- Comment là dòng chỉ có comment (`#`, `//`, `--` tuỳ đuôi file); Markdown không có comment.
+  `comment_skip`: directive của công cụ, không tính là comment. `comment_doc`: khối là doc comment
+  của ngôn ngữ (dòng đầu khớp `first`, hoặc dòng code ngay sau khớp `next`) thì không giới hạn.
+- Chỉ tính phần card thêm: dòng comment nó thêm quá dài, khối comment chứa dòng nó thêm quá số dòng,
+  file nó làm dài thêm mà vượt trần. Vi phạm có sẵn từ trước không tính.
+- Card dev xong mà vượt: roster ghi danh sách vào mục `## Over the project's limits` của card và cho
+  đúng worker đó chạy thêm một lần chỉ để sửa các dòng ấy. Lần này không tính là vòng sửa. Còn vượt
+  sau lần đó thì để review xử lý (dòng kết quả ghi `still over limits`).
+

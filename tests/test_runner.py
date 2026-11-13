@@ -72,6 +72,14 @@ if scenario == "slow-own":  # works a moment, writes only under its own first `o
     card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M))
     print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: " + str(target) + "\nOPEN: none"}))
     sys.exit(0)
+if scenario in ("long-comment", "stays-long"):  # writes a comment over the limits; told so, fixes it (or not)
+    told = "## Over the project's limits" in text
+    Path("src/a.py").write_text("# one\n# two\n" + ("x = 1\n" if told and scenario == "long-comment"
+                                                     else "# three\n# " + "y" * 130 + "\n") + "x = 1\n")
+    text = re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
+    card.write_text(text if told else text.replace("## Result\n", "## Result\nDid it.\n"))
+    print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: src/a.py\nOPEN: none"}))
+    sys.exit(0)
 if scenario == "review-slow":  # a reviewer that takes a while
     import time
     time.sleep(2)
@@ -374,6 +382,30 @@ class RunnerTest(RunnerBase):
         lead.write_text(lead.read_text() + "- restore: only the rows a check added\n\n## Result\n")
         job = runner.prepare(self.w.load(), "dev", self.card)
         self.assertIn("under `## Definitions` in `.roster/runs/r1/cards/00-plan.md`. Read them", job.prompt)
+
+    def test_a_change_over_the_projects_limits_goes_back_to_its_worker_once_before_review(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"limits": {"comment_lines": 3, "comment_chars": 120}}))
+        code, out, err = self.run_card("long-comment")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# T-1: 2 over the project's limits; its worker fixes them before review", out)
+        self.assertIn("· 2 over limits fixed", out.splitlines()[-1])
+        self.assertEqual(self.meta()["attempts"], "1")  # roster's count is not a fix round
+        body = self.card.read_text()
+        self.assertIn("- src/a.py:1: comment block of 4 lines (lines 1–4), over 3", body)
+        self.assertIn("- src/a.py:4: comment line of 132 characters, over 120", body)
+        self.assertEqual((self.w.project / "src" / "a.py").read_text(), "# one\n# two\nx = 1\nx = 1\n")
+
+    def test_a_change_still_over_the_limits_after_its_second_try_goes_to_review(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"limits": {"comment_lines": 3}}))
+        code, out, err = self.run_card("stays-long")
+        self.assertEqual(code, 0, err)
+        self.assertIn("· 1 still over limits (left to the review)", out.splitlines()[-1])
+        self.assertEqual(self.meta()["attempts"], "1")
+
+    def test_a_project_without_limits_is_not_measured(self):
+        code, out, err = self.run_card("long-comment")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("limits", out)
 
     def test_a_finished_card_run_again_before_a_review_asked_for_changes_is_not_a_fix_round(self):
         self.run_card("done")

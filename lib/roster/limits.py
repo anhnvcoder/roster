@@ -1,0 +1,134 @@
+"""The project's numeric limits, measured on what a dev card changed, before it is reviewed.
+
+A worker told to count still estimates, and a review then fails the card for one line over: a fix
+round spent on counting. The project names its limits in `.roster.json` and roster counts:
+
+    "limits": {
+      "comment_lines": 4,                         # lines per block of consecutive comment lines
+      "comment_chars": 120,                       # characters per comment line
+      "comment_head_lines": {".github/**": 8},    # the file's first block under these paths
+      "comment_skip": "^\\s*(#|//)\\s*(shellcheck|nolint)",  # tool directives: not comments here
+      "comment_doc": {"first": "^\\s*# --", "next": "^(func|type|package)\\b"},  # doc comments: exempt
+      "file_lines": {"docs/adr/0*.md": 200}       # lines per file
+    }
+
+Only what the card added counts: a comment line it added that is too long, a block of comments
+that holds a line it added and is too long, a file it made longer that is now over. Comments are
+the full-line ones of the languages below; Markdown has none (`#` is a heading there).
+"""
+from __future__ import annotations
+
+import fnmatch
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from . import card, runner
+
+MARKERS = {"#": (".sh", ".bash", ".zsh", ".py", ".rb", ".yaml", ".yml", ".tf", ".tfvars", ".hcl", ".toml",
+                 ".rego", ".conf", ".mk", ".env", ".example", "Makefile", "Dockerfile", ".gotmpl"),
+           "//": (".go", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".java", ".kt", ".swift", ".rs",
+                  ".c", ".h", ".cc", ".cpp", ".proto", ".tf", ".hcl", ".scss"),
+           "--": (".sql", ".lua")}
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
+
+
+def markers(path: str) -> tuple[str, ...]:
+    name = os.path.basename(path)
+    return tuple(m for m, ends in MARKERS.items()
+                 if any(name.endswith(e) or name.startswith(e) for e in ends))
+
+
+def _glob(path: str, patterns: dict) -> int | None:
+    found = [n for g, n in patterns.items() if fnmatch.fnmatch(path, g)]
+    return max(found) if found else None
+
+
+def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[set[int], int]]:
+    """{path from root: (line numbers the change added, the file's line count before)} between the
+    card's two trees, under its owned paths."""
+    out = {}
+    before, after = runner.tree_pairs(base), runner.tree_pairs(head)
+    for where, start in before.items():
+        if where not in after:
+            continue
+        repo = root / where
+        paths = [p for p in (os.path.relpath(root / o.removeprefix("./"), repo) for o in owns)
+                 if not p.startswith("..")]
+        if not paths:
+            continue
+        diff = subprocess.run(["git", "diff", "-U0", "--no-color", "--no-renames", start, after[where], "--", *paths],
+                              cwd=repo, capture_output=True, text=True, errors="replace")
+        if diff.returncode != 0:
+            continue
+        for chunk in re.split(r"^diff --git ", diff.stdout, flags=re.M)[1:]:
+            name = re.search(r"^\+\+\+ (?:b/(.+)|/dev/null)$", chunk, re.M)
+            if not name or not name.group(1):
+                continue  # deleted
+            lines = set()
+            for m in HUNK.finditer(chunk):
+                first, count = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+                lines.update(range(first, first + count))
+            old = subprocess.run(["git", "cat-file", "-p", f"{start}:{name.group(1)}"], cwd=repo,
+                                 capture_output=True, text=True, errors="replace")
+            was = len(old.stdout.splitlines()) if old.returncode == 0 else 0
+            out[os.path.normpath(os.path.join(where, name.group(1)))] = (lines, was)
+    return out
+
+
+def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> list[str]:
+    """Each place the change goes over a limit, as `path:line: what`."""
+    found = []
+    block_max, chars = limits.get("comment_lines"), limits.get("comment_chars")
+    skip = re.compile(limits["comment_skip"]) if limits.get("comment_skip") else None
+    doc = limits.get("comment_doc") or {}
+    for path, (lines, was) in sorted(changes.items()):
+        try:
+            text = (root / path).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        cap = _glob(path, limits.get("file_lines") or {})
+        if cap is not None and len(text) > cap and len(text) > was:
+            found.append(f"{path}:{len(text)}: {len(text)} lines, over the {cap} of `{_pattern(path, limits['file_lines'])}`")
+        marks = markers(path)
+        if not marks:
+            continue
+        comment = [bool(ln.lstrip().startswith(marks)) and not ln.lstrip().startswith("#!")
+                   and not (skip and skip.search(ln)) for ln in text]
+        n = 0
+        while n < len(text):
+            if not comment[n]:
+                n += 1
+                continue
+            start = n
+            while n < len(text) and comment[n]:
+                n += 1
+            after = next((t for t in text[n:] if t.strip()), "")
+            if doc and (doc.get("first") and re.search(doc["first"], text[start])
+                        or doc.get("next") and re.search(doc["next"], after)):
+                continue  # a doc comment of the language: its own standard sets its length
+            mine = lines & set(range(start + 1, n + 1))
+            if chars:
+                found += [f"{path}:{k}: comment line of {len(text[k - 1])} characters, over {chars}"
+                          for k in sorted(mine) if len(text[k - 1]) > chars]
+            head = all(not t.strip() or t.startswith("#!") for t in text[:start])
+            cap = (_glob(path, limits.get("comment_head_lines") or {}) if head else None) or block_max
+            if cap and n - start > cap and mine:
+                found.append(f"{path}:{start + 1}: comment block of {n - start} lines (lines {start + 1}–{n}), over {cap}")
+    return found
+
+
+def _pattern(path: str, patterns: dict) -> str:
+    return next(g for g in patterns if fnmatch.fnmatch(path, g))
+
+
+def check(cfg, card_path: Path) -> list[str]:
+    """Where a dev card's finished change goes over the project's limits ([] when it names none,
+    or the card has no trees to measure between)."""
+    limits = cfg.data.get("limits")
+    meta, _ = card.read(card_path)
+    if not limits or not meta.get("base_tree") or not meta.get("head_tree"):
+        return []
+    return over(limits, cfg.project_root,
+                added(cfg.project_root, meta.get("owns") or [], str(meta["base_tree"]), str(meta["head_tree"])))
