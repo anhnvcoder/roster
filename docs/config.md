@@ -113,6 +113,8 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
   của ngôn ngữ (dòng đầu khớp `first`, hoặc dòng code ngay sau khớp `next`) thì không giới hạn.
 - Glob so với đường từ gốc project, kể cả worktree (`.worktrees/backend-r6/docs/adr/...`), và `*` khớp cả
   `/`: viết `*docs/adr/0*.md` thì bắt cả bản trong worktree.
+- Trần của `file_lines` là một số, hoặc `{"lines": 150, "counted": "^#{2,4} [0-9]+\\.", "at": 10, "then": 200}`:
+  file có từ `at` dòng khớp `counted` trở lên (ADR có 10 mục § đánh số) được `then` dòng, còn lại `lines`.
 - Chỉ tính phần card thêm: dòng comment nó thêm quá dài (cả dòng code có comment đuôi ` # `/` // `
   làm dòng vượt `comment_chars`), khối comment chứa dòng nó thêm quá số dòng,
   file nó làm dài thêm mà vượt trần. Vi phạm có sẵn từ trước không tính.

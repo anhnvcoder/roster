@@ -10,6 +10,7 @@ round spent on counting. The project names its limits in `.roster.json` and rost
       "comment_skip": "^\\s*(#|//)\\s*(shellcheck|nolint)",  # tool directives: not comments here
       "comment_doc": {"first": "^\\s*# --", "next": "^(func|type|package)\\b"},  # doc comments: exempt
       "file_lines": {"docs/adr/0*.md": 200}       # lines per file
+      # or {"lines": 150, "counted": "^## [0-9]+\\.", "at": 10, "then": 200}: 200 once it has 10 such lines
     }
 
 Only what the card added counts: a comment line it added that is too long (or a code line it added
@@ -68,9 +69,19 @@ def line_markers(path: str, text: list[str]) -> list[tuple[str, ...]]:
     return out
 
 
-def _glob(path: str, patterns: dict) -> int | None:
-    found = [n for g, n in patterns.items() if fnmatch.fnmatch(path, g)]
+def _glob(path: str, patterns: dict, text: list[str] | None = None) -> int | None:
+    found = [_cap(n, text) for g, n in patterns.items() if fnmatch.fnmatch(path, g)]
     return max(found) if found else None
+
+
+def _cap(rule, text: list[str] | None) -> int:
+    """A file's cap: a number, or {"lines", "counted", "at", "then"} for a file allowed `then` lines
+    once it holds `at` lines matching `counted` (an ADR with 10 numbered sections, say)."""
+    if isinstance(rule, int):
+        return rule
+    counted = re.compile(rule["counted"])
+    held = sum(1 for ln in text or [] if counted.search(ln))
+    return rule["then"] if held >= rule["at"] else rule["lines"]
 
 
 def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[set[int], int]]:
@@ -116,7 +127,7 @@ def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> 
             text = (root / path).read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             continue
-        cap = _glob(path, limits.get("file_lines") or {})
+        cap = _glob(path, limits.get("file_lines") or {}, text)
         if cap is not None and len(text) > cap and len(text) > was:
             found.append(f"{path}:{len(text)}: {len(text)} lines, over the {cap} of `{_pattern(path, limits['file_lines'])}`")
         marks = line_markers(path, text)

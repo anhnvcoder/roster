@@ -63,5 +63,13 @@ class OverTest(unittest.TestCase):
         self.assertEqual(limits.over(rules, self.root, {"docs/adr/0034-x.md": ({5}, 201)}), [])
 
 
+    def test_a_file_with_enough_counted_lines_may_be_longer(self):
+        rules = {"file_lines": {"docs/adr/0*.md": {"lines": 150, "counted": "^## [0-9]+\\.", "at": 2, "then": 200}}}
+        self.write("docs/adr/0010-x.md", "## 1. a\n" + "l\n" * 150)
+        self.assertEqual(limits.over(rules, self.root, {"docs/adr/0010-x.md": ({151}, 150)}),
+                         ["docs/adr/0010-x.md:151: 151 lines, over the 150 of `docs/adr/0*.md`"])
+        self.write("docs/adr/0010-x.md", "## 1. a\n## 2. b\n" + "l\n" * 149)
+        self.assertEqual(limits.over(rules, self.root, {"docs/adr/0010-x.md": ({151}, 150)}), [])
+
 if __name__ == "__main__":
     unittest.main()
