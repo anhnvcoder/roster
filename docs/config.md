@@ -111,6 +111,7 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
   nằm trong khối code có ngôn ngữ (```` ```sh ````, ```` ```go ````...), ngoài khối `#` là heading.
   `comment_skip`: directive của công cụ, không tính là comment. `comment_doc`: khối là doc comment
   của ngôn ngữ (dòng đầu khớp `first`, hoặc dòng code ngay sau khớp `next`) thì không giới hạn.
+  File sinh (có dòng `// Code generated ... DO NOT EDIT.`) không đo: đo file nguồn của nó.
 - Glob so với đường từ gốc project, kể cả worktree (`.worktrees/backend-r6/docs/adr/...`), và `*` khớp cả
   `/`: viết `*docs/adr/0*.md` thì bắt cả bản trong worktree.
 - Trần của `file_lines` là một số, hoặc `{"lines": 150, "counted": "^#{2,4} [0-9]+\\.", "at": 10, "then": 200}`:

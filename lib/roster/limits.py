@@ -18,6 +18,7 @@ whose trailing ` # ` / ` // ` comment makes it too long), a block of comments
 that holds a line it added and is too long, a file it made longer that is now over. Comments are
 the full-line ones of the languages below; in Markdown only those inside a fenced code block of a
 known language (`#` is a heading outside one).
+A generated file (`// Code generated ... DO NOT EDIT.`) is not measured: its source is.
 """
 from __future__ import annotations
 
@@ -67,6 +68,10 @@ def line_markers(path: str, text: list[str]) -> list[tuple[str, ...]]:
         else:
             out.append((inside,) if inside else ())
     return out
+
+
+# Go's marker for generated code (go.dev/s/generatedcode), which other generators use too
+GENERATED = re.compile(r"^// Code generated .* DO NOT EDIT\.$")
 
 
 def _glob(path: str, patterns: dict, text: list[str] | None = None) -> int | None:
@@ -126,6 +131,8 @@ def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> 
         try:
             text = (root / path).read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
+            continue
+        if any(GENERATED.match(ln) for ln in text):  # a generator's output: its source is what was written
             continue
         cap = _glob(path, limits.get("file_lines") or {}, text)
         if cap is not None and len(text) > cap and len(text) > was:
