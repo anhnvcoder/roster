@@ -402,6 +402,17 @@ class RunnerTest(RunnerBase):
         self.assertIn("· 1 still over limits (left to the review)", out.splitlines()[-1])
         self.assertEqual(self.meta()["attempts"], "1")
 
+    def test_the_limits_run_keeps_the_seat_of_the_run_it_follows(self):
+        from roster import limits
+        job = runner.prepare(self.w.load(), "dev", self.card)
+        job.tier = "senior"
+        seen = []
+        done = mock.Mock(status="done")
+        with mock.patch.object(limits, "check", side_effect=[["src/a.py:1: x"], []]), \
+                mock.patch.object(runner, "execute", side_effect=lambda j: seen.append(j) or done):
+            runner.limits_round(self.w.load(), job, done, lambda *_: None)
+        self.assertEqual(seen[0].tier, "senior")  # the ledger counts the seat mix by it
+
     def test_a_project_without_limits_is_not_measured(self):
         code, out, err = self.run_card("long-comment")
         self.assertEqual(code, 0, err)

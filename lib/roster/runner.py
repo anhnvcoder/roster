@@ -304,6 +304,7 @@ def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
     rounds = attempts_of(card.read(job.card_path)[0])
     seat = ("tiers", job.tier) if job.tier else None  # the same worker: the fix is its own text
     again = prepare(cfg, job.role, job.card_path, override, staff=False, seat=seat)
+    again.tier = job.tier  # a seat given directly is no tier pick; the ledger still counts this one
     again.staffing = f"{job.staffing} · limits fixed" if job.staffing else "limits fixed"
     second = execute(again)
     card.set_fields(job.card_path, {"attempts": rounds})  # roster's count, not a fix round
