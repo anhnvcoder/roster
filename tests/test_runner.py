@@ -819,6 +819,10 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertIn("owns ok · ignored files changed (tool output, never committed): app.tsbuildinfo", out)
 
+    def test_a_long_list_of_ignored_files_is_cut_short(self):
+        self.assertEqual(runner.few(["a", "b", "c", "d", "e"]), "a, b, c and 2 more")
+        self.assertEqual(runner.few(["a", "b"]), "a, b")
+
     def test_an_ignore_rule_added_mid_run_is_not_a_change(self):
         (self.w.project / "notes.txt").write_text("mine\n")
         (self.w.project / "notes").mkdir()

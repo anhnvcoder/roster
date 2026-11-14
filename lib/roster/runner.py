@@ -284,6 +284,12 @@ def show(job: Job, out=print) -> None:
 OVER_LIMITS = "## Over the project's limits"
 
 
+def few(paths: list[str], shown: int = 3) -> str:
+    """A list of paths nobody acts on, short enough for the summary line (a lock file per module)."""
+    more = len(paths) - shown
+    return ", ".join(paths[:shown]) + (f" and {more} more" if more > 0 else "")
+
+
 def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
                  override: dict | None = None) -> tuple["Outcome", str]:
     """A finished dev card whose change goes over the project's `limits`: roster has counted, so
@@ -1232,7 +1238,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         owns_note += (" · changed by a card alongside, not by this worker: "
                       + ", ".join(f"{p} ({Path(e['card']).stem})" for p, e in claimed.items()))
     if generated:
-        owns_note += f" · ignored files changed (tool output, never committed): {', '.join(generated)}"
+        owns_note += f" · ignored files changed (tool output, never committed): {few(generated)}"
     if beside:
         owns_note += (" · an ignored file changed while a card alongside worked in its repository, never named "
                       f"by this worker: {', '.join(beside)}")
