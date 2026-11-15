@@ -76,5 +76,10 @@ class OverTest(unittest.TestCase):
                    + "// x\n" * 6 + "func A() {}\n")
         self.assertEqual(limits.over({"comment_lines": 4}, self.root, {"gen/a_grpc.pb.go": ({3}, 0)}), [])
 
+    def test_a_comment_block_in_codeowners_counts(self):
+        self.write(".github/CODEOWNERS", "# a\n# b\n# c\n# d\n# e\n* @x\n")
+        self.assertEqual(limits.over({"comment_lines": 4}, self.root, {".github/CODEOWNERS": ({1}, 0)}),
+                         [".github/CODEOWNERS:1: comment block of 5 lines (lines 1–5), over 4"])
+
 if __name__ == "__main__":
     unittest.main()

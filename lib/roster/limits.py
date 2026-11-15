@@ -31,7 +31,8 @@ from pathlib import Path
 from . import card, runner
 
 MARKERS = {"#": (".sh", ".bash", ".zsh", ".py", ".rb", ".yaml", ".yml", ".tf", ".tfvars", ".hcl", ".toml",
-                 ".rego", ".conf", ".mk", ".env", ".example", "Makefile", "Dockerfile", ".gotmpl"),
+                 ".rego", ".conf", ".mk", ".env", ".example", "Makefile", "Dockerfile", ".gotmpl",
+                 "CODEOWNERS", ".gitignore", ".dockerignore", ".gitattributes", ".editorconfig"),
            "//": (".go", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".java", ".kt", ".swift", ".rs",
                   ".c", ".h", ".cc", ".cpp", ".proto", ".tf", ".hcl", ".scss"),
            "--": (".sql", ".lua")}
