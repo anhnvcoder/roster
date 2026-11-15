@@ -21,7 +21,7 @@
   profile) và bao nhiêu phải quay lại sửa, số lần roster báo và phiên chính tự sửa.
 - `roster stats --by run` / `--by week` (cùng `--project`, `--since`): mỗi run hay mỗi tuần một dòng: số card,
   lượt chạy, giờ, chi phí, và tỉ lệ card được approve ngay review đầu (thước đo chất lượng lần làm đầu).
-- So cách mô tả ghế: profile nào có `staffing.choices` riêng (như `claude-sub-lean`) thì Jev đọc mô
+- So cách mô tả ghế: profile nào có `staffing.choices` riêng thì Jev đọc mô
   tả đó. `roster eval staffing --profile <p>` chấm nó trên các card có nhãn; chạy thật bằng `run.json`
   = profile đó rồi so cột "needed a fix round" với `claude-sub` trong `roster stats`. Đo bằng số card
   phải sửa sau review, không bằng tỉ lệ `done` (worker báo xong chưa phải là đúng).

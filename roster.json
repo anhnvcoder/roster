@@ -64,8 +64,8 @@
     "question": "Which engineer level does this task card need so that it is done right the first time?",
     "choices": {
       "junior": "A small, fully specified change in one or two files that follows an existing pattern: text, config, styling, a simple function and its tests.",
-      "mid": "An ordinary feature or fix across a few files of one module, with clear acceptance criteria and no security, money or data-migration impact.",
-      "senior": "Touches authentication or authorization, payments, data migrations, concurrency or deletion of data, or needs design decisions across modules.",
+      "mid": "An ordinary feature or fix, even across a few modules, with clear acceptance criteria, that follows patterns the repository already has (handlers, goroutines, CI jobs, scripts, tests) and does not change authentication, money or stored data.",
+      "senior": "Changes how users are authenticated or authorized or how money is handled, migrates or deletes stored data, adds new concurrency rules (locking, ordering, retries), or leaves a design decision across modules for the engineer to make.",
       "staff": "Architecture-level or long-running work (well over half an hour): a large refactor or migration across many modules, or a hard problem with an unclear root cause spread over services."
     },
     "floor": {"security": "senior"},
@@ -183,12 +183,6 @@
       },
       "fallback": {"flash": ["argon"]}
     },
-    "claude-sub-lean": {
-      "extends": "claude-sub",
-      "staffing": {"choices": {
-        "mid": "An ordinary feature or fix, even across a few modules, with clear acceptance criteria, that follows patterns the repository already has (handlers, goroutines, CI jobs, scripts, tests) and does not change authentication, money or stored data.",
-        "senior": "Changes how users are authenticated or authorized or how money is handled, migrates or deletes stored data, adds new concurrency rules (locking, ordering, retries), or leaves a design decision across modules for the engineer to make."
-      }}
-    }
+    "claude-sub-lean": {"extends": "claude-sub"}
   }
 }
