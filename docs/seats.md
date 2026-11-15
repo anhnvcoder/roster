@@ -12,7 +12,7 @@ Bạn: "dùng roster cho …"
  ▼  phiên chính viết card lead
 ① lead               Opus 5.5 high           Sol 6.1 high      đọc code, chia việc thành card dev
  │
- ▼  kế hoạch có ≥ 2 card, hoặc có card cần judgment / gắn security
+ ▼  kế hoạch có ≥ 3 card, hoặc có card cần judgment / gắn security
 ② advisor            Fable 5.1 high          Astra high        approve | revise
                      + advisor của profile khác khi bạn bảo (--also <profile>), chạy song song
  │
