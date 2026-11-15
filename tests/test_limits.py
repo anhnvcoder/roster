@@ -81,5 +81,12 @@ class OverTest(unittest.TestCase):
         self.assertEqual(limits.over({"comment_lines": 4}, self.root, {".github/CODEOWNERS": ({1}, 0)}),
                          [".github/CODEOWNERS:1: comment block of 5 lines (lines 1–5), over 4"])
 
+    def test_a_long_prose_line_the_change_added_counts_but_not_a_table_or_code(self):
+        long = "word " * 40
+        self.write("docs/a.md", f"{long}\n| {long} |\n```sh\n{long}\n```\n{long}\n")
+        rules = {"line_chars": {"*.md": 140}}
+        self.assertEqual(limits.over(rules, self.root, {"docs/a.md": ({1, 2, 4}, 0)}),
+                         ["docs/a.md:1: line of 200 characters, over the 140 of `*.md`"])
+
 if __name__ == "__main__":
     unittest.main()

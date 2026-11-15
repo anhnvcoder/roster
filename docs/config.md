@@ -114,6 +114,8 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
   File sinh (có dòng `// Code generated ... DO NOT EDIT.`) không đo: đo file nguồn của nó.
 - Glob so với đường từ gốc project, kể cả worktree (`.worktrees/backend-r6/docs/adr/...`), và `*` khớp cả
   `/`: viết `*docs/adr/0*.md` thì bắt cả bản trong worktree.
+- `line_chars` `{glob: n}`: dòng card thêm dài quá `n` ký tự (bọc văn bản); trong Markdown bỏ qua dòng bảng và
+  dòng trong khối code. Bắt cả kiểu nối dòng để lách `file_lines`.
 - Trần của `file_lines` là một số, hoặc `{"lines": 150, "counted": "^#{2,4} [0-9]+\\.", "at": 10, "then": 200}`:
   file có từ `at` dòng khớp `counted` trở lên (ADR có 10 mục § đánh số) được `then` dòng, còn lại `lines`.
 - Chỉ tính phần card thêm: dòng comment nó thêm quá dài (cả dòng code có comment đuôi ` # `/` // `

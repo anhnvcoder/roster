@@ -10,6 +10,7 @@ round spent on counting. The project names its limits in `.roster.json` and rost
       "comment_skip": "^\\s*(#|//)\\s*(shellcheck|nolint)",  # tool directives: not comments here
       "comment_doc": {"first": "^\\s*# --", "next": "^(func|type|package)\\b"},  # doc comments: exempt
       "file_lines": {"docs/adr/0*.md": 200}       # lines per file
+      "line_chars": {"*.md": 140},                # characters per line the change adds (prose wrap)
       # or {"lines": 150, "counted": "^## [0-9]+\\.", "at": 10, "then": 200}: 200 once it has 10 such lines
     }
 
@@ -90,6 +91,20 @@ def _cap(rule, text: list[str] | None) -> int:
     return rule["then"] if held >= rule["at"] else rule["lines"]
 
 
+def _unwrapped(path: str, text: list[str]) -> set[int]:
+    """Line numbers no one wraps: in Markdown a table row or a line of a fenced code block."""
+    if not path.endswith(".md"):
+        return set()
+    out, inside = set(), False
+    for n, ln in enumerate(text, 1):
+        if FENCE.match(ln):
+            inside = not inside
+            out.add(n)
+        elif inside or ln.lstrip().startswith("|"):
+            out.add(n)
+    return out
+
+
 def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[set[int], int]]:
     """{path from root: (line numbers the change added, the file's line count before)} between the
     card's two trees, under its owned paths."""
@@ -138,6 +153,11 @@ def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> 
         cap = _glob(path, limits.get("file_lines") or {}, text)
         if cap is not None and len(text) > cap and len(text) > was:
             found.append(f"{path}:{len(text)}: {len(text)} lines, over the {cap} of `{_pattern(path, limits['file_lines'])}`")
+        width = _glob(path, limits.get("line_chars") or {})
+        if width is not None:
+            found += [f"{path}:{k}: line of {len(text[k - 1])} characters, over the {width} of "
+                      f"`{_pattern(path, limits['line_chars'])}`" for k in sorted(lines) if k <= len(text)
+                      and len(text[k - 1]) > width and k not in _unwrapped(path, text)]
         marks = line_markers(path, text)
         if not any(marks):
             continue
