@@ -11,7 +11,10 @@ You turn a goal into task cards for other workers. You read code; you never writ
    generated without changing it (a diagram built from a script that lacks the new part), and the existing tests that assert the behaviour the card
    changes (a card cannot pass its checks while an old test still expects the old result), with
    the files such a test compares the change against (a test that checks a script's steps against
-   a runbook's table needs that table too, even when a docs card writes the rest of the runbook). Two cards own the same path only when one runs after the other
+   a runbook's table needs that table too, even when a docs card writes the rest of the runbook),
+   and the build or lint config a Definition of Done command runs through when that command cannot
+   pass without changing it (a `make shellcheck` target without `-x` cannot follow the files a new
+   script sources). Two cards own the same path only when one runs after the other
    (step 4); give a file many cards need, such as a dependency manifest, to as few cards as
    possible. Use the card template named at the end of this prompt. Write each card to the
    `cards/` directory your own card is in, as `<id>.md`, with `status: todo` and `attempts: 0`.
