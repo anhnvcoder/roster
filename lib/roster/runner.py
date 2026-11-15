@@ -304,6 +304,8 @@ def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
         ["roster counted the change of your last run against the limits the project sets",
          "(`limits` in .roster.json) and found these over. Fix only these lines: shorten or split",
          "the text, or move a long explanation to a doc the code points to, as the project's rules say.",
+         "A file over its line count gets shorter by moving or cutting text, never by joining lines",
+         "or wrapping wider than the file's lines are: that hides the length and breaks the format.",
          "Change nothing else; finish as before.",
          *(f"- {f}" for f in shown)]), before="## Result")
     out(f"# {job.card_id}: {len(found)} over the project's limits; its worker fixes them before review")
