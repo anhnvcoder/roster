@@ -86,6 +86,7 @@ def parser() -> argparse.ArgumentParser:
                                      "what reviews found")
     p.add_argument("--project", type=Path, help="only this project (its root)")
     p.add_argument("--since", help="only events from this date on (YYYY-MM-DD)")
+    p.add_argument("--by", choices=["run", "week"], help="one line per run or per week instead of the summary")
     p.add_argument("--import", dest="import_", action="store_true",
                    help="first add this project's runs from before the ledger, from its logs and cards")
 
@@ -179,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.import_:
                 cfg = config.load(Path.cwd())
                 print(f"imported {events.import_project(cfg.project_root, cfg.data)} events from {cfg.project_root}")
-            return events.stats(args.project, args.since)
+            return events.stats(args.project, args.since, by=args.by)
         if args.cmd == "review":
             # the run's review profile, else the project's (`review_profile` in .roster.json: every
             # run's reviews on one profile), else the run's own profile

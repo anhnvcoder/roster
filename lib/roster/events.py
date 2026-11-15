@@ -162,7 +162,7 @@ def _rounds(card_path: Path, runs: int) -> list[dict]:
 
 # --- stats --------------------------------------------------------------------------------------
 
-def stats(project: Path | None = None, since: str | None = None, out=print) -> int:
+def stats(project: Path | None = None, since: str | None = None, out=print, by: str | None = None) -> int:
     events = [e for e in read() if (not project or e["project"] == str(project.resolve()))
               and (not since or str(e.get("ts") or "") >= since)]
     runs = [e for e in events if e["kind"] == "run"]
@@ -171,6 +171,8 @@ def stats(project: Path | None = None, since: str | None = None, out=print) -> i
             + "; `roster stats --import` adds a project's runs from before the ledger")
         return 0
     out(f"{len(runs)} runs from {min(e['ts'] for e in runs)[:10]} to {max(e['ts'] for e in runs)[:10]} ({path()})")
+    if by:
+        return _by(out, runs, by)
 
     out("\nby project")
     _table(out, ["project", "runs", "hours", "cost"], [
@@ -240,6 +242,31 @@ def stats(project: Path | None = None, since: str | None = None, out=print) -> i
     out(f"\nroster checks: {checks['OUTSIDE owns']} outside owns, {checks['HEAD MOVED']} HEAD moved, "
         f"{checks['REPOSITORY GONE']} repository gone · {accepted} accepted · {fixed} main-session fixes"
         f" · {outside} done outside roster")
+    return 0
+
+
+def _week(ts: str) -> str:
+    import datetime as dt
+    year, week, _ = dt.date.fromisoformat(ts[:10]).isocalendar()
+    return f"{year}-W{week:02d}"
+
+
+def _by(out, runs: list[dict], by: str) -> int:
+    """One line per run or per ISO week: what it ran, what it cost, how often a card's first review
+    approved it (the measure of how good the first try is)."""
+    key = (lambda e: f"{Path(e['project']).name}/{e['run']}") if by == "run" else (lambda e: _week(e["ts"]))
+    first = {}
+    for e in sorted(runs, key=lambda e: e["ts"]):
+        if e.get("role") == "reviewer" and e.get("verdict") and "final-review" not in e["card"]:
+            first.setdefault((e["project"], e["run"], re.sub(r"[.-]review(-[\w-]+)?$", "", e["card"])), e)
+    rows = []
+    for name, rs in sorted(_group(runs, key), key=lambda kv: min(e["ts"] for e in kv[1])):
+        cards = {(e["project"], e["run"], e["card"]) for e in rs if e.get("role") in ("dev", "tester")}
+        firsts = [f for f in first.values() if key(f) == name]
+        approved = sum(f["verdict"] == "approve" for f in firsts)
+        rows.append([name, len(cards), len(rs), f"{_hours(rs):.1f}", _money(rs),
+                     f"{approved}/{len(firsts)} ({100 * approved // len(firsts)}%)" if firsts else "-"])
+    _table(out, [by, "cards", "runs", "hours", "cost", "first review approved"], rows)
     return 0
 
 

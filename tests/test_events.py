@@ -104,6 +104,23 @@ class EventsTest(RunnerBase):
         self.assertRegex(out, r"claude-sub +senior +1 +0 \(0%\) +\$2\.00")
         self.assertRegex(out, r"claude-sub-lean +mid +1 +0 \(0%\) +\$1\.00")
 
+    def test_stats_by_run_and_week_tell_cost_and_first_review_approval(self):
+        def run(run_id, card, role, ts, cost, verdict=None):
+            events.record("run", self.w.project, run_id, card, role=role, status="done", seconds=600,
+                          cost=cost, ts=ts, **({"verdict": verdict} if verdict else {}))
+        run("r1", "A", "dev", "2026-11-02T01:00:00Z", 2.0)
+        run("r1", "A.review", "reviewer", "2026-11-02T02:00:00Z", 1.0, "changes-requested")
+        run("r1", "A", "dev", "2026-11-02T03:00:00Z", 1.0)
+        run("r1", "A.review", "reviewer", "2026-11-02T04:00:00Z", 1.0, "approve")  # not its first review
+        run("r2", "B", "dev", "2026-11-10T01:00:00Z", 1.0)
+        run("r2", "B.review", "reviewer", "2026-11-10T02:00:00Z", 0.5, "approve")
+        out = self.stats("--by", "run")[1]
+        self.assertRegex(out, r"/r1 +1 +4 +0\.7 +\$5\.00 +0/1 \(0%\)")
+        self.assertRegex(out, r"/r2 +1 +2 +0\.3 +\$1\.50 +1/1 \(100%\)")
+        out = self.stats("--by", "week")[1]
+        self.assertRegex(out, r"2026-W45 +1 +4 .* 0/1 \(0%\)")
+        self.assertRegex(out, r"2026-W46 +1 +2 .* 1/1 \(100%\)")
+
     def test_stats_without_runs_says_how_to_fill_the_ledger(self):
         code, out = self.stats()
         self.assertEqual(code, 0)
