@@ -13,6 +13,8 @@ trên ghế `final`).
 - Card judgment / security thêm vào sau khi advisor đã phản biện cũng bị từ chối cho tới khi một vòng
   advisor mới đọc nó. `roster review <lead>` chạy lại thì liệt kê plan hiện tại và đánh dấu card mới
   thêm hoặc đã đổi; vòng không có gì đổi thì chỉ kiểm lại các P0/P1 còn mở.
+  Card thêm sau khi run đã có final review (card vá theo finding) thì không cần: review judgment
+  của chính nó thay phần đó.
 - **Định nghĩa dùng chung:** công thức số liệu, ánh xạ field ↔ cột, hợp đồng giữa các card được lead
   ghi một lần ở mục `## Definitions` của card lead; card khác trỏ tới, không chép lại. Advisor đối
   chiếu mọi card với mục đó trong cùng một vòng và nêu hết chỗ lệch một lượt (định nghĩa chép ở nhiều card làm critique lặp

@@ -1045,6 +1045,19 @@ class PlanReviewTest(RunnerBase):
         code, _, err = self.run_card("done")
         self.assertEqual(code, 0, err)
 
+    def test_a_judgment_card_added_after_the_final_review_needs_no_more_critique(self):
+        self.plan()
+        from roster import review
+        lead = self.card.parent / "L-1.md"
+        self.card.unlink()
+        card.set_fields(review.plan_card(lead, card.read(lead)[0]), {"status": "done"})
+        (self.card.parent / "L-1.final-review.md").write_text(
+            "---\nid: L-1.final-review\nrole: reviewer\nstatus: done\nattempts: 1\nowns: []\n---\n"
+            "## Result\nVerdict: changes-requested\nP1 x\n")
+        self.card.write_text(CARD.format(attempts=0).replace("# T-1\n", "# T-1\nreview: judgment — auth\n"))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+
     def test_a_later_critique_round_reads_what_changed_since_the_last(self):
         self.plan()
         from roster import review

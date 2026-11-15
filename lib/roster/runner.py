@@ -465,7 +465,8 @@ def not_yet(card_path: Path) -> str | None:
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     """Why a dev or tester card of a run may not start yet: the run has a lead card whose plan
     calls for a critique (not a `small_plan`) and no advisor has finished one; or this card needs
-    a judgment review and was added after the critique, so no advisor has seen it."""
+    a judgment review and was added after the critique (and before any final review of the run), so no
+    advisor has seen it."""
     card_path = card_path.resolve()
     if run_paths(root, card_path, card_path.stem).run_id == "adhoc":
         return None
@@ -490,8 +491,12 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
             return (f"the plan of {lead.stem} has not been critiqued: run `roster review "
                     f"{rel(lead, root)}` first, or pass --skip-plan-review if the user said to skip it")
         critiques += [(lead, r) for r in done]
-    if mine and critiques and not any(f"/{card_path.name}`" in card.section(card.read(r)[1], "## Read first")
-                                      for _, r in critiques):
+    # a card added once the run had its final review fixes what that review found, and gets its own
+    # judgment review: a plan critique would only read it again, so it waits on none
+    finished = any(card.read(f)[0].get("status") == "done" for lead in leads
+                   for f in lead.parent.glob(f"{lead.stem}*final-review*.md"))
+    if mine and critiques and not finished and not any(f"/{card_path.name}`" in card.section(card.read(r)[1], "## Read first")
+                                                       for _, r in critiques):
         lead = critiques[0][0]
         return (f"{card_path.stem} needs a judgment review and was added after the plan of {lead.stem} "
                 f"was critiqued: run `roster review {rel(lead, root)}` again (the new round reads the "
