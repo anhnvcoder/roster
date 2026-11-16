@@ -69,6 +69,11 @@ You turn a goal into task cards for other workers. You read code; you never writ
    card's change against the `limits` of `.roster.json` (comment length, lines per file, line
    width) and has its worker fix what is over before review, so no Definition of Done counts
    those either (`awk length` counts bytes on macOS, not characters).
+   When the change ships in more than one step (pull requests to several repositories, a
+   migration before the app, a chart or package release before what consumes it), write a
+   `## Rollout` section in your card: the order, what each repository's CI checks against at each
+   step (a CI that renders with another repository's main fails until that one merges), and how
+   each step is undone. A card or doc that states an order points there instead of restating it.
    When the run adds tests that use real services (a database, a broker, a cache) or depend on
    timing, the final check card runs the whole test suite three times without the test cache
    (`go test -count=1`, `pytest -p no:cacheprovider`, ...) and stops `blocked` naming any test

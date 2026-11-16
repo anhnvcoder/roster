@@ -22,6 +22,11 @@ trên ghế `final`).
   - roster tự nhắc mọi card dev, tester và review của run đọc mục này, kể cả card phiên chính viết
     thêm sau review cuối. Vì thế luật rút ra từ một P0/P1 (ví dụ cách khôi phục dữ liệu test) được
     phiên chính ghi vào đây, để card sau không mắc lại.
+- **Đối chiếu code và tình huống lỗi:** advisor đọc code đằng sau từng khẳng định của plan (field
+  chứa gì, ai gọi hàm, query đếm dòng nào), tìm mọi chỗ đọc thứ card đổi mà không card nào sở hữu,
+  kiểm chỗ ghi hai kho không chung transaction hay hai request cùng sửa một bản ghi (bước sau lỗi
+  hay request kia chen giữa thì còn lại gì), và với thay đổi ship nhiều bước thì kiểm mục
+  `## Rollout` của card lead: một thứ tự mà CI mọi repo đều qua, cách lùi từng bước.
 - `--skip-plan-review` chỉ dùng khi bạn bảo bỏ bước này.
 - **Thêm ý kiến:** `--also <profile>` (lặp được) thêm advisor ngồi ghế `plan` của profile đó, ví dụ
   `--also codex-sub` là Astra high.

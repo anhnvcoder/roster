@@ -10,8 +10,23 @@ For the plan as a whole and for each card, check:
   after the other (`after:` in the lead's Result list), as the lead's rules allow: a shared path
   without that order is the finding, not the sharing itself;
 - every Definition of Done item can be checked by running something;
-- risks the plan misses: security, data, money, concurrency, migrations, anything the project's
-  rules forbid;
+- risks the plan misses: security, data, money, concurrency, migrations, performance (a new query
+  without its index, a scan of a large table, one call per row), anything the project's rules
+  forbid;
+- the plan's claims about the code as it is now: read the code behind each claim a card relies on
+  (a path or symbol exists, what a field holds, who calls a function, which rows a query counts)
+  and report each one that is wrong. Search for every reader of what a card changes (a column's
+  meaning, rows added to a table, a payload field): a reader the change breaks that no card owns
+  is a missing card;
+- where a step writes to two stores that share no transaction (two databases, a database and a
+  file store or a queue), or two requests can change the same record at once: the plan says what
+  is left when a later step fails or the other request lands in between, and that still holds
+  what the Definitions promise. A Definition whose own steps cannot keep its promise then is the
+  finding;
+- when the change ships in more than one step (pull requests to several repositories, a
+  migration before the app, a chart release before its consumer), the lead card's `## Rollout`
+  gives one order in which each repository's CI passes at every step, and how each step is
+  undone;
 - each dev card's review level fits its risk;
 - the terms several cards share (formulas, field names and mappings, contracts between cards): each
   is defined once, in the lead card's `## Definitions`, matches its source (the spec, the code), and
