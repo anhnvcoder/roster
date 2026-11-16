@@ -1304,6 +1304,15 @@ class ParallelTest(RunnerBase):
         self.assertEqual(codes, [0], lines)
         self.assertIn("owns ok (alongside T-1)", "\n".join(lines))
 
+    def test_a_main_session_fix_over_the_projects_limits_is_shown(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"limits": {"comment_chars": 20}}))
+        self.run_card("done")
+        (self.w.project / "src/a.py").write_text("# a comment far longer than twenty characters\n")
+        out = []
+        self.assertEqual(runner.fixed(config.load(self.w.project), self.card, "P2 wording", out=out.append), 0)
+        self.assertIn("T-1: 1 over the project's limits; no worker fixes them now, so fix them yourself:", out)
+        self.assertTrue(any("src/a.py:1: comment line of" in line for line in out), out)
+
     def test_a_card_that_ended_between_the_main_sessions_fix_and_roster_fixed_gets_its_status_back(self):
         self.run_card("done")
         other = self.card.with_name("P-2.md")

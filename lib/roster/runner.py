@@ -586,7 +586,19 @@ def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
     card.set_section(card_path, heading, f"{done}\n- {now} {what}".strip(), before="## Result")
     events.record("fixed", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid, what=what)
     out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else ""))
+    over_limits(cfg, card_path, cid, out)
     return 0
+
+
+def over_limits(cfg: Config, card_path: Path, cid: str, out) -> None:
+    """A change that no run of roster measured (a main-session fix, an accepted card) is counted
+    against the project's limits here, so the main session sees what is over before the final review."""
+    from . import limits  # imported here: limits uses this module's helpers
+    found = limits.check(cfg, card_path)
+    if found:
+        out(f"{cid}: {len(found)} over the project's limits; no worker fixes them now, so fix them yourself:")
+        for f in found:
+            out(f"  - {f}")
 
 
 OUTSIDE = "## Done outside roster"
@@ -745,6 +757,8 @@ def accept(cfg: Config, card_path: Path, why: str, out=print) -> int:
     events.record("accept", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid,
                   status=said.group(1), why=why)
     out(f"{cid} → {said.group(1)} (its worker's status) · attempts {fields.get('attempts', attempts_of(meta))}")
+    if said.group(1) == "done" and meta.get("role") == "dev":
+        over_limits(cfg, card_path, cid, out)
     return 0
 
 
