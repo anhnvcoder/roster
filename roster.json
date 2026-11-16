@@ -182,7 +182,6 @@
         "final": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"}
       },
       "fallback": {"flash": ["argon"]}
-    },
-    "claude-sub-lean": {"extends": "claude-sub"}
+    }
   }
 }
