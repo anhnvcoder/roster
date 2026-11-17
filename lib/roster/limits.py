@@ -105,10 +105,8 @@ def _unwrapped(path: str, text: list[str]) -> set[int]:
     return out
 
 
-def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[set[int], int]]:
-    """{path from root: (line numbers the change added, the file's line count before)} between the
-    card's two trees, under its owned paths."""
-    out = {}
+def _repos(root: Path, owns: list[str], base: str, head: str):
+    """(repository relative to the root, its path, tree before, tree after, the owned paths in it)."""
     before, after = runner.tree_pairs(base), runner.tree_pairs(head)
     for where, start in before.items():
         if where not in after:
@@ -116,9 +114,40 @@ def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[
         repo = root / where
         paths = [p for p in (os.path.relpath(root / o.removeprefix("./"), repo) for o in owns)
                  if not p.startswith("..")]
-        if not paths:
-            continue
-        diff = subprocess.run(["git", "diff", "-U0", "--no-color", "--no-renames", start, after[where], "--", *paths],
+        if paths:
+            yield where, repo, start, after[where], paths
+
+
+SCRIPTS = (".sh", ".bash", ".zsh", ".py", ".rb", ".pl")
+
+
+def not_executable(root: Path, owns: list[str], base: str, head: str) -> list[str]:
+    """Each file the change added that starts with `#!` but is not executable: a worker's file tool
+    writes mode 644, and a README that runs `scripts/x.sh` then fails on every fresh clone."""
+    found = []
+    for where, repo, start, end, paths in _repos(root, owns, base, head):
+        new = subprocess.run(["git", "diff", "--name-only", "--no-renames", "--diff-filter=A", start, end, "--",
+                              *paths], cwd=repo, capture_output=True, text=True, errors="replace")
+        for name in new.stdout.splitlines() if new.returncode == 0 else []:
+            if "." in os.path.basename(name) and not name.endswith(SCRIPTS):
+                continue  # a template (user-data.sh.tftpl) or data the shebang only travels in
+            entry = subprocess.run(["git", "ls-tree", end, "--", name], cwd=repo, capture_output=True, text=True)
+            mode, _, blob = entry.stdout.split("\t")[0].partition(" blob ")
+            if mode != "100644":
+                continue
+            text = subprocess.run(["git", "cat-file", "-p", blob], cwd=repo, capture_output=True)
+            if text.stdout.startswith(b"#!"):
+                found.append(f"{os.path.normpath(os.path.join(where, name))}:1: starts with `#!` but is not "
+                             "executable (mode 644): `chmod +x` it, or drop the `#!` line if it is only sourced")
+    return found
+
+
+def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[set[int], int]]:
+    """{path from root: (line numbers the change added, the file's line count before)} between the
+    card's two trees, under its owned paths."""
+    out = {}
+    for where, repo, start, end, paths in _repos(root, owns, base, head):
+        diff = subprocess.run(["git", "diff", "-U0", "--no-color", "--no-renames", start, end, "--", *paths],
                               cwd=repo, capture_output=True, text=True, errors="replace")
         if diff.returncode != 0:
             continue
@@ -196,11 +225,11 @@ def _pattern(path: str, patterns: dict) -> str:
 
 
 def check(cfg, card_path: Path) -> list[str]:
-    """Where a dev card's finished change goes over the project's limits ([] when it names none,
-    or the card has no trees to measure between)."""
+    """Where a dev card's finished change goes over the project's limits, and the scripts it added
+    that cannot run ([] when the card has no trees to measure between)."""
     limits = cfg.data.get("limits")
     meta, _ = card.read(card_path)
-    if not limits or not meta.get("base_tree") or not meta.get("head_tree"):
+    if not meta.get("base_tree") or not meta.get("head_tree"):
         return []
-    return over(limits, cfg.project_root,
-                added(cfg.project_root, meta.get("owns") or [], str(meta["base_tree"]), str(meta["head_tree"])))
+    trees = (cfg.project_root, meta.get("owns") or [], str(meta["base_tree"]), str(meta["head_tree"]))
+    return (over(limits, cfg.project_root, added(*trees)) if limits else []) + not_executable(*trees)

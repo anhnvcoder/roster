@@ -1313,6 +1313,20 @@ class ParallelTest(RunnerBase):
         self.assertIn("T-1: 1 over the project's limits; no worker fixes them now, so fix them yourself:", out)
         self.assertTrue(any("src/a.py:1: comment line of" in line for line in out), out)
 
+    def test_a_script_added_without_its_executable_bit_is_shown_without_any_limits(self):
+        self.run_card("done")
+        (self.w.project / "src/run.sh").write_text("#!/bin/sh\necho run\n")
+        (self.w.project / "src/lib.sh").write_text("echo sourced\n")
+        (self.w.project / "src/user-data.sh.tftpl").write_text("#!/bin/sh\necho ${x}\n")
+        ok = self.w.project / "src/ok.sh"
+        ok.write_text("#!/bin/sh\necho ok\n")
+        ok.chmod(0o755)
+        out = []
+        self.assertEqual(runner.fixed(config.load(self.w.project), self.card, "P1 scripts", out=out.append), 0)
+        self.assertIn("T-1: 1 over the project's limits; no worker fixes them now, so fix them yourself:", out)
+        self.assertTrue(any(line.startswith("  - src/run.sh:1: starts with `#!` but is not executable")
+                            for line in out), out)
+
     def test_a_card_that_ended_between_the_main_sessions_fix_and_roster_fixed_gets_its_status_back(self):
         self.run_card("done")
         other = self.card.with_name("P-2.md")

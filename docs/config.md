@@ -124,4 +124,7 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
 - Card dev xong mà vượt: roster ghi danh sách vào mục `## Over the project's limits` của card và cho
   đúng worker đó chạy thêm một lần chỉ để sửa các dòng ấy. Lần này không tính là vòng sửa. Còn vượt
   sau lần đó thì để review xử lý (dòng kết quả ghi `still over limits`).
+- Không cần `limits`, roster vẫn bắt file card thêm mới bắt đầu bằng `#!` mà mode 644 (công cụ ghi file
+  của worker không đặt bit chạy, README gọi `scripts/x.sh` thì hỏng ở mọi clone mới): vào cùng danh
+  sách, worker `chmod +x` (hoặc bỏ dòng `#!` nếu file chỉ để source).
 
