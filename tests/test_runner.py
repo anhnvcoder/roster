@@ -1209,6 +1209,14 @@ class OwnsTest(unittest.TestCase):
         self.assertEqual(runner.changed_outside(before, after, ["c"], "card.md"), ["a"])
         self.assertIsNone(runner.changed_outside(None, after, [], "card.md"))
 
+    def test_an_owned_path_written_absolute_covers_a_file_outside_the_project(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "labs" / "app"
+            root.mkdir(parents=True)
+            after = {"../../tools/kit/README.md": "1", "../../tools/kit/lib/a.py": "1", "../../tools/x.md": "1"}
+            owns = [f"{tmp}/tools/kit/README.md", f"{tmp}/tools/kit/lib/"]
+            self.assertEqual(runner.changed_outside({}, after, owns, "card.md", root), ["../../tools/x.md"])
+
     def test_a_file_that_only_changed_git_status_is_not_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

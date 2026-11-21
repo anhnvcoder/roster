@@ -1599,6 +1599,10 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
         changed = {p for p in changed
                    if not (p in before and (p not in after or _kind(after[p]) != _kind(before[p]))
                            and _fingerprint_like(root / p, before[p]) == before[p])}
+        # an owned path written absolute (a repository outside the project) is matched the way
+        # the snapshot names it: relative to the project
+        owns = [os.path.relpath(o, root) + ("/" if o.endswith("/") else "") if os.path.isabs(o) else o
+                for o in owns]
         # a file that lay in a directory git ignored when the run began and was last written
         # before it, shown now because an ignore rule changed (a card fixed `.gitignore`), is
         # not a change either
