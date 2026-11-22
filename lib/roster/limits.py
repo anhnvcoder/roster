@@ -32,14 +32,14 @@ from pathlib import Path
 from . import card, runner
 
 MARKERS = {"#": (".sh", ".bash", ".zsh", ".py", ".rb", ".yaml", ".yml", ".tf", ".tfvars", ".hcl", ".toml",
-                 ".rego", ".conf", ".mk", ".env", ".example", "Makefile", "Dockerfile", ".gotmpl",
+                 ".rego", ".conf", ".mk", ".env", ".example", "Makefile", "Dockerfile", ".gotmpl", ".d2",
                  "CODEOWNERS", ".gitignore", ".dockerignore", ".gitattributes", ".editorconfig"),
            "//": (".go", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".java", ".kt", ".swift", ".rs",
                   ".c", ".h", ".cc", ".cpp", ".proto", ".tf", ".hcl", ".scss"),
            "--": (".sql", ".lua")}
 # the language of a fenced code block in Markdown, mapped to its comment marker
 FENCED = {**dict.fromkeys(("bash", "sh", "shell", "zsh", "console", "python", "py", "yaml", "yml", "hcl",
-                           "terraform", "tf", "toml", "dockerfile", "make", "makefile", "rego", "ruby"), "#"),
+                           "terraform", "tf", "toml", "dockerfile", "make", "makefile", "rego", "ruby", "d2"), "#"),
           **dict.fromkeys(("go", "js", "javascript", "ts", "typescript", "tsx", "jsx", "java", "rust", "c", "cpp",
                            "proto", "kotlin", "swift"), "//"),
           **dict.fromkeys(("sql", "lua"), "--")}
