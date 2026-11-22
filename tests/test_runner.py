@@ -394,6 +394,7 @@ class RunnerTest(RunnerBase):
         self.assertIn("- src/a.py:1: comment block of 4 lines (lines 1–4), over 3", body)
         self.assertIn("- src/a.py:4: comment line of 132 characters, over 120", body)
         self.assertIn("never by joining lines", body)  # a line cap met by joining lines is no fix
+        self.assertIn("a list item stays one item", body)  # a rewrapped paragraph swallowed list items
         self.assertEqual((self.w.project / "src" / "a.py").read_text(), "# one\n# two\nx = 1\nx = 1\n")
 
     def test_a_change_still_over_the_limits_after_its_second_try_goes_to_review(self):
