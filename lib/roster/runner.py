@@ -397,6 +397,7 @@ def gate_of(body: str) -> str | None:
 
 PLANNED_ROLES = ("dev", "tester")
 REVIEW_ROLES = ("reviewer", "advisor")
+CARD_ROLES = ("lead", *REVIEW_ROLES)  # roles that write cards, never the project's files
 LEAD_DECISION = card.LEAD_DECISION
 
 
@@ -1250,6 +1251,13 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                  and not Path(p).name.startswith(".env")]
     if generated:
         outside = [p for p in outside if p not in generated]
+    # a lead, advisor or reviewer writes cards only, and the cards it writes may quote `.env` in the
+    # command that writes them; a dotenv changing under it is someone's edit (a variable the user
+    # added), noted for the main session to check rather than failing the card
+    settings = [p for p in outside or [] if job.role in CARD_ROLES and Path(p).name.startswith(".env")
+                and "stat" in (_kind(before.get(p, "-")), _kind(after.get(p, "-")))]
+    if settings:
+        outside = [p for p in outside if p not in settings]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -1264,6 +1272,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                       + ", ".join(f"{p} ({Path(e['card']).stem})" for p, e in claimed.items()))
     if generated:
         owns_note += f" · ignored files changed (tool output, never committed): {few(generated)}"
+    if settings:
+        owns_note += f" · a dotenv changed while a card-writing role ran (check who changed it): {', '.join(settings)}"
     if beside:
         owns_note += (" · an ignored file changed while a card alongside worked in its repository, never named "
                       f"by this worker: {', '.join(beside)}")

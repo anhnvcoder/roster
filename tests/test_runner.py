@@ -764,6 +764,17 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns: .env", out)
 
+    def test_a_dotenv_changed_under_a_lead_is_noted_not_failed(self):
+        # a lead writes cards only; its cards may quote `.env` in a command it writes them with
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "dotenv"}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["run", "lead", str(self.card)])
+        self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+        self.assertIn("owns ok · a dotenv changed while a card-writing role ran (check who changed it): .env",
+                      out.getvalue())
+
     def test_a_tester_that_found_failing_cases_is_done_with_its_gate(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: tester"))
         data = json.loads(self.w.global_path.read_text())

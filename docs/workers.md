@@ -51,7 +51,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 
 - **File sửa ngoài `owns`** (kể cả file bị ignore như `.env`) → card `failed`, với các ngoại lệ:
   - file bị ignore mà công cụ build ghi lại (`*.tsbuildinfo`, `.terraform.lock.hcl` của module, cache)
-    chỉ được ghi chú, không fail; riêng file dotenv (`.env*`) vẫn fail;
+    chỉ được ghi chú, không fail; riêng file dotenv (`.env*`) vẫn fail, trừ khi card là lead, advisor
+    hay reviewer (chỉ ghi card; card nó viết hay nhắc `.env`): khi đó ghi chú để phiên chính xem ai sửa;
   - đường dẫn trong `shared` của `.roster.json` (phiên khác hay bạn cũng sửa) chỉ tính cho worker khi
     chính lệnh của nó nhắc tới.
   - file nằm trong thư mục bị ignore lúc card bắt đầu, ghi từ trước lúc đó, giờ hiện ra vì luật ignore
