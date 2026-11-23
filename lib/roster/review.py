@@ -27,7 +27,7 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
-from . import card, config, runner
+from . import active, card, config, runner
 from .config import Config, ConfigError
 
 LEVELS = ("judgment", "pattern")
@@ -116,11 +116,18 @@ def _result_of(body: str) -> str:
 def _new_round(path: Path) -> Path:
     """Another round on an existing review card: the last verdict moves under "## Previous
     review" and Result is empty again, so this round's verdict is written on its own."""
-    previous = _result_of(card.read(path)[1])
+    meta, body = card.read(path)
+    previous = _result_of(body)
     if previous:
         card.set_section(path, "## Previous review", previous, before="## Result")
         card.set_section(path, "## Result", PLACEHOLDER)
-    card.set_fields(path, {"status": "todo"})
+    fields = {"status": "todo"}
+    root = path.parents[4]  # <root>/.roster/runs/<run>/cards/<card>.md
+    if meta.get("status") == "doing" and not active.running(root, path.relative_to(root).as_posix()):
+        # the last round was cut off (quota, login, outage, killed) before it gave a verdict: the
+        # attempt it counted is no round, as for any card left doing (runner.prepare)
+        fields["attempts"] = max(runner.attempts_of(meta) - 1, 0)
+    card.set_fields(path, fields)
     return path
 
 

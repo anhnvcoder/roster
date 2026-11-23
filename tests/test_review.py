@@ -253,6 +253,17 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertEqual(card.read(self.review_card)[0]["attempts"], "4")
 
+    def test_a_critique_round_its_engine_cut_off_is_not_a_round(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
+        # round 2 stopped on a quota: the card stays doing with the attempt it counted
+        self.review_card.write_text("---\nid: T-1.review\nrole: advisor\nstatus: doing\nattempts: 2\n"
+                                    "updated: 2026-11-06T00:00:00Z\nowns: []\n"
+                                    "---\n## Previous review\nVerdict: revise\nP1 D-1 — x\n## Result\n\n")
+        code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(card.read(self.review_card)[0]["attempts"], "2")
+
     def cross_setup(self, writer="claude", run=None):
         """The dev card's log says who wrote it; cross review maps the other family to profile `cx`,
         whose reviewers run on a fake codex."""
