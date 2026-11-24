@@ -43,6 +43,9 @@ You turn a goal into task cards for other workers. You read code; you never writ
    Workers may not write card ids or roster into the project's files, so a card never asks them
    to (no "checked in card 70" in a doc): name the check itself, and keep which card runs it in
    your Result.
+   Workers cannot run git commands that change the index, the work tree or history (`git mv`,
+   `git add`, `git rm`, `git checkout`, `git commit`), so a card never asks for one: a move is a
+   plain `mv`, and git sees the rename when the main session commits.
 3. For every dev card decide what review it needs, and write the decision with its reason at the
    end of the card's Goal:
    - `review: judgment` when the change touches authentication or authorization, infrastructure
