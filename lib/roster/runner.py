@@ -1445,8 +1445,23 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                       start=begun, status=status, attempts=attempts_of(card.read(job.card_path)[0]),
                       seconds=round(seconds), cost=output.cost_usd, tokens=output.tokens, owns=owns_note,
                       reply=reply, fallbacks=len(hops),
+                      **({"why": blocked_why(output.reply, job.card_path)} if status == "blocked" else {}),
                       **(events.review_of(job.card_path) if job.role in events.REVIEWING else {}))
     return Outcome(job, r, status, proc.returncode, reply, owns_note, seconds, output, hops, stopped)
+
+
+def blocked_why(reply: str, card_path: Path) -> str:
+    """Why a worker stopped blocked, for the ledger: its STATUS line, else the first line of the
+    card's "## Blockers / Questions"."""
+    said = re.search(r"STATUS:\s*blocked\W*(.+)", reply or "")
+    if said and said.group(1).strip():
+        return said.group(1).strip()[:200]
+    try:
+        text = card.section(card.read(card_path)[1], "## Blockers / Questions")
+    except card.CardError:
+        return ""
+    lines = [ln.strip(" -*") for ln in text.splitlines() if ln.strip() and not ln.strip().startswith("<!--")]
+    return lines[0][:200] if lines else ""
 
 
 def _toplevel(path: Path) -> Path | None:

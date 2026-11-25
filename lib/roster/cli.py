@@ -189,7 +189,11 @@ def main(argv: list[str] | None = None) -> int:
             if args.import_:
                 cfg = config.load(Path.cwd())
                 print(f"imported {events.import_project(cfg.project_root, cfg.data)} events from {cfg.project_root}")
-            return events.stats(args.project, args.since, by=args.by)
+            try:
+                prices = config.load(Path.cwd()).data.get("prices")
+            except ConfigError:
+                prices = None
+            return events.stats(args.project, args.since, by=args.by, prices=prices)
         if args.cmd == "review":
             # the run's review profile, else the project's (`review_profile` in .roster.json: every
             # run's reviews on one profile), else the run's own profile

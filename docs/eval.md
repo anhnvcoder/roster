@@ -19,6 +19,9 @@
 - `roster stats [--project <root>] [--since YYYY-MM-DD]`: giờ và chi phí theo dự án, theo vai và ghế,
   review bắt được gì theo loại, gate p so với kết quả review, card dev/tester theo ghế đầu tiên (mỗi
   profile) và bao nhiêu phải quay lại sửa, số lần roster báo và phiên chính tự sửa.
+- Lượt `blocked` ghi lý do (`why`, dòng STATUS của worker); `roster stats` gom theo loại (chờ việc
+  ngoài, câu hỏi, quyền truy cập, môi trường, phụ thuộc card khác) để biết nên sửa prompt lead hay
+  bổ sung tài nguyên. Chi phí ước lượng từ token: `prices` ([cấu hình](config.md)).
 - `roster stats --by run` / `--by week` (cùng `--project`, `--since`): mỗi run hay mỗi tuần một dòng: số card,
   lượt chạy, giờ, chi phí, và tỉ lệ card được approve ngay review đầu (thước đo chất lượng lần làm đầu).
 - So cách mô tả ghế: profile nào có `staffing.choices` riêng thì Jev đọc mô

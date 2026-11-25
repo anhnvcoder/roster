@@ -41,6 +41,30 @@ class EventsTest(RunnerBase):
         self.assertEqual(events.findings("Verdict: changes-requested\nP1 a.go:3 — x\n- P2 b.go:1 — y\nP2 c\n"),
                          {"verdict": "changes-requested", "p0": 0, "p1": 1, "p2": 2})
 
+    def test_a_blocked_run_records_why_and_stats_group_the_reasons(self):
+        self.run_card("blocked")  # STATUS: blocked — x
+        e = self.ledger("run")[-1]
+        self.assertEqual((e["status"], e["why"]), ("blocked", "x"))
+        self.assertEqual(events.blocked_kind("waiting on CI run 42"), "waiting")
+        self.assertEqual(events.blocked_kind("which table should the job read?"), "question")
+        self.assertEqual(events.blocked_kind("the cluster svp is not running"), "environment")
+        self.assertEqual(events.blocked_kind(None), "unknown")
+        _, text = self.stats()
+        self.assertIn("blocked runs, by why", text)
+        self.assertRegex(text, r"other\s+1\s+\S+\s+x")
+
+    def test_a_run_without_a_cost_gets_one_from_its_tokens_when_prices_name_it(self):
+        runs = [{"provider": "codex-sub", "model": "sol", "cost": None,
+                 "tokens": {"input": 3_000_000, "cache_read": 2_000_000, "output": 100_000}},
+                {"provider": "codex-sub", "model": "luna", "cost": None, "tokens": {"input": 5}},
+                {"provider": "max", "model": "opus", "cost": 2.0, "tokens": {"input": 1}}]
+        events.estimate(runs, {"codex-sub/sol": {"input": 1.0, "output": 10.0, "cache_read": 0.1}})
+        self.assertAlmostEqual(runs[0]["cost"], 1.0 + 1.0 + 0.2)
+        self.assertTrue(runs[0]["estimated"])
+        self.assertIsNone(runs[1]["cost"])  # no price for luna: still unpriced
+        self.assertEqual(runs[2]["cost"], 2.0)  # an engine's own cost is kept
+        self.assertEqual(events._money(runs), "$4.20 (~$2.20 from tokens) (+1 unpriced)")
+
     def test_accept_and_fixed_are_recorded(self):
         self.run_card("done")
         with contextlib.redirect_stdout(io.StringIO()):

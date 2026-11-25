@@ -9,7 +9,7 @@ Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `ca
 - run: role, engine, provider, model, effort, profile, tier, staffing, start, status, attempts,
   seconds, cost (null when the engine gives none), tokens, owns, reply, fallbacks; a reviewer's
   or advisor's run adds verdict and p0, p1, p2 (the findings in its Result), and labels
-  ({"P1:concurrency": 2, …}: the kind each finding names)
+  ({"P1:concurrency": 2, …}: the kind each finding names); a blocked run adds why (its STATUS line)
 - gate: level, p, on
 - accept: status, why
 - fixed: what
@@ -171,9 +171,26 @@ def _rounds(card_path: Path, runs: int) -> list[dict]:
 
 # --- stats --------------------------------------------------------------------------------------
 
-def stats(project: Path | None = None, since: str | None = None, out=print, by: str | None = None) -> int:
+def estimate(events: list[dict], prices: dict | None) -> None:
+    """A run whose engine gives no cost (Codex) gets one from its tokens when `prices` in roster.json
+    names its `provider/model` (USD per million tokens of `input`, `output`, `cache_read`); it is
+    marked `estimated`. Input counts the tokens not read from cache."""
+    for e in events:
+        tokens = e.get("tokens")
+        price = (prices or {}).get(f"{e.get('provider')}/{e.get('model')}")
+        if e.get("cost") is not None or not price or not isinstance(tokens, dict):
+            continue
+        fresh = max(0, (tokens.get("input") or 0) - (tokens.get("cache_read") or 0))
+        e["cost"] = (fresh * price.get("input", 0) + (tokens.get("output") or 0) * price.get("output", 0)
+                     + (tokens.get("cache_read") or 0) * price.get("cache_read", 0)) / 1e6
+        e["estimated"] = True
+
+
+def stats(project: Path | None = None, since: str | None = None, out=print, by: str | None = None,
+          prices: dict | None = None) -> int:
     events = [e for e in read() if (not project or e["project"] == str(project.resolve()))
               and (not since or str(e.get("ts") or "") >= since)]
+    estimate(events, prices)
     runs = [e for e in events if e["kind"] == "run"]
     if not runs:
         out(f"no runs in {path()}" + (" for that project" if project else "")
@@ -196,6 +213,15 @@ def stats(project: Path | None = None, since: str | None = None, out=print, by: 
                      sum(e.get("status") == "blocked" for e in rs), sum(e.get("status") == "failed" for e in rs),
                      f"{_hours(rs) * 60 / len(rs):.1f}", _money(rs)])
     _table(out, ["role", "seat", "runs", "done", "blocked", "failed", "avg min", "cost"], rows)
+
+    stuck = [e for e in runs if e.get("status") == "blocked"]
+    if stuck:
+        out("\nblocked runs, by why (from the worker's STATUS line; runs before this was kept have none)")
+        rows = []
+        for why, rs in sorted(_group(stuck, lambda e: blocked_kind(e.get("why"))), key=lambda kv: -len(kv[1])):
+            example = next((e["why"] for e in reversed(rs) if e.get("why")), "")
+            rows.append([why, len(rs), f"{_hours(rs) * 60 / len(rs):.1f}", example[:70]])
+        _table(out, ["why", "runs", "avg min", "latest"], rows)
 
     reviews = [e for e in runs if e.get("role") in REVIEWING and e.get("verdict")]
     if reviews:
@@ -254,6 +280,23 @@ def stats(project: Path | None = None, since: str | None = None, out=print, by: 
     return 0
 
 
+BLOCKED_KINDS = [
+    ("waiting", r"waiting on|wait for|ci run|pipeline|deploy"),
+    ("question", r"\?|which|decide|confirm|ask|unclear|ambigu"),
+    ("access", r"denied|refused|not allowed|permission|hook|guard|login|credential|key not set"),
+    ("environment", r"not running|cannot reach|can't reach|connection|docker|cluster|port|network|timeout|"
+                    r"no such|not installed|missing tool"),
+    ("depends", r"depends on|needs card|after card|not done yet|blocked by"),
+]
+
+
+def blocked_kind(why) -> str:
+    if not why:
+        return "unknown"
+    low = str(why).lower()
+    return next((k for k, words in BLOCKED_KINDS if re.search(words, low)), "other")
+
+
 def _week(ts: str) -> str:
     import datetime as dt
     year, week, _ = dt.date.fromisoformat(ts[:10]).isocalendar()
@@ -305,7 +348,9 @@ def _hours(events: list[dict]) -> float:
 
 def _money(events: list[dict]) -> str:
     priced = [e["cost"] for e in events if e.get("cost") is not None]
-    return f"${sum(priced):.2f}" + (f" (+{len(events) - len(priced)} unpriced)" if len(priced) < len(events) else "")
+    guessed = sum(e["cost"] for e in events if e.get("estimated"))
+    return (f"${sum(priced):.2f}" + (f" (~${guessed:.2f} from tokens)" if guessed else "")
+            + (f" (+{len(events) - len(priced)} unpriced)" if len(priced) < len(events) else ""))
 
 
 def _table(out, head: list[str], rows: list[list]) -> None:
