@@ -70,7 +70,9 @@ Ví dụ Fable 5.5 hay Opus 6 ra mắt. Ghế chỉ tham chiếu alias (`fable`,
 3. `roster eval <role> --model <alias>` so với model đang ngồi ghế; `roster eval gate` nếu đổi Jev.
 4. Đọc hướng dẫn của hãng rồi quyết định ghế. Ví dụ Fable mới mạnh hơn hẳn Opus thì có thể dời
    `staff` hoặc `lead` sang Fable; xem lại `model_guards` nếu bộ lọc của model mới thay đổi.
-5. Commit; `roster doctor` in lại bảng ghế.
+5. Model mà engine không báo giá (Codex): thêm giá thật vào `prices` của `roster.json` nếu muốn
+   `stats` và `budget` của run tính được tiền ([cấu hình](config.md)).
+6. Commit; `roster doctor` in lại bảng ghế.
 
 Model đang ghim id cụ thể (`claude-opus-5-5`, `gpt-6.1-sol`, …) chứ không dùng tên tự cập nhật, để
 model không đổi ngầm và kết quả eval còn so sánh được.

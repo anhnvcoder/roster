@@ -22,6 +22,8 @@
 - Lượt `blocked` ghi lý do (`why`, dòng STATUS của worker); `roster stats` gom theo loại (chờ việc
   ngoài, câu hỏi, quyền truy cập, môi trường, phụ thuộc card khác) để biết nên sửa prompt lead hay
   bổ sung tài nguyên. Chi phí ước lượng từ token: `prices` ([cấu hình](config.md)).
+- `roster lessons` và `roster retro <run>` đọc finding của các card review (theo loại) cộng lần phiên
+  chính sửa tay, để biết lỗi nào lặp lại và nên thành check ([review](review.md#loại-finding-và-roster-lessons)).
 - `roster stats --by run` / `--by week` (cùng `--project`, `--since`): mỗi run hay mỗi tuần một dòng: số card,
   lượt chạy, giờ, chi phí, và tỉ lệ card được approve ngay review đầu (thước đo chất lượng lần làm đầu).
 - So cách mô tả ghế: profile nào có `staffing.choices` riêng thì Jev đọc mô

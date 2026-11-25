@@ -45,6 +45,7 @@ Bạn: "dùng roster cho …"
  │
  ▼
 ⑧ báo cáo            roster status: ai làm, hạng, review, thời gian, chi phí, P2 còn lại → bạn quyết commit
+                     roster retro: lỗi nào đã gặp ở run trước → đề xuất check thay vì thêm luật
 ```
 
 - Mặc định là cột `claude-sub`. Cột `codex-sub` áp dụng khi run dùng profile đó (`run.json` hoặc

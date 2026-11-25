@@ -82,6 +82,11 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   `## Upstream changes` vào card (repo, hai HEAD, các file) và dặn reviewer bỏ phần đó ra. Trước khi
   chạy, `roster run` cảnh báo khi repo đang dở merge/rebase/cherry-pick hoặc thua upstream (theo lần
   fetch gần nhất). Quy định cho phiên chính: chỉ `pull`/`merge`/`rebase` giữa các card.
+- **Giới hạn, check của project, bằng chứng** (card dev `done`): phần card thêm vượt `limits`, một
+  `checks` của project fail, script trong `evidence/<card>/` không dừng ở lỗi đầu tiên, hay thư mục
+  bằng chứng card sở hữu còn trống → roster ghi danh sách vào mục `## Over the project's limits` và cho
+  đúng worker đó chạy thêm một lần chỉ để sửa (không tính vòng sửa); còn lại thì để review
+  ([cấu hình](config.md#check-của-project), [ADR-0001](adr/0001-code-checks-before-model-review.md)).
 - **Báo nhầm:** phiên chính xác nhận không phải lỗi của worker (bạn tự sửa file đó, một phiên khác) thì
   `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần dừng `blocked` khi đó không
   tính là vòng sửa.
@@ -107,5 +112,6 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   gọi từ bên trong; đầu `session.md` cũng dặn worker bỏ qua file đó.
 - **Luật của project thắng:** worker coi CLAUDE.md, AGENTS.md và các file luật chúng trỏ tới là chỉ thị
   cao hơn prompt vai, và dừng `blocked` nếu card đòi điều luật cấm.
-- **Ngân sách:** provider có thể đặt `max_budget_usd`; hiện không đặt, vì cắt ngang lúc đang chạy tốn
-  hơn là tiết kiệm.
+- **Ngân sách:** provider có thể đặt `max_budget_usd` cho một lượt; hiện không đặt, vì cắt ngang lúc
+  đang chạy tốn hơn là tiết kiệm. Trần cho cả run là `budget` trong `run.json`: roster kiểm trước mỗi
+  lượt, không cắt lượt đang chạy ([ADR-0003](adr/0003-run-budget.md)).

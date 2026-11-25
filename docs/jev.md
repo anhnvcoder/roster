@@ -27,6 +27,9 @@ phần nghìn xu mỗi lần.
 
 - Không có `OPENROUTER_API_KEY`, hoặc project không cho `openrouter-decisions`: roster bỏ qua Jev.
   Card chạy ở ghế mặc định của vai, mức review theo dòng `review:` trong card.
+- Jev trả lỗi (hết credit, endpoint từ chối): roster vẫn chạy, ghi `no Jev: <lỗi>` vào dòng staffing
+  của card, và hạng, mức review đi theo luật như khi không có Jev. `roster doctor` hỏi Jev một câu thật
+  (vài phần nghìn cent) nên báo `✗` ngay, không chỉ xem model có trong danh sách.
 - Không gửi file ngoài `owns`, không gửi biến môi trường.
 - Gate không lọc nội dung diff: file chứa secret mà card sửa sẽ đi cùng diff.
 

@@ -17,4 +17,7 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   them checks the whole suite.
 - Done means every Definition of Done item holds and the tests you ran pass. In "## Result" list
   each DoD item with how you checked it (command and outcome). If you could not run a check, say
-  so; never report a check you did not run.
+  so; never report a check you did not run. When your card owns an evidence folder
+  (`.roster/runs/<run>/evidence/<card id>/`), save the proof there (the commands with their output,
+  screenshots, the check script and its run) and name the files in Result: the reviewer reads them
+  first, and roster sends an empty folder back.

@@ -23,6 +23,7 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
 | `cards/<id>.review.md` | card review hoặc phản biện của nó |
 | `prompts/<id>.md` | prompt vai + luật chung đã ghép, gửi cho worker |
 | `logs/<id>.log` | mọi lần chạy, nối vào nhau |
+| `evidence/<id>/` | bằng chứng của card khi lead giao thư mục này trong `owns`: lệnh đã chạy và output, ảnh, script kiểm; reviewer đọc nó trước diff |
 | `run.json` | cấu hình riêng của run ([cấu hình](config.md)) |
 | `README.md` | do roster viết lại sau mỗi `run`/`review`/`status`: mọi card theo thứ tự kèm link, trạng thái, ai làm, kết luận review, thời gian, chi phí, tổng, và lời nhắc (thiếu review cuối, card chưa review, file bị sửa ngoài card). Không sửa tay |
 
@@ -64,6 +65,11 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
     `done`, chạy lại để đọc kết quả CI thì không tính;
   - chạy lại card đã `done` khi chưa review nào đòi sửa (kiểm lại, nhận câu trả lời cho câu hỏi của nó,
     card tester kiểm lại sau Gate FAIL).
+- **Kiểm plan trước critique:** thứ tự `after:` (hai card chồng `owns`, final check, vòng lặp) và chữ
+  của từng card (thiếu Goal/DoD, DoD grep cả `git diff`, `plan_rules` của project, chép lại
+  `## Definitions`) vào card critique thành finding ([workers](workers.md)).
+- **Kiểm sau lượt chạy của card dev:** `limits`, `checks` của project, script và thư mục bằng chứng;
+  lỗi ghi vào `## Over the project's limits`, đúng worker sửa một lần, không tính vòng sửa.
 - **Vòng sửa:** review mới nhất yêu cầu sửa thì roster chép phát hiện vào card thành mục
   `## Fix round N — review findings` rồi nâng một hạng.
   - Card `done` kèm câu hỏi mà câu trả lời thêm việc: phiên chính ghi câu trả lời vào card và chạy lại
@@ -77,4 +83,5 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
   `## Changed since this card was written` để worker đối chiếu Goal, làm phần còn thiếu hoặc dừng
   `blocked`.
 - **Log và chi phí:** mọi lần chạy ghi nối vào `logs/<id>.log`; `roster status` cộng thời gian và chi
-  phí của tất cả, `roster stats` đọc sổ sự kiện chung của máy.
+  phí của tất cả, `roster stats` đọc sổ sự kiện chung của máy; `roster retro <run>` nhìn lại một run,
+  `roster followup <run>` gom P2 còn lại thành một card.
