@@ -88,6 +88,17 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--min-runs", type=int, default=2, help="a lesson is a kind found in this many runs (default 2)")
     p.add_argument("--examples", type=int, default=3, help="examples shown per lesson (default 3)")
 
+    p = sub.add_parser("draft", help="start a run whose lead card points at the ticket or spec files given "
+                                     "(the main session finishes its Goal before running it)")
+    p.add_argument("slug", help="the run's name after the date, e.g. tkt-2701-export")
+    p.add_argument("--from", dest="sources", type=Path, action="append", required=True,
+                   help="a file in the project the plan starts from (repeat for several)")
+
+    p = sub.add_parser("explore", help="start a run with one tester card that uses the product like a user "
+                                       "(along the feature map) and reports each defect it can reproduce")
+    p.add_argument("slug", help="the run's name after the date, e.g. release-1-4-explore")
+    p.add_argument("--target", required=True, help="where to explore: a URL, an app build, `make up` …")
+
     p = sub.add_parser("followup", help="write the P2 findings left in a run's latest reviews into one new dev "
                                         "card (9N-p2-followup) that owns the files they name; it is not run")
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
@@ -193,6 +204,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "lessons":
             from . import lessons
             return lessons.lessons(config.load(Path.cwd()).project_root, args.since, args.min_runs, args.examples)
+        if args.cmd in ("draft", "explore"):
+            from . import drafts
+            cfg = config.load(Path.cwd())
+            return (drafts.draft(cfg, args.slug, args.sources) if args.cmd == "draft"
+                    else drafts.explore(cfg, args.slug, args.target))
         if args.cmd == "followup":
             return status.followup(config.load(Path.cwd()), args.run)
         if args.cmd == "retro":

@@ -146,6 +146,8 @@ flowchart TD
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, gate, trạng thái, thời gian, chi phí; tổng; P2 còn lại; card chưa review; review cuối còn thiếu |
 | `roster watch [run] [--every MIN]` | một dòng cho mỗi thay đổi của card trong run (bắt đầu, xong kèm verdict hay gate, dừng vì sao), và cứ MIN phút (mặc định 10) một dòng cho mỗi card đang chạy: đã bao lâu, đang làm gì. Phiên chính chạy nó dưới monitor để tự báo tiến độ |
 | `roster stats [--project <root>] [--since D] [--import]` | thống kê từ sổ sự kiện chung của máy ([eval và thống kê](docs/eval.md)) |
+| `roster draft <slug> --from <file>…` | tạo run mới có card lead trỏ vào file ticket hay spec project đã có; phiên chính viết nốt phần file không nói được (phạm vi, ràng buộc, worktree) rồi chạy lead |
+| `roster explore <slug> --target <nơi>` | tạo run có một card tester dùng sản phẩm như người dùng (theo `feature_map` nếu có), báo từng lỗi tái hiện được kèm bằng chứng; không sửa gì, phiên chính biến P0/P1 thành card dev |
 | `roster followup [run]` | gom P2 còn lại của các review mới nhất thành một card dev `9N-p2-followup` sở hữu các file chúng nêu (chỉ viết card, không chạy) |
 | `roster retro [run]` | một run nhìn lại: chi phí, card cần vòng sửa, lần blocked, phiên chính sửa tay, finding theo loại, và loại lỗi đã gặp ở run trước (nên thành check) |
 | `roster lessons [--since RUN] [--min-runs N]` | loại lỗi quay lại qua nhiều run của project (theo nhãn reviewer ghi, hoặc đoán từ chữ với finding cũ), kèm ví dụ và cách thường chặn được bằng code ([review](docs/review.md#loại-finding-và-roster-lessons)) |

@@ -19,7 +19,9 @@ until you report it.
 
 1. **Plan.** Large or unclear requests go to the lead first: write one `lead` card, `00-plan.md`
    in a new run directory `.roster/runs/<yymmdd>-<slug>/cards/`, whose Goal is
-   the request and run `roster run lead <card>`. The lead writes the dev cards and says which ones
+   the request and run `roster run lead <card>` (for a ticket or spec file the project holds,
+   `roster draft <slug> --from <file>` writes that card's skeleton; finish its Goal as its comment
+   says). The lead writes the dev cards and says which ones
    need a judgment review.
 2. **Critique the plan** when it is worth it: three or more dev cards, or any card that needs a
    judgment review or is tagged `security` (a small plan, at most two pattern cards, needs none). Run `roster review <lead card>`; the advisor writes
@@ -141,6 +143,10 @@ until you report it.
    (and its review) as any follow-up card. Then `roster retro <run>`: when it lists a kind of mistake that came back from
    earlier runs, propose the check, lint or hook that stops it (`checks` in `.roster.json` for a
    project command), instead of another line of rules.
+9. **After a release.** When the user asks to check a release the way a user would, `roster explore
+   <slug> --target <url or command>` writes one tester card; run it, then write a dev card for each
+   P0/P1 it reports (its line already holds the reproduction) and run them as a normal run. Nothing
+   is merged without the user.
 
 ## Cards
 
