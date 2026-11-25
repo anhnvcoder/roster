@@ -1118,6 +1118,16 @@ class PlanReviewTest(RunnerBase):
         lead.write_text(lead.read_text().replace("beside — after: none", "beside — after: T-2"))
         self.assertEqual([p for p in runner.plan_problems(self.card.parent) if "no `after:`" in p], [])
 
+    def test_an_after_loop_is_a_plan_problem_not_a_crash(self):
+        self.plan(cards=2)
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace(
+            "## Result\n", "## Result\n- T-1 dev — a — after: T-2 — review: pattern\n"
+                           "- T-2 dev — b — after: T-1 — review: pattern\n"))
+        found = runner.plan_problems(self.card.parent)
+        self.assertEqual([p for p in found if "loops" in p], [
+            "`after:` loops through T-1, T-2: none of them can start; break the loop in the lead's Result line"])
+
     def test_a_final_check_runs_after_every_dev_card_before_it(self):
         self.plan(cards=2)
         lead = self.card.parent / "L-1.md"

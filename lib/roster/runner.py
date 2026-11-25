@@ -580,16 +580,21 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
 
     @functools.cache
     def before(cid: str) -> frozenset:
-        """Every card that runs before `cid` through `after:`."""
-        out = set()
-        for dep in after.get(cid, ()):
-            if dep != cid:
-                out |= {dep, *before(dep)}
+        """Every card that runs before `cid` through `after:` (a cycle stops where it closes)."""
+        out, todo = set(), [d for d in after.get(cid, ()) if d != cid]
+        while todo:
+            dep = todo.pop()
+            if dep not in out:
+                out.add(dep)
+                todo += [d for d in after.get(dep, ()) if d not in out]
         return frozenset(out)
 
     ordered = lambda a, b: a in before(b) or b in before(a)
     open_ = lambda cid: not pending or planned[cid][0].get("status") != "done"
-    problems = []
+    loops = {tuple(sorted(d for d in before(cid) if cid in before(d)))
+             for cid in after if cid in planned and cid in before(cid)}
+    problems = [f"`after:` loops through {', '.join(loop)}: none of them can start; break the loop in the "
+                f"lead's Result line" for loop in sorted(loops)]
     ids = sorted(c for c in planned if c in listed)  # a card written after the plan runs when written
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:
