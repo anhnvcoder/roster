@@ -422,3 +422,65 @@ def _changed_since(path: Path, meta: dict, body: str, at: str) -> bool:
     starts = re.findall(r"(?m)^# roster run .* · (\S+Z)$", log.read_text(encoding="utf-8", errors="replace")) \
         if log.is_file() else []
     return bool(starts) and starts[-1] > at
+
+
+PATH_OF = re.compile(r"P2\**\s+(?:\[[a-z-]+\]\s+)?`?([^\s`:]+\.[\w]+)(?::\d+)?")
+
+
+def followup(cfg: Config, run: str | None = None, out=print) -> int:
+    """`roster followup [run]`: the P2 findings left in the run's latest reviews, written into one
+    new dev card (`9N-p2-followup`) that owns the files they name. Its worker fixes each P2 whose fix
+    is plain and says in Result why it left the others (a matter of taste, or bigger than a P2). The
+    card is only written: the main session runs it when the user (or `"p2": "followup"` in run.json)
+    says so."""
+    run_dir = run_dir_of(cfg, run)
+    cards = sorted((run_dir / "cards").glob("*.md"))
+    left, _ = open_p2(run_dir, cards)
+    if not left:
+        out(f"no P2 left in the latest reviews of {run_dir.name}")
+        return 0
+    taken = {p.stem.split("-", 1)[0] for p in cards}
+    number = next(f"{n}" for n in range(90, 100) if str(n) not in taken)
+    cid = f"{number}-p2-followup"
+    paths = sorted({m.group(1) for line in left for m in [PATH_OF.search(line)] if m
+                    and (cfg.project_root / m.group(1)).is_file()})
+    owns = "".join(f"  - {p}\n" for p in paths) or "  []\n"
+    findings = "\n".join(f"- {line}" for line in left)
+    path = run_dir / "cards" / f"{cid}.md"
+    path.write_text(f"""---
+id: {cid}
+role: dev
+status: todo
+updated: {card.now_utc()}
+attempts: 0
+owns:
+{owns}---
+# {cid} — the P2 findings the run's reviews left
+
+## Goal
+Fix each P2 below whose fix is plain and stays inside the files this card owns; leave one that is a
+matter of taste, needs a file this card does not own, or is bigger than a P2, and say which and why
+in Result. review: pattern
+
+## Read first
+- the review card named before each finding, for its context
+
+## Edge cases
+- A finding already fixed by a later card: say so, change nothing for it.
+
+## Definition of Done
+- [ ] Result lists every finding below as fixed (file:line) or left (why)
+- [ ] the checks the fixed files' cards ran still pass
+
+## P2 findings
+{findings}
+
+## Result
+<!-- worker: at most 15 lines -->
+
+## Blockers / Questions
+<!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
+""", encoding="utf-8")
+    out(f"wrote {runner.rel(path, cfg.project_root)}: {len(left)} P2, owns {len(paths)} files"
+        + ("" if paths else " (no file named: set its owns before running it)"))
+    return 0

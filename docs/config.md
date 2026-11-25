@@ -72,6 +72,7 @@ Thường chỉ có:
 | `review` | profile cho mọi review của run (plan, card, final) |
 | `cross` | review chéo từ họ model khác ([review](review.md#review-chéo)) |
 | `card_reviews` | `security` hoặc `none`: dồn review từng card cho review cuối ([review](review.md#ít-thời-gian-hay-quota)) |
+| `p2` | `"followup"`: P2 còn lại sau review được gom bằng `roster followup` thành một card dev và phiên chính chạy luôn, không hỏi lại bạn; không có khoá này thì bạn quyết từng P2 |
 | `budget` | `{"usd": 60, "hours": 12}`: khi sổ sự kiện cho thấy run đã tiêu tới mức này (tiền theo giá engine báo, giờ của mọi worker), roster không chạy thêm worker nào của run và bảo hỏi bạn: nâng mức hay dừng run |
 
 ## Tài nguyên dùng chung

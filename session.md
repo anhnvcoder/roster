@@ -136,7 +136,9 @@ until you report it.
 8. **Report.** `roster status <run>` lists every card with who worked it, how it was seated and
    reviewed, the time and the cost (tokens for a worker without a price, such as codex), then the
    P2 findings left in the latest reviews; add the final review's verdict and give the user those
-   P2s to decide. Then `roster retro <run>`: when it lists a kind of mistake that came back from
+   P2s to decide. When the user wants them fixed, or the run's `run.json` has `"p2": "followup"`,
+   `roster followup <run>` writes them into one new dev card that owns the files they name; run it
+   (and its review) as any follow-up card. Then `roster retro <run>`: when it lists a kind of mistake that came back from
    earlier runs, propose the check, lint or hook that stops it (`checks` in `.roster.json` for a
    project command), instead of another line of rules.
 

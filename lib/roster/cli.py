@@ -88,6 +88,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--min-runs", type=int, default=2, help="a lesson is a kind found in this many runs (default 2)")
     p.add_argument("--examples", type=int, default=3, help="examples shown per lesson (default 3)")
 
+    p = sub.add_parser("followup", help="write the P2 findings left in a run's latest reviews into one new dev "
+                                        "card (9N-p2-followup) that owns the files they name; it is not run")
+    p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
+
     p = sub.add_parser("retro", help="one run looked back on: cost, fix rounds, blocks, hand fixes, findings by "
                                      "kind, and which mistakes came back from earlier runs")
     p.add_argument("run", nargs="?", help="run id (default: the latest run)")
@@ -189,6 +193,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "lessons":
             from . import lessons
             return lessons.lessons(config.load(Path.cwd()).project_root, args.since, args.min_runs, args.examples)
+        if args.cmd == "followup":
+            return status.followup(config.load(Path.cwd()), args.run)
         if args.cmd == "retro":
             from . import lessons
             root = config.load(Path.cwd()).project_root

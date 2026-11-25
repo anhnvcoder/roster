@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from roster import config, status
+from roster import card, config, status
 from roster.config import ConfigError
 
 
@@ -218,6 +218,22 @@ class OpenP2Test(unittest.TestCase):
             "  90-followup.review: P2 db.go:1 — a comment",
             "  (1 P2 of reviews before the follow-up round went into it or were left on purpose: "
             "its cards' Goal says which)"])
+
+    def test_the_left_p2s_become_one_follow_up_card_that_owns_their_files(self):
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        (self.root / "api.go").write_text("package api\n")
+        self.review("10-api.review", "Verdict: approve\nP2 [style] api.go:3 — a name\n"
+                    "P2 gone.go:1 — a file that is not there", "2026-10-10T09:10:00Z")
+        out = []
+        status.followup(config.Config({}, self.root, None), "r1", out.append)
+        self.assertEqual(out, ["wrote .roster/runs/r1/cards/90-p2-followup.md: 2 P2, owns 1 files"])
+        meta, body = card.read(self.run / "cards" / "90-p2-followup.md")
+        self.assertEqual((meta["role"], meta["status"], meta["owns"]), ("dev", "todo", ["api.go"]))
+        self.assertIn("- 10-api.review: P2 [style] api.go:3 — a name", body)
+        self.assertIn("say which and why\nin Result. review: pattern", body)
+        out = []
+        status.followup(config.Config({}, self.root, None), "r1", out.append)  # the next one takes 91
+        self.assertTrue(out[0].startswith("wrote .roster/runs/r1/cards/91-p2-followup.md"))
 
     def test_a_note_about_earlier_p2s_is_not_a_finding(self):
         self.dev("10-api", "2026-10-10T09:00:00Z")
