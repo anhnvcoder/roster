@@ -345,9 +345,40 @@ def limit_notes(r: Resolved) -> list[str]:
     return notes
 
 
+def spent(root: Path, card_path: Path) -> tuple[float, float]:
+    """(USD, hours) the run of this card has spent so far, from the ledger (runs with no cost, such
+    as Codex on a subscription, add hours only)."""
+    run_id = card_path.resolve().parent.parent.name
+    runs = [e for e in events.read() if e.get("kind") == "run" and e.get("project") == str(root.resolve())
+            and e.get("run") == run_id]
+    return sum(e["cost"] for e in runs if e.get("cost") is not None), sum(e.get("seconds") or 0 for e in runs) / 3600
+
+
+def over_budget(root: Path, card_path: Path) -> str | None:
+    """Why the run may start no more workers: `budget` in its run.json ({"usd": 60, "hours": 12})
+    is spent. The user raises it in run.json, or decides what the run still does."""
+    budget = run_setting(card_path, "budget")
+    if not budget:
+        return None
+    usd, hours = spent(root, card_path)
+    over = []
+    if budget.get("usd") is not None and usd >= budget["usd"]:
+        over.append(f"${usd:.2f} of ${budget['usd']}")
+    if budget.get("hours") is not None and hours >= budget["hours"]:
+        over.append(f"{hours:.1f} of {budget['hours']} worker hours")
+    if not over:
+        return None
+    return (f"the run has spent {' and '.join(over)} (`budget` in its run.json): ask the user whether to "
+            f"raise it or stop the run here")
+
+
 def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         dry_run: bool = False, out=print, seat: tuple[str, str] | None = None, note: str = "",
         skip_plan_review: bool = False) -> int:
+    if not dry_run:
+        why = over_budget(cfg.project_root, card_path)
+        if why:
+            raise ConfigError(why)
     if role in PLANNED_ROLES and not dry_run:
         if skip_plan_review:
             note = f"{note} · plan review skipped (asked)" if note else "plan review skipped (asked)"

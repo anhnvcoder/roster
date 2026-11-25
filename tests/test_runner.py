@@ -450,6 +450,16 @@ class RunnerTest(RunnerBase):
                       self.card.read_text())
         self.assertIn("· 1 failing checks fixed", out.splitlines()[-1])
 
+    def test_a_run_over_its_budget_starts_no_more_workers(self):
+        self.assertEqual(self.run_card("done")[0], 0)  # the fake worker costs $0.1234
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"budget": {"usd": 0.1}}))
+        self.card.write_text(self.card.read_text().replace("status: done", "status: todo"))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("the run has spent $0.12 of $0.1 (`budget` in its run.json): ask the user", err)
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"budget": {"usd": 5, "hours": 10}}))
+        self.assertEqual(self.run_card("done")[0], 0)
+
     def test_an_evidence_folder_the_card_owns_may_not_stay_empty(self):
         from roster import checks
         self.card.write_text(self.card.read_text().replace(
