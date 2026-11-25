@@ -88,6 +88,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--min-runs", type=int, default=2, help="a lesson is a kind found in this many runs (default 2)")
     p.add_argument("--examples", type=int, default=3, help="examples shown per lesson (default 3)")
 
+    p = sub.add_parser("retro", help="one run looked back on: cost, fix rounds, blocks, hand fixes, findings by "
+                                     "kind, and which mistakes came back from earlier runs")
+    p.add_argument("run", nargs="?", help="run id (default: the latest run)")
+
     p = sub.add_parser("stats", help="what the events ledger holds: runs, time and cost by project and seat, "
                                      "what reviews found")
     p.add_argument("--project", type=Path, help="only this project (its root)")
@@ -185,6 +189,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "lessons":
             from . import lessons
             return lessons.lessons(config.load(Path.cwd()).project_root, args.since, args.min_runs, args.examples)
+        if args.cmd == "retro":
+            from . import lessons
+            root = config.load(Path.cwd()).project_root
+            run = args.run or max((p.name for p in (root / ".roster" / "runs").glob("*") if p.is_dir()), default="")
+            return lessons.retro(root, Path(run).name)
         if args.cmd == "stats":
             if args.import_:
                 cfg = config.load(Path.cwd())

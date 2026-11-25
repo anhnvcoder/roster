@@ -128,3 +128,68 @@ def lessons(project: Path, since: str | None = None, min_runs: int = 2, shown: i
         for f in worst[:shown]:
             out(f"  {f['severity']} {f['run']}/{f['card']}: {f['text'][:150]}")
     return 0
+
+
+def retro(project: Path, run: str, out=print) -> int:
+    """`roster retro <run>`: what one run cost and found, and which of its mistakes came back from
+    earlier runs (a lesson the project has not turned into a check yet)."""
+    project = project.resolve()
+    ledger = [e for e in events.read() if e.get("project") == str(project) and e.get("run") == run]
+    runs = [e for e in ledger if e.get("kind") == "run"]
+    if not runs:
+        out(f"no runs of {run} in the ledger")
+        return 0
+    cards = (project / ".roster" / "runs" / run / "cards")
+    roles = defaultdict(set)
+    for path in cards.glob("*.md"):
+        try:
+            roles[card.read(path)[0].get("role")].add(path.stem)
+        except card.CardError:
+            continue
+    priced = [e["cost"] for e in runs if e.get("cost") is not None]
+    out(f"# Retro {run}\n")
+    out(f"- cards: {len(roles['dev'])} dev, {len(roles['tester'])} tester, {len(roles['human'])} human; "
+        f"{len(runs)} worker runs, {sum(e.get('seconds') or 0 for e in runs) / 3600:.1f} h, ${sum(priced):.2f}"
+        + (f" (+{len(runs) - len(priced)} unpriced)" if len(priced) < len(runs) else ""))
+    work = [e for e in runs if e.get("role") in ("dev", "tester")]
+    rounds = defaultdict(int)
+    for e in work:
+        rounds[e["card"]] = max(rounds[e["card"]], int(e.get("attempts") or 0))
+    fixed_rounds = sorted(c for c, n in rounds.items() if n > 1)
+    out(f"- cards that needed a fix round: {len(fixed_rounds)} of {len(rounds)}"
+        + (f" ({', '.join(fixed_rounds)})" if fixed_rounds else ""))
+    critiques = [e for e in runs if e.get("role") == "advisor"]
+    if critiques:
+        asked = sum(e.get("verdict") in ("revise", "changes-requested") for e in critiques)
+        out(f"- plan critique: {len(critiques)} rounds, {asked} asked for changes")
+    blocked = [e for e in runs if e.get("status") == "blocked"]
+    if blocked:
+        out(f"- blocked {len(blocked)} times: " + "; ".join(f"{e['card']} ({e.get('why') or '?'})"[:90]
+                                                          for e in blocked[:5]))
+    fixes = [e for e in ledger if e.get("kind") == "fixed"]
+    accepts = [e for e in ledger if e.get("kind") == "accept"]
+    if fixes or accepts:
+        out(f"- main session: {len(fixes)} fixes by hand, {len(accepts)} accepted")
+    mine = [f for f in review_findings(project) + main_fixes(project) if f["run"] == run]
+    before = [f for f in review_findings(project) + main_fixes(project) if (f["run"] or "") < run
+              and f["severity"] in ("P0", "P1", "fix")]
+    if mine:
+        out("\n## Findings by kind\n")
+        kinds = defaultdict(list)
+        for f in mine:
+            kinds[f["kind"]].append(f)
+        for kind, fs in sorted(kinds.items(), key=lambda kv: -len(kv[1])):
+            sev = defaultdict(int)
+            for f in fs:
+                sev[f["severity"]] += 1
+            out(f"- {kind}: " + ", ".join(f"{n} {s}" for s, n in sorted(sev.items())))
+        serious = {f["kind"] for f in mine if f["severity"] in ("P0", "P1", "fix")}
+        earlier = defaultdict(set)
+        for f in before:
+            earlier[f["kind"]].add(f["run"])
+        back = sorted(k for k in serious if earlier[k])
+        if back:
+            out("\n## Came back from earlier runs (turn into a check?)\n")
+            for k in back:
+                out(f"- {k}: also in {len(earlier[k])} earlier runs · {STOPS.get(k, '')}")
+    return 0

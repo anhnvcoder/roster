@@ -146,6 +146,7 @@ flowchart TD
 | `roster status [run]` | mỗi card một dòng: ai làm, hạng, review, gate, trạng thái, thời gian, chi phí; tổng; P2 còn lại; card chưa review; review cuối còn thiếu |
 | `roster watch [run] [--every MIN]` | một dòng cho mỗi thay đổi của card trong run (bắt đầu, xong kèm verdict hay gate, dừng vì sao), và cứ MIN phút (mặc định 10) một dòng cho mỗi card đang chạy: đã bao lâu, đang làm gì. Phiên chính chạy nó dưới monitor để tự báo tiến độ |
 | `roster stats [--project <root>] [--since D] [--import]` | thống kê từ sổ sự kiện chung của máy ([eval và thống kê](docs/eval.md)) |
+| `roster retro [run]` | một run nhìn lại: chi phí, card cần vòng sửa, lần blocked, phiên chính sửa tay, finding theo loại, và loại lỗi đã gặp ở run trước (nên thành check) |
 | `roster lessons [--since RUN] [--min-runs N]` | loại lỗi quay lại qua nhiều run của project (theo nhãn reviewer ghi, hoặc đoán từ chữ với finding cũ), kèm ví dụ và cách thường chặn được bằng code ([review](docs/review.md#loại-finding-và-roster-lessons)) |
 | `roster init [--profile P]`, `build`, `remove` | bật roster cho project, tạo lại agent, gỡ sạch |
 | `roster doctor [--profile P] [--live] [-v]` | công cụ, đăng nhập, provider, Jev, ai ngồi ghế nào, còn lỗi gì; `--live` gọi thử mỗi model; `-v` in từng bước kiểm |

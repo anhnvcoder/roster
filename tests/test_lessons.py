@@ -69,6 +69,27 @@ class LessonsTest(unittest.TestCase):
         self.assertIn("query — in 2 runs", "\n".join(out))
         self.assertIn("  fix 261101-a/10-x: added the missing index", "\n".join(out))
 
+    def test_a_retro_names_the_kinds_that_came_back_from_earlier_runs(self):
+        self.review("261101-a", "10-x", "P1 [query] a.ts:1 — no index on created_at — 1M rows → scan")
+        self.review("261105-b", "20-y", "P1 [query] b.ts:2 — reads on the writer\nP2 [style] b.ts:3 — name")
+        root = str(self.root.resolve())
+        ledger = [{"kind": "run", "project": root, "run": "261105-b", "card": "20-y", "role": "dev",
+                   "attempts": 2, "seconds": 3600, "cost": 1.5, "status": "done"},
+                  {"kind": "run", "project": root, "run": "261105-b", "card": "20-y.review", "role": "reviewer",
+                   "attempts": 1, "seconds": 600, "cost": None, "status": "done"},
+                  {"kind": "fixed", "project": root, "run": "261105-b", "card": "20-y", "what": "typo in README"}]
+        out = []
+        with mock.patch.object(events, "read", lambda: ledger):
+            lessons.retro(self.root, "261105-b", out=out.append)
+        text = "\n".join(out)
+        self.assertIn("2 worker runs, 1.2 h, $1.50 (+1 unpriced)", text)
+        self.assertIn("cards that needed a fix round: 1 of 1 (20-y)", text)
+        self.assertIn("main session: 1 fixes by hand, 0 accepted", text)
+        self.assertIn("- query: 1 P1", text)
+        self.assertIn("## Came back from earlier runs (turn into a check?)", text)
+        self.assertIn("- query: also in 1 earlier runs · an EXPLAIN check", text)
+        self.assertNotIn("- style: also", text)
+
     def test_labels_go_into_the_ledger_with_the_counts(self):
         found = events.findings("Verdict: changes-requested\nP1 [query] a:1 — x\n- P2 [weird] b:2 — y\nP2 c:3 — z\n")
         self.assertEqual((found["p1"], found["p2"]), (1, 2))
