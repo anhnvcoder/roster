@@ -100,12 +100,13 @@ roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thư�
 ```mermaid
 flowchart TD
     ask(["Bạn: dùng roster cho …"]) --> lead["① lead: đọc code, chia việc thành card<br/>owns · after · review: judgment / pattern / none"]
-    lead --> critique{"② critique plan (advisor)"}
+    lead --> pcheck["roster kiểm plan, không model<br/>after · owns · DoD · Definitions"] --> critique{"② critique plan (advisor)"}
     critique -- revise --> edit["phiên chính sửa card"] --> critique
     critique -- approve --> stop(["③ DỪNG: bạn duyệt plan"])
     stop --> dev["④ card dev: Jev chọn hạng, tối đa 3 card song song<br/>roster kiểm owns, git history, số vòng"]
     human[["card human: bạn tự làm<br/>tài khoản, key, lệnh chạm cloud"]] -.->|"after:"| dev
-    dev --> gate["gate Jev đọc diff → judgment / pattern"]
+    dev --> after["roster kiểm sau lượt chạy, không model<br/>limits · checks của project · evidence<br/>có lỗi → đúng worker sửa một lần"]
+    after --> gate["gate Jev đọc diff → judgment / pattern"]
     gate --> review{"⑤ review card<br/>(bỏ khi card_reviews, trừ card security)"}
     review -- changes-requested --> fix["⑥ vòng sửa: chạy lại ở hạng cao hơn, tối đa 2"] --> dev
     review -- approve --> more{"còn card?"}
@@ -114,7 +115,7 @@ flowchart TD
     final -- "P0/P1 (+ P2 muốn sửa)" --> follow["card 9x: sửa, review như thường"] --> check
     final -- approve --> check{"final check (tester)"}
     check -- "gate FAIL" --> refix["sửa theo phát hiện, kiểm lại (không tính vòng sửa)"] --> check
-    check -- "gate PASS" --> report(["⑧ roster status / stats → bạn quyết commit, push"])
+    check -- "gate PASS" --> report(["⑧ roster status · retro → bạn quyết commit, push"])
 ```
 
 - ③ là chỗ dừng bắt buộc duy nhất khi mọi thứ suôn sẻ. Model nào ngồi từng ghế: [ai làm ghế nào](docs/seats.md).
@@ -167,6 +168,8 @@ flowchart TD
 
 | Tài liệu | Nội dung |
 |---|---|
+| [docs/architecture.md](docs/architecture.md) | các module, dữ liệu, cái gì do code quyết và cái gì do model |
+| [docs/adr/](docs/adr/README.md) | quyết định kiến trúc và lý do |
 | [docs/seats.md](docs/seats.md) | ai ngồi ghế nào ở từng bước, vì sao, dự phòng khi model lỗi, đổi người làm bằng lời |
 | [docs/providers.md](docs/providers.md) | provider, profile, key, engine, khi có model mới |
 | [docs/jev.md](docs/jev.md) | Jev xếp hạng card và gate quyết mức review |
@@ -181,7 +184,7 @@ flowchart TD
 | Đường dẫn | Nội dung |
 |---|---|
 | `bin/roster` | điểm vào CLI |
-| `lib/roster/` | `config` (trộn cấu hình, chọn người), `engines` (dựng lệnh), `runner` (chạy và kiểm card), `staffing`, `gate`, `review`, `active` (chạy song song), `status`, `events` (sổ sự kiện, stats), `doctor`, `project` (init/remove), `evals`, `judge`, `http_call`, `card` |
+| `lib/roster/` | `config` (trộn cấu hình, chọn người), `engines` (dựng lệnh), `runner` (chạy và kiểm card, kiểm plan), `limits`, `checks` (check của project, bằng chứng), `staffing`, `gate`, `review`, `active` (chạy song song), `status` (cả `followup`), `watch`, `events` (sổ sự kiện, stats), `lessons` (cả `retro`), `drafts` (`draft`, `explore`), `doctor`, `project` (init/remove), `evals`, `judge`, `http_call`, `card`; xem [kiến trúc](docs/architecture.md) |
 | `roles/` | prompt từng vai |
 | `templates/` | mẫu card và luật chung cho mọi worker |
 | `session.md` | hướng dẫn cho phiên chính (project import qua `CLAUDE.local.md`) |
