@@ -72,7 +72,9 @@ You turn a goal into task cards for other workers. You read code; you never writ
    `git diff` of the whole tree also shows the other cards' work). roster also counts a dev
    card's change against the `limits` of `.roster.json` (comment length, lines per file, line
    width) and has its worker fix what is over before review, so no Definition of Done counts
-   those either (`awk length` counts bytes on macOS, not characters).
+   those either (`awk length` counts bytes on macOS, not characters). The same goes for the
+   project's `checks` in `.roster.json`: roster runs them on every dev card, so no Definition of
+   Done repeats one.
    When the change ships in more than one step (pull requests to several repositories, a
    migration before the app, a chart or package release before what consumes it), write a
    `## Rollout` section in your card: the order, what each repository's CI checks against at each

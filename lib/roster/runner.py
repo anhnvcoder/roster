@@ -295,8 +295,12 @@ def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
     """A finished dev card whose change goes over the project's `limits`: roster has counted, so
     the same worker runs once more to fix just those lines, before any review. That run is not a
     fix round; what is still over afterwards is left to the review."""
-    from . import limits  # imported here: limits uses this module's helpers
-    found = limits.check(cfg, job.card_path)
+    from . import checks, limits  # imported here: they use this module's helpers
+    started = last_run_start(job.card_path)
+    since = dt.datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp() if started else None
+    over = limits.check(cfg, job.card_path)
+    failed = checks.findings(cfg, job.card_path, since)
+    found = over + failed
     if not found:
         return outcome, ""
     shown = found[:20] + ([f"… and {len(found) - 20} more"] if len(found) > 20 else [])
@@ -310,9 +314,13 @@ def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
          "left: every list item stays its own item (its next lines indented under it), never joined with",
          "another. Then count every line you changed again: none may be over.",
          "A file named as not executable gets `chmod +x`, as the line says.",
+         "A failed check (`checks` in .roster.json, or roster's check of evidence scripts) is fixed at",
+         "its cause in your change, the way its message says; never by weakening the check or the code",
+         "it guards. roster runs the checks again after you.",
          "Change nothing else; finish as before.",
          *(f"- {f}" for f in shown)]), before="## Result")
-    out(f"# {job.card_id}: {len(found)} over the project's limits; its worker fixes them before review")
+    what = " and ".join(w for w, n in (("over the project's limits", over), ("failed checks", failed)) if n)
+    out(f"# {job.card_id}: {len(found)} {what}; its worker fixes them before review")
     rounds = attempts_of(card.read(job.card_path)[0])
     seat = ("tiers", job.tier) if job.tier else None  # the same worker: the fix is its own text
     again = prepare(cfg, job.role, job.card_path, override, staff=False, seat=seat)
@@ -322,9 +330,9 @@ def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
     card.set_fields(job.card_path, {"attempts": rounds})  # roster's count, not a fix round
     if second.status != "done":
         return second, ""
-    left = limits.check(cfg, job.card_path)
-    return second, (f" · {len(left)} still over limits (left to the review)" if left
-                    else f" · {len(found)} over limits fixed")
+    left = limits.check(cfg, job.card_path) + checks.findings(cfg, job.card_path, since)
+    kind = " or ".join(w for w, n in (("over limits", over), ("failing checks", failed)) if n)
+    return second, (f" · {len(left)} still {kind} (left to the review)" if left else f" · {len(found)} {kind} fixed")
 
 
 def limit_notes(r: Resolved) -> list[str]:

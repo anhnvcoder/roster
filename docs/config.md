@@ -57,6 +57,7 @@ Thường chỉ có:
 | `review_profile` | mọi review của project trên một profile (ví dụ `claude-api`) |
 | `shared` | đường dẫn mà phiên khác hay bạn cũng sửa, xoá, commit, amend trong lúc card chạy (ví dụ mọi folder không phải code như `plans/`, `docs/`, `infra/`, ghi chép của mọi ticket). Ở đó thay đổi ngoài `owns` và HEAD đổi chỉ tính cho worker khi chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run |
 | `resources` | tài nguyên dùng chung (dưới) |
+| `checks` | lệnh kiểm của project roster chạy sau mỗi card dev, trước review ([dưới](#check-của-project)) |
 | `limits` | giới hạn số của project (dòng mỗi khối comment, ký tự mỗi dòng comment, dòng mỗi file): roster đếm trên phần card dev vừa thêm, trước review ([dưới](#giới-hạn-của-project)) |
 
 `roster init` không ghim profile, nên project đi theo `roster.json` chung. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được thay đổi của `roster.json` sau này.
@@ -127,4 +128,28 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
 - Không cần `limits`, roster vẫn bắt file card thêm mới bắt đầu bằng `#!` mà mode 644 (công cụ ghi file
   của worker không đặt bit chạy, README gọi `scripts/x.sh` thì hỏng ở mọi clone mới): vào cùng danh
   sách, worker `chmod +x` (hoặc bỏ dòng `#!` nếu file chỉ để source).
+
+## Check của project
+
+Một dòng trong Definition of Done là văn xuôi: worker có thể bỏ qua. Check mà project khai trong
+`.roster.json` thì roster tự chạy sau mỗi card dev, trước review, cùng lượt với `limits`:
+
+```json
+"checks": [
+  {"name": "diff-check", "run": "local-checks/diff-check.sh {repo} --base {base} -- {paths}",
+   "paths": ["backend*/**", "worker*/**"], "timeout": 300}
+]
+```
+
+- `run` là lệnh shell, chạy ở gốc project, một lần cho mỗi repo card đã đổi. `{repo}`: repo đó tính
+  từ gốc; `{base}`: cây (tree) của repo trước khi card chạy; `{paths}`: các đường `owns` của card trong
+  repo đó (đã quote, tính từ repo).
+- `paths` (không bắt buộc): glob tính từ gốc; check chỉ chạy khi card đổi file khớp.
+- Exit khác 0 là một finding, kèm 25 dòng cuối output. Finding vào mục `## Over the project's limits`
+  cùng các dòng vượt `limits`, đúng worker đó sửa một lần (không tính vòng sửa), roster chạy lại
+  check; còn fail thì để review (`still failing checks`).
+- Không cần `checks`, roster vẫn kiểm script shell card ghi vào `evidence/<card>/` của run: thiếu
+  `set -e` và `pipefail` ở 30 dòng đầu thì là finding, vì bước hỏng (hay bước nằm trong ống như
+  `cmd | grep -v x`) vẫn kết thúc thành công và check không thể fail.
+- Thêm check khi cùng một lỗi phải sửa lần thứ hai (`roster lessons` gom các lỗi lặp lại).
 

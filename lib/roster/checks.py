@@ -1,0 +1,118 @@
+"""The project's own checks on a finished dev card, run by roster rather than asked of the worker.
+
+`checks` in `.roster.json` lists commands the project wants every dev card's change to pass (a
+lint of what the change adds, a grep for a rule its AGENTS.md states). A line in a card's
+Definition of Done is prose a worker can skip; a check here runs every time. Each check:
+
+    {"name": "diff-check", "run": "local-checks/diff-check.sh {repo} --base {base} -- {paths}",
+     "paths": ["backend*/**"], "timeout": 300}
+
+- `run` is a shell command, started at the project root, once for each repository the card
+  changed. `{repo}` is that repository from the root, `{base}` its tree before the card ran,
+  `{paths}` the card's owned paths in it (shell-quoted, relative to the repository).
+- `paths` (optional) are globs from the root: the check runs only for a card that changed a
+  matching file.
+- A non-zero exit is a finding, with the end of what the command printed. roster hands findings
+  to the same worker once before review, as it does for `limits`.
+
+roster also checks, on its own, the shell scripts a card writes into its run's evidence folder:
+a script that proves something must stop at its first failure (`set -e` with `pipefail`), or a
+failing step inside a pipe still reports success.
+"""
+from __future__ import annotations
+
+import fnmatch
+import os
+import re
+import shlex
+import subprocess
+from pathlib import Path
+
+from . import card, limits, runner
+
+OUTPUT_LINES = 25
+DEFAULT_TIMEOUT = 300
+ERREXIT = re.compile(r"^\s*set\s+-[a-zA-Z]*e", re.M)
+PIPEFAIL = re.compile(r"pipefail")
+
+
+def _changed(root: Path, owns: list[str], base: str, head: str) -> list[tuple[str, str, list[str], list[str]]]:
+    """(repository from the root, its tree before, owned paths in it, files changed) per repository
+    the card changed."""
+    out = []
+    for where, repo, start, end, paths in limits._repos(root, owns, base, head):
+        diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", start, end, "--", *paths],
+                              cwd=repo, capture_output=True, text=True, errors="replace")
+        files = [os.path.normpath(os.path.join(where, f)) for f in diff.stdout.splitlines()] \
+            if diff.returncode == 0 else []
+        if files:
+            out.append((where, start, paths, files))
+    return out
+
+
+def project_checks(cfg, card_path: Path) -> list[str]:
+    """Each check of `.roster.json` that a dev card's change fails, as one finding with its output."""
+    checks = cfg.data.get("checks") or []
+    meta, _ = card.read(card_path)
+    if not checks or not meta.get("base_tree") or not meta.get("head_tree"):
+        return []
+    root = cfg.project_root
+    found = []
+    for where, start, paths, files in _changed(root, meta.get("owns") or [], str(meta["base_tree"]),
+                                               str(meta["head_tree"])):
+        for check in checks:
+            globs = check.get("paths") or []
+            if globs and not any(fnmatch.fnmatch(f, g) for f in files for g in globs):
+                continue
+            command = (check["run"].replace("{repo}", shlex.quote(where))
+                       .replace("{base}", shlex.quote(start))
+                       .replace("{paths}", " ".join(shlex.quote(p) for p in paths)))
+            name = check.get("name") or check["run"].split()[0]
+            try:
+                proc = subprocess.run(["/bin/sh", "-c", command], cwd=root, capture_output=True, text=True,
+                                      errors="replace", timeout=check.get("timeout", DEFAULT_TIMEOUT))
+            except subprocess.TimeoutExpired:
+                found.append(f"check {name} on {where}: did not finish in {check.get('timeout', DEFAULT_TIMEOUT)}s "
+                             f"(`{command}`)")
+                continue
+            if proc.returncode == 0:
+                continue
+            lines = (proc.stdout + proc.stderr).strip().splitlines()
+            tail = lines[-OUTPUT_LINES:]
+            shown = "\n".join(f"    {ln}" for ln in tail)
+            more = f" (last {OUTPUT_LINES} of {len(lines)} lines)" if len(lines) > OUTPUT_LINES else ""
+            found.append(f"check {name} on {where} failed (exit {proc.returncode}, `{command}`){more}:\n{shown}")
+    return found
+
+
+def evidence_scripts(card_path: Path, since: float) -> list[str]:
+    """Shell scripts the card wrote into its evidence folder (`<run>/evidence/<card>/`) since its run
+    started that do not stop at the first failure of a step or a pipe."""
+    folder = card_path.parent.parent / "evidence" / card_path.stem
+    if not folder.is_dir():
+        return []
+    found = []
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file() or path.stat().st_mtime < since:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        shell = path.suffix in (".sh", ".bash") or re.match(r"#!.*\b(ba|z)?sh\b", text)
+        if not shell:
+            continue
+        head = "\n".join(text.splitlines()[:30])
+        if ERREXIT.search(head) and PIPEFAIL.search(head):
+            continue
+        rel = os.path.relpath(path, card_path.parent.parent.parent.parent.parent)
+        found.append(f"{rel}:1: an evidence script must stop at its first failure: put `set -euo pipefail` "
+                     "near the top (without it a failing step, or one inside a pipe such as `cmd | grep -v x`, "
+                     "still ends in success and the check cannot fail)")
+    return found
+
+
+def findings(cfg, card_path: Path, since: float | None) -> list[str]:
+    """What roster's own checks find in a finished dev card: the project's `checks` and the evidence
+    scripts."""
+    return project_checks(cfg, card_path) + (evidence_scripts(card_path, since) if since else [])

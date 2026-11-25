@@ -80,6 +80,21 @@ if scenario in ("long-comment", "stays-long"):  # writes a comment over the limi
     card.write_text(text if told else text.replace("## Result\n", "## Result\nDid it.\n"))
     print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: src/a.py\nOPEN: none"}))
     sys.exit(0)
+if scenario in ("todo-check", "todo-stays"):  # leaves a TODO a project check refuses; told so, removes it (or not)
+    told = "## Over the project's limits" in text
+    Path("src/a.py").write_text("x = 1\n" if told and scenario == "todo-check" else "x = 1  # TODO later\n")
+    card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M))
+    print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: src/a.py\nOPEN: none"}))
+    sys.exit(0)
+if scenario == "loose-evidence":  # an evidence script that cannot fail; told so, makes it strict
+    told = "## Over the project's limits" in text
+    Path("src/a.py").write_text("x = 2\n")
+    ev = Path(".roster/runs/r1/evidence/T-1")
+    ev.mkdir(parents=True, exist_ok=True)
+    (ev / "run.sh").write_text("#!/bin/sh\n" + ("set -euo pipefail\n" if told else "") + "make test | grep -v noise\n")
+    card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M))
+    print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: src/a.py\nOPEN: none"}))
+    sys.exit(0)
 if scenario == "review-slow":  # a reviewer that takes a while
     import time
     time.sleep(2)
@@ -403,6 +418,37 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertIn("· 1 still over limits (left to the review)", out.splitlines()[-1])
         self.assertEqual(self.meta()["attempts"], "1")
+
+    def test_a_project_check_the_change_fails_goes_back_to_its_worker_once_before_review(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"checks": [
+            {"name": "no-todo", "run": "cd {repo} && ! grep -rn TODO -- {paths}"},
+            {"name": "docs-only", "run": "exit 1", "paths": ["docs/**"]}]}))  # no docs/ changed: not run
+        code, out, err = self.run_card("todo-check")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# T-1: 1 failed checks; its worker fixes them before review", out)
+        self.assertIn("· 1 failing checks fixed", out.splitlines()[-1])
+        body = self.card.read_text()
+        self.assertIn("- check no-todo on . failed (exit 1, `cd . && ! grep -rn TODO -- src`):", body)
+        self.assertIn("src/a.py:1:x = 1  # TODO later", body)
+        self.assertIn("never by weakening the check", body)
+        self.assertEqual(self.meta()["attempts"], "1")
+
+    def test_a_check_still_failing_after_the_second_try_goes_to_review(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"checks": [
+            {"run": "cd {repo} && ! grep -rn TODO -- {paths}"}]}))
+        code, out, err = self.run_card("todo-stays")
+        self.assertEqual(code, 0, err)
+        self.assertIn("· 1 still failing checks (left to the review)", out.splitlines()[-1])
+
+    def test_an_evidence_script_that_cannot_fail_goes_back_to_its_worker(self):
+        self.card.write_text(self.card.read_text().replace(
+            "owns:\n  - src/\n", "owns:\n  - src/\n  - .roster/runs/r1/evidence/T-1/\n"))
+        code, out, err = self.run_card("loose-evidence")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# T-1: 1 failed checks", out)
+        self.assertIn(".roster/runs/r1/evidence/T-1/run.sh:1: an evidence script must stop at its first failure",
+                      self.card.read_text())
+        self.assertIn("· 1 failing checks fixed", out.splitlines()[-1])
 
     def test_the_limits_run_keeps_the_seat_of_the_run_it_follows(self):
         from roster import limits
