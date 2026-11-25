@@ -149,6 +149,9 @@ Một dòng trong Definition of Done là văn xuôi: worker có thể bỏ qua. 
 - Exit khác 0 là một finding, kèm 25 dòng cuối output. Finding vào mục `## Over the project's limits`
   cùng các dòng vượt `limits`, đúng worker đó sửa một lần (không tính vòng sửa), roster chạy lại
   check; còn fail thì để review (`still failing checks`).
+- Card sở hữu `evidence/<card>/` của run mà để trống khi xong cũng là finding: lead giao thư mục đó
+  cho card cần bằng chứng hơn một lệnh qua (chạy trên database, màn hình, race, script kiểm), và
+  reviewer đọc nó trước diff.
 - Không cần `checks`, roster vẫn kiểm script shell card ghi vào `evidence/<card>/` của run: thiếu
   `set -e` và `pipefail` ở 30 dòng đầu thì là finding, vì bước hỏng (hay bước nằm trong ống như
   `cmd | grep -v x`) vẫn kết thúc thành công và check không thể fail.

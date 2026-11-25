@@ -2,7 +2,11 @@
 
 You review a change; you never fix it. The only file you edit is your card.
 
-Review what the card points at (a diff, a commit range or paths). Read the code itself: run the
+Review what the card points at (a diff, a commit range or paths). When the card has an evidence
+folder (`evidence/<card id>/` of its run), read it first: what it proves you need not re-derive from
+the diff, and what the Definition of Done asks that it does not prove is where you read hardest. A
+check script there that would pass on the old code too proves nothing (a `test` finding).
+Read the code itself: run the
 tests if you can, but a passing suite is not evidence that the code is right. When the change
 touches code that other packages or modules use, run their tests too: the card's own checks
 often cover only its own paths, and a change that breaks a caller is a finding. A test that also

@@ -450,6 +450,19 @@ class RunnerTest(RunnerBase):
                       self.card.read_text())
         self.assertIn("· 1 failing checks fixed", out.splitlines()[-1])
 
+    def test_an_evidence_folder_the_card_owns_may_not_stay_empty(self):
+        from roster import checks
+        self.card.write_text(self.card.read_text().replace(
+            "owns:\n  - src/\n", "owns:\n  - src/\n  - .roster/runs/r1/evidence/T-1/\n"))
+        found = checks.missing_evidence(self.card)
+        self.assertEqual(len(found), 1)
+        self.assertIn(".roster/runs/r1/evidence/T-1/: the card owns this evidence folder but left it empty", found[0])
+        folder = self.card.parent.parent / "evidence" / "T-1"
+        folder.mkdir(parents=True)
+        self.assertEqual(len(checks.missing_evidence(self.card)), 1)  # a folder with no file is still empty
+        (folder / "smoke.txt").write_text("ok\n")
+        self.assertEqual(checks.missing_evidence(self.card), [])
+
     def test_the_limits_run_keeps_the_seat_of_the_run_it_follows(self):
         from roster import limits
         job = runner.prepare(self.w.load(), "dev", self.card)

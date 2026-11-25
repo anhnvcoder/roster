@@ -15,9 +15,10 @@ Definition of Done is prose a worker can skip; a check here runs every time. Eac
 - A non-zero exit is a finding, with the end of what the command printed. roster hands findings
   to the same worker once before review, as it does for `limits`.
 
-roster also checks, on its own, the shell scripts a card writes into its run's evidence folder:
-a script that proves something must stop at its first failure (`set -e` with `pipefail`), or a
-failing step inside a pipe still reports success.
+roster also checks, on its own, the card's evidence folder (`<run>/evidence/<card>/`): when the
+card owns it, it may not be left empty, and a shell script there that proves something must stop
+at its first failure (`set -e` with `pipefail`), or a failing step inside a pipe still reports
+success.
 """
 from __future__ import annotations
 
@@ -112,7 +113,22 @@ def evidence_scripts(card_path: Path, since: float) -> list[str]:
     return found
 
 
+def missing_evidence(card_path: Path) -> list[str]:
+    """A card the lead gave an evidence folder (`<run>/evidence/<card>/` in its owns) that finished
+    with nothing in it: the review would have only the diff and the card's word."""
+    meta, _ = card.read(card_path)
+    folder = card_path.parent.parent / "evidence" / card_path.stem
+    planned = any(str(o).rstrip("/").endswith(f"evidence/{card_path.stem}") for o in meta.get("owns") or [])
+    if not planned or (folder.is_dir() and any(p.is_file() for p in folder.rglob("*"))):
+        return []
+    rel = f".roster/runs/{card_path.parent.parent.name}/evidence/{card_path.stem}/"
+    return [f"{rel}: the card owns this evidence folder but left it empty: save there what proves the Definition "
+            "of Done (the commands you ran with their output, screenshots, the check script and its run), and "
+            "name the files in Result; the review reads them before the diff"]
+
+
 def findings(cfg, card_path: Path, since: float | None) -> list[str]:
-    """What roster's own checks find in a finished dev card: the project's `checks` and the evidence
-    scripts."""
-    return project_checks(cfg, card_path) + (evidence_scripts(card_path, since) if since else [])
+    """What roster's own checks find in a finished dev card: the project's `checks`, the evidence
+    scripts, and an evidence folder left empty."""
+    return (project_checks(cfg, card_path) + (evidence_scripts(card_path, since) if since else [])
+            + missing_evidence(card_path))
