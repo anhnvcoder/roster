@@ -143,12 +143,16 @@ def _keep_plan(critique: Path, cards: list[Path]) -> None:
 def _order_problems(lead_path: Path) -> str:
     """The run-order gaps roster finds in the plan without a model (`runner.plan_problems`), for
     the advisor to raise: the lead fixes them in the same round as the rest of the critique."""
-    found = runner.plan_problems(lead_path.parent, pending=True)
+    try:
+        rules = config.load(lead_path.parents[3]).data.get("plan_rules")
+    except ConfigError:
+        rules = None
+    found = runner.plan_problems(lead_path.parent, pending=True, rules=rules)
     if not found:
         return ""
     lines = "\n".join(f"- {p}" for p in found)
-    return ("\n\nroster checked the run order without a model and found these; list each as a P1 finding "
-            f"(the lead adds the `after:`), unless the plan says why the order does not matter:\n{lines}")
+    return ("\n\nroster checked the plan without a model and found these; list each as a finding (P1 unless "
+            f"the line says otherwise), unless the plan says why it does not apply:\n{lines}")
 
 
 def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:

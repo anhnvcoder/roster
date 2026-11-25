@@ -23,7 +23,9 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   trong danh sách Result của lead, không cần model: hai card có `owns` chồng nhau mà không có đường
   `after:` nối chúng, hoặc card `<n>-final-check` không chạy sau mọi card dev, được đưa vào card
   critique của plan thành P1 và in `# warning:` khi một trong hai card chạy. Card viết thêm sau plan
-  (follow-up, fix) không có dòng trong Result nên không bị kiểm.
+  (follow-up, fix) không có dòng trong Result nên không bị kiểm. Cùng lượt đó roster kiểm chữ của từng
+  card: thiếu `## Goal` hay `## Definition of Done`, DoD grep cả `git diff` mà không lọc `^+`, dòng DoD
+  khớp `plan_rules` của project, và card chép lại dòng trong `## Definitions` của lead.
 - File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
 
 ## Worker được làm gì

@@ -1070,19 +1070,19 @@ class PlanReviewTest(RunnerBase):
                            "- T-2 dev — on top — after: T-1 — review: pattern\n"
                            "- T-3 dev — beside — after: none — review: pattern\n"))
         (self.card.parent / "T-9.md").write_text(CARD.format(attempts=0).replace("T-1", "T-9"))  # a later fix card
-        found = runner.plan_problems(self.card.parent)
+        found = [p for p in runner.plan_problems(self.card.parent) if "no `after:`" in p]
         self.assertEqual(len(found), 2, found)
         self.assertTrue(found[0].startswith("T-1 and T-3 both own src/ but no `after:` orders them"), found)
         self.assertTrue(found[1].startswith("T-2 and T-3 both own src"), found)
         self.assertIn("put the one that goes second `after:` the other in the lead's Result line", found[0])
-        self.assertIn("list each as a P1 finding", review.plan_card(lead, card.read(lead)[0]).read_text())
+        self.assertIn("list each as a finding (P1 unless", review.plan_card(lead, card.read(lead)[0]).read_text())
         self.advisor("done")
         code, out, err = self.run_card("done")
         self.assertEqual(code, 0, err)
         self.assertIn("# warning: T-1 and T-3 both own src", out)
         self.assertNotIn("T-2 and T-3", out)  # only what concerns the card that starts
         lead.write_text(lead.read_text().replace("beside — after: none", "beside — after: T-2"))
-        self.assertEqual(runner.plan_problems(self.card.parent), [])
+        self.assertEqual([p for p in runner.plan_problems(self.card.parent) if "no `after:`" in p], [])
 
     def test_a_final_check_runs_after_every_dev_card_before_it(self):
         self.plan(cards=2)
@@ -1094,12 +1094,35 @@ class PlanReviewTest(RunnerBase):
             "## Result\n", "## Result\n- T-1 dev — a — after: none — review: pattern\n"
                            "- T-2 dev — b — after: T-1 — review: pattern\n"
                            "- 80-final-check tester — all — after: T-1 — review: none\n"))
-        self.assertEqual(runner.plan_problems(self.card.parent), [
+        self.assertEqual([p for p in runner.plan_problems(self.card.parent) if "final-check checks" in p], [
             "80-final-check checks the whole run but is not `after:` T-2: add them (or a card that runs "
             "after them) to its `after:` in the lead's Result line"])
         t2 = self.card.parent / "T-2.md"
         t2.write_text(t2.read_text().replace("status: todo", "status: done"))
-        self.assertEqual(runner.plan_problems(self.card.parent, pending=True), [])  # T-2 is done: nothing left to order
+        self.assertEqual([p for p in runner.plan_problems(self.card.parent, pending=True) if "final-check checks" in p],
+                         [])  # T-2 is done: nothing left to order
+
+    def test_a_cards_own_text_is_checked_against_the_plan(self):
+        self.plan(cards=2)
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace(
+            "## Result\n", "## Definitions\n- restore: only the rows the check added, by id, never the whole table\n\n"
+                           "## Result\n- T-1 dev — a — after: none — review: pattern\n"
+                           "- T-2 dev — b — after: T-1 — review: pattern\n"))
+        good = ("# T-{n}\n\n## Goal\nx\n\n## Definition of Done\n- [ ] `make test` passes\n\n## Result\n")
+        self.card.write_text(self.card.read_text().split("# T-1")[0] + good.format(n=1).replace(
+            "`make test` passes", "`git diff | grep -c TODO` is 0\n- [ ] `go test ./...` passes\n"
+                                  "- restore: only the rows the check added, by id, never the whole table"))
+        t2 = self.card.parent / "T-2.md"
+        t2.write_text(t2.read_text().split("# T-2")[0] + "# T-2\n\n## Result\n")
+        rules = [{"pattern": r"\bgo test\b", "why": "Go checks run through make"}]
+        found = runner.plan_problems(self.card.parent, rules=rules)
+        self.assertIn("T-1: its Definition of Done greps a `git diff` without keeping only added lines", "\n".join(found))
+        self.assertIn("T-1: its Definition of Done has `- [ ] `go test ./...` passes`, which the project's "
+                      "plan_rules refuse: Go checks run through make", found)
+        self.assertIn("T-1 restates 1 line(s) of the lead's `## Definitions`", "\n".join(found))
+        self.assertIn("T-2 has no ## Goal or ## Definition of Done section", "\n".join(found))
+        self.assertNotIn("T-1 has no", "\n".join(found))
 
     def test_the_user_can_skip_the_critique(self):
         self.plan()

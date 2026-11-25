@@ -368,7 +368,7 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     if early:
         out(f"# warning: {early}")
     if role in PLANNED_ROLES:
-        for problem in plan_problems(card_path.resolve().parent, pending=True):
+        for problem in plan_problems(card_path.resolve().parent, pending=True, rules=cfg.data.get("plan_rules")):
             if re.search(rf"(?<![\w-]){re.escape(card_path.stem)}(?![\w-])", problem):
                 out(f"# warning: {problem}")
     owns = job.meta.get("owns")
@@ -481,14 +481,45 @@ def not_yet(card_path: Path) -> str | None:
     return None
 
 
-def plan_problems(cards_dir: Path, pending: bool = False) -> list[str]:
+GREP_DIFF = re.compile(r"git diff\b[^\n|]*\|\s*(?:e|r|f)?grep\b(?![^\n]*\^\\?\+)")
+
+
+def card_problems(cards_dir: Path, ids: list[str], planned: dict, definitions: str,
+                  rules: list | None = None) -> list[str]:
+    """What a planned card's own text gets wrong, decided without a model: a missing Goal or
+    Definition of Done, a DoD that greps a whole `git diff` (it matches removed and context lines
+    too), a DoD line the project's `plan_rules` forbid, and a lead Definition restated in a card."""
+    problems = []
+    defined = {ln.strip(" -*").strip() for ln in definitions.splitlines() if len(ln.strip(" -*").strip()) >= 40}
+    for cid in ids:
+        _, body = card.read(cards_dir / f"{cid}.md")
+        missing = [h for h in ("## Goal", "## Definition of Done") if h not in body]
+        if missing:
+            problems.append(f"{cid} has no {' or '.join(missing)} section: a worker cannot know when it is done")
+        dod = card.section(body, "## Definition of Done")
+        if GREP_DIFF.search(dod):
+            problems.append(f"{cid}: its Definition of Done greps a `git diff` without keeping only added lines "
+                            f"(`grep '^+'` first): removed and context lines match too, so the check lies")
+        for rule in rules or []:
+            hit = next((ln for ln in dod.splitlines() if re.search(rule["pattern"], ln)), None)
+            if hit:
+                problems.append(f"{cid}: its Definition of Done has `{hit.strip()[:80]}`, which the project's "
+                                f"plan_rules refuse: {rule.get('why', rule['pattern'])}")
+        restated = [ln for ln in defined if ln in body]
+        if restated:
+            problems.append(f"{cid} restates {len(restated)} line(s) of the lead's `## Definitions` "
+                            f"(\"{restated[0][:60]}…\"): point to them instead (P2 when the same, P1 when it differs)")
+    return problems
+
+
+def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = None) -> list[str]:
     """What the run order of the lead's Result list leaves out, decided without a model: two planned
     cards whose `owns` overlap with no `after:` path between them (roster refuses to run them at
     the same time, so which goes first is left to chance), and a final check (`<n>-final-check`)
     that does not run after every dev card that is not planned after it. `pending` keeps only what
     can still go wrong: pairs whose cards are both not done. Only cards the Result list names
     count: one added after the plan (a fix card, a follow-up) runs once what it fixes is done."""
-    planned, after, listed = {}, {}, set()
+    planned, after, listed, definitions = {}, {}, set(), ""
     for path in sorted(cards_dir.glob("*.md")):
         try:
             meta, body = card.read(path)
@@ -498,6 +529,7 @@ def plan_problems(cards_dir: Path, pending: bool = False) -> list[str]:
             owns = meta.get("owns")
             planned[path.stem] = (meta, owns if isinstance(owns, list) else [])
         elif meta.get("role") == "lead":
+            definitions += card.section(body, "## Definitions")
             for line in card.section(body, "## Result").splitlines():
                 head = re.match(r"[-*\s`]*([\w.-]+)", line)
                 found = AFTER.search(line)
@@ -534,7 +566,7 @@ def plan_problems(cards_dir: Path, pending: bool = False) -> list[str]:
         if missing:
             problems.append(f"{check} checks the whole run but is not `after:` {', '.join(missing)}: add them "
                             f"(or a card that runs after them) to its `after:` in the lead's Result line")
-    return problems
+    return problems + card_problems(cards_dir, [c for c in ids if open_(c)], planned, definitions, rules)
 
 
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:

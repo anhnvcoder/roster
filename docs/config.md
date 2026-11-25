@@ -57,6 +57,7 @@ Thường chỉ có:
 | `review_profile` | mọi review của project trên một profile (ví dụ `claude-api`) |
 | `shared` | đường dẫn mà phiên khác hay bạn cũng sửa, xoá, commit, amend trong lúc card chạy (ví dụ mọi folder không phải code như `plans/`, `docs/`, `infra/`, ghi chép của mọi ticket). Ở đó thay đổi ngoài `owns` và HEAD đổi chỉ tính cho worker khi chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run |
 | `resources` | tài nguyên dùng chung (dưới) |
+| `plan_rules` | `[{"pattern": "\\bgo test\\b", "why": "Go checks run through make"}]`: dòng Definition of Done khớp `pattern` là finding của critique plan (lệnh project cấm gọi thẳng) |
 | `checks` | lệnh kiểm của project roster chạy sau mỗi card dev, trước review ([dưới](#check-của-project)) |
 | `limits` | giới hạn số của project (dòng mỗi khối comment, ký tự mỗi dòng comment, dòng mỗi file): roster đếm trên phần card dev vừa thêm, trước review ([dưới](#giới-hạn-của-project)) |
 
