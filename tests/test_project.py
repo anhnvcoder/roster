@@ -54,7 +54,7 @@ class ProjectTest(unittest.TestCase):
         self.assertIn("  lead      opus high\n  dev       sonnet medium\n  reviewer  opus high", out)
         self.assertNotIn("keep roster's files out of git", out)  # not a git repository
         self.assertIn("echo '@", out)
-        self.assertIn("roster/session.md' >> CLAUDE.local.md", out)
+        self.assertIn("/session.md' >> CLAUDE.local.md", out)
         code, out, err = self.roster("remove")
         self.assertEqual(code, 0, err)
         self.assertEqual(tree(self.root), before)

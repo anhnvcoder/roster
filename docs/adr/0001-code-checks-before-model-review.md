@@ -7,7 +7,7 @@
 
 Đo trên sổ sự kiện (4.302 lượt, 10/10 tới 25/11/2026): critique plan đòi sửa ở 81% vòng (671 P1),
 review card judgment đòi sửa ở 27% (1.579 P2), phiên chính sửa tay 361 lần. Đọc lại khoảng 1.400 finding
-của Acme và svp thấy một phần lặp lại theo mẫu mà máy bắt được: hai card sở hữu cùng file mà không có
+của một dự án khách hàng nhiều repo và svp thấy một phần lặp lại theo mẫu mà máy bắt được: hai card sở hữu cùng file mà không có
 `after:`, final check không chạy sau mọi card dev, DoD grep cả `git diff`, script bằng chứng thiếu
 `pipefail` nên không thể fail, luật lệnh của project (`docker` thiếu `env -u`, `kubectl` thiếu
 `--context`). Mỗi lỗi như vậy tốn một vòng model để tìm và một vòng nữa để sửa; viết thêm một dòng

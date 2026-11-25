@@ -1397,7 +1397,7 @@ class OwnsTest(unittest.TestCase):
             self.assertEqual(runner.changed_outside(untracked, {}, [], "card.md", root), ["n.txt"])
 
     def test_files_shown_by_an_ignore_rule_fixed_mid_run_are_not_changed(self):
-        # globex card 95 fixed `.gitignore`, and tests other cards wrote earlier under the
+        # a card fixed `.gitignore`, and tests other cards wrote earlier under the
         # directory it had hidden showed up as new files
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

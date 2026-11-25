@@ -1,5 +1,14 @@
 # roster
 
+> **English summary.** roster turns one Claude Code (or Codex) session into the coordinator of a
+> small team of AI workers with fixed roles: a lead plans the work as task cards, an advisor
+> critiques the plan, developers each take a card in a fresh process, a reviewer checks each change,
+> and a tester checks the whole. Every role can run on a different model or provider, and whatever
+> can be checked in code (owned paths, git history, line limits, run order, project checks, budget)
+> is checked by roster rather than trusted to the model. Python 3.11+, standard library only.
+> The documentation below is in Vietnamese; the role prompts and code are in English.
+> MIT licensed.
+
 **roster biến một phiên Claude Code (hoặc Codex) thành người điều phối một nhóm AI có vai rõ ràng**: một AI lên
 kế hoạch, một AI khác phản biện kế hoạch, nhiều AI làm từng phần việc, một AI khác review từng phần,
 một AI kiểm cuối. Mỗi việc chạy trong một tiến trình riêng với context sạch, và những gì kiểm được
@@ -192,3 +201,8 @@ flowchart TD
 | `docs/` | tài liệu chi tiết |
 | `evals/` | bộ eval và kết quả |
 | `tests/` | test (`python3 -m unittest`) |
+| `.github/workflows/test.yml` | CI chạy test trên Python 3.11 và 3.13 |
+
+## Giấy phép
+
+[MIT](LICENSE). Báo lỗi bảo mật: xem [SECURITY.md](SECURITY.md); đóng góp: [CONTRIBUTING.md](CONTRIBUTING.md).
