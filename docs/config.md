@@ -59,6 +59,7 @@ Thường chỉ có:
 | `resources` | tài nguyên dùng chung (dưới) |
 | `prices` | `{"codex-sub/sol": {"input": 1.25, "output": 10, "cache_read": 0.125}}` (USD mỗi triệu token; số ở đây chỉ là ví dụ, điền giá thật của gói bạn dùng): `roster stats` tính chi phí ước lượng từ token cho lượt mà engine không báo giá (Codex), ghi `~$… from tokens`; để trống thì các lượt đó vẫn là `unpriced` |
 | `plan_rules` | `[{"pattern": "\\bgo test\\b", "why": "Go checks run through make"}]`: dòng Definition of Done khớp `pattern` là finding của critique plan (lệnh project cấm gọi thẳng) |
+| `feature_map` | đường tới tài liệu bản đồ tính năng của project (`docs/feature-map.md`): mỗi tính năng có gì, người dùng tới đó bằng đường nào, cái gì chứng minh nó chạy. Lead, tester và reviewer được trỏ tới nó để dùng chung một bộ từ; `roster explore` đi theo nó |
 | `checks` | lệnh kiểm của project roster chạy sau mỗi card dev, trước review ([dưới](#check-của-project)) |
 | `limits` | giới hạn số của project (dòng mỗi khối comment, ký tự mỗi dòng comment, dòng mỗi file): roster đếm trên phần card dev vừa thêm, trước review ([dưới](#giới-hạn-của-project)) |
 

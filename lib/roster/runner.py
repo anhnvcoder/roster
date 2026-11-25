@@ -249,6 +249,14 @@ def prepare(cfg: Config, role: str, card_path: Path, override: dict | None = Non
                    f"`{rel(defs, root)}`. Read them before you start: they bind this card"
                    f"{' and the change you review' if role == 'reviewer' else ''}; where the card and "
                    f"they disagree, say so under Blockers / Questions.\n")
+    fmap = cfg.data.get("feature_map")
+    if fmap and role in ("lead", "tester", "reviewer") and (root / fmap).is_file():
+        # one vocabulary for what the product does: which features exist, how a user reaches each,
+        # what proves it works; a tester stops guessing where "the thing in the sidebar" is
+        prompt += (f"\nThe project's feature map is `{fmap}`: what features exist, how a user reaches each, "
+                   f"and what proves it works. Name features and paths as it does"
+                   f"{'; a tester follows its routes and proofs' if role != 'reviewer' else ''}; a feature the "
+                   f"change adds or moves that it lacks is worth a line under Blockers / Questions.\n")
     if role == "lead" and resources:
         prompt += ("\nShared resources of this project, the names a card's `uses:` takes:\n"
                    + "".join(f"- `{name}`: {what}\n" for name, what in resources.items()))

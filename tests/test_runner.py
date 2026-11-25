@@ -460,6 +460,17 @@ class RunnerTest(RunnerBase):
         (self.card.parent.parent / "run.json").write_text(json.dumps({"budget": {"usd": 5, "hours": 10}}))
         self.assertEqual(self.run_card("done")[0], 0)
 
+    def test_the_feature_map_is_pointed_to_for_the_roles_that_test_and_plan(self):
+        (self.w.project / ".roster.json").write_text(json.dumps({"feature_map": "docs/feature-map.md"}))
+        dev = runner.prepare(self.w.load(), "dev", self.card).prompt
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: reviewer"))
+        self.assertNotIn("feature map", runner.prepare(self.w.load(), "reviewer", self.card).prompt)  # no file yet
+        (self.w.project / "docs").mkdir(exist_ok=True)
+        (self.w.project / "docs" / "feature-map.md").write_text("# Features\n")
+        self.assertIn("The project's feature map is `docs/feature-map.md`",
+                      runner.prepare(self.w.load(), "reviewer", self.card).prompt)
+        self.assertNotIn("feature map", dev)
+
     def test_an_evidence_folder_the_card_owns_may_not_stay_empty(self):
         from roster import checks
         self.card.write_text(self.card.read_text().replace(
