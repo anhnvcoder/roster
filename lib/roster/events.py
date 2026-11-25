@@ -8,7 +8,8 @@ before the ledger.
 Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `card`:
 - run: role, engine, provider, model, effort, profile, tier, staffing, start, status, attempts,
   seconds, cost (null when the engine gives none), tokens, owns, reply, fallbacks; a reviewer's
-  or advisor's run adds verdict and p0, p1, p2 (the findings in its Result)
+  or advisor's run adds verdict and p0, p1, p2 (the findings in its Result), and labels
+  ({"P1:concurrency": 2, …}: the kind each finding names)
 - gate: level, p, on
 - accept: status, why
 - fixed: what
@@ -26,6 +27,11 @@ from pathlib import Path
 from . import card
 
 FINDING = re.compile(r"^[-*]?\s*(P[012])\b", re.M)
+# the kind of a finding, from the closed list in roles/reviewer.md and roles/advisor.md:
+# `P1 [concurrency] path:line — …`; `roster lessons` counts them across runs
+LABEL = re.compile(r"^[-*]?\s*\**(P[012])\**\s*\[([a-z-]+)\]", re.M)
+LABELS = ("security", "data", "concurrency", "query", "contract", "logic", "errors", "test", "docs",
+          "style", "scope", "ops", "plan-order", "plan-dod", "plan-card", "plan-spec")
 VERDICT = re.compile(r"^Verdict:\s*([\w-]+)", re.M)
 REVIEWING = ("reviewer", "advisor")
 
@@ -66,7 +72,10 @@ def findings(text: str) -> dict:
     counts = {p: 0 for p in ("p0", "p1", "p2")}
     for severity in FINDING.findall(text):
         counts[severity.lower()] += 1
-    return {"verdict": found.group(1) if found else None, **counts}
+    labels = defaultdict(int)
+    for severity, label in LABEL.findall(text):
+        labels[f"{severity}:{label if label in LABELS else 'other'}"] += 1
+    return {"verdict": found.group(1) if found else None, **counts, **({"labels": dict(labels)} if labels else {})}
 
 
 def review_of(card_path: Path) -> dict:

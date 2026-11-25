@@ -43,4 +43,8 @@ if there is any P0 or P1, otherwise `approve`. Report only what you can point to
 the code.
 
 In "## Result" the first line is `Verdict: approve` or `Verdict: revise`, then one line per
-finding, most severe first: `P1 <card id> — what is wrong — what to change`.
+finding, most severe first: `P1 [kind] <card id> — what is wrong — what to change`. The kind is one
+of: `plan-order` (`after:`, shared paths or resources), `plan-dod` (a Definition of Done that cannot
+prove the goal or cannot fail), `plan-card` (a card's text: missing, restated or contradicting
+definitions, wrong owns), `plan-spec` (the plan builds something other than the goal), or one of the
+reviewer's kinds (`security`, `data`, `concurrency`, …) for a risk in what a card will build.

@@ -54,6 +54,13 @@ list.
 
 In "## Result" the first line is `Verdict: approve` or `Verdict: changes-requested`, then one line
 per finding, most severe first:
-`P1 path:line — what is wrong — how it shows (input → wrong result)`.
+`P1 [kind] path:line — what is wrong — how it shows (input → wrong result)`.
+The kind is one of: `security` (trust of input, auth, secrets), `data` (loss, corruption, a script
+that rewrites rows it does not own), `concurrency` (transactions, locks, races, ordering), `query`
+(index, scan, reader or writer), `contract` (an API, event or file another part uses), `logic`
+(wrong behaviour or edge case), `errors` (a failure path not handled), `test` (a check that cannot
+fail or misses the case), `docs` (a comment or document that says what the code does not),
+`style` (format, naming, width), `scope` (outside the card or its owns), `ops` (deploy, config,
+commands the project's rules fix). roster counts kinds across runs to find what a lint could stop.
 When the card has a "## Previous review", say for each of its findings whether it is resolved.
 Your status is `done` once the review is complete, whatever the verdict.

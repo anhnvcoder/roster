@@ -124,3 +124,15 @@ bạn bảo.
 - Khi bật, run nào cũng phải có review cuối, dù nhỏ.
 - Phiên chính vẫn tự chạy `roster review <card>` được nếu muốn soát riêng một card.
 - Đánh đổi: lỗi lộ muộn hơn (card sau đã xây lên trên nó), và một reviewer phải đọc diff của cả run.
+
+## Loại finding và `roster lessons`
+
+Mỗi finding ghi loại ngay sau mức: `P1 [concurrency] path:line — …`. Danh sách đóng ở
+`roles/reviewer.md` (`security`, `data`, `concurrency`, `query`, `contract`, `logic`, `errors`, `test`,
+`docs`, `style`, `scope`, `ops`) và `roles/advisor.md` (thêm `plan-order`, `plan-dod`, `plan-card`,
+`plan-spec`). Sổ sự kiện ghi số finding theo loại (`labels`).
+
+`roster lessons` đọc finding của mọi card review, critique và review cuối trong `.roster/runs/` của
+project, cộng các lần phiên chính sửa tay (`roster fixed`). Finding cũ chưa có loại thì đoán từ chữ.
+Loại có P0, P1 hay sửa tay ở từ hai run trở lên là một bài học: lệnh in ví dụ và cách thường chặn nó
+bằng code. Từ đó: thêm `checks` cho project, một lint, hay một hook (luật "Code over prose").

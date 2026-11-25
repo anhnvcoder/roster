@@ -225,7 +225,7 @@ lead card's Goal and the code they refer to.
   `{lead_path.stem}{sep}review*.md` cards; your verdict is yours.
 
 ## Definition of Done
-- [ ] Result starts with the verdict and lists findings with severity, card and what to change
+- [ ] Result starts with the verdict and lists findings with severity, kind, card and what to change
 
 ## Result
 <!-- worker: at most 15 lines -->
@@ -324,7 +324,7 @@ Paths under review (every card's `owns`):
   `{lead_path.stem}{sep}final-review*.md` cards; your verdict is yours.
 
 ## Definition of Done
-- [ ] Result starts with the verdict and lists findings with severity, location, the cards involved
+- [ ] Result starts with the verdict and lists findings with severity, kind, location, the cards involved
   and how each shows
 
 ## Result
@@ -393,7 +393,7 @@ Paths under review:
   `{dev_path.stem}{sep}review*.md` cards; your verdict is yours.
 
 ## Definition of Done
-- [ ] Result starts with the verdict and lists findings with severity, location and how each shows
+- [ ] Result starts with the verdict and lists findings with severity, kind, location and how each shows
 
 ## Result
 <!-- worker: at most 15 lines -->

@@ -1,0 +1,130 @@
+"""`roster lessons`: the mistakes that come back, across a project's runs, so the next one is stopped
+by code (a project check, a lint, a hook) rather than by another review round.
+
+It reads the findings of every review, plan critique and final review card under the project's
+`.roster/runs/` (the Result and the "## Previous review" it kept), and what the main session fixed by
+hand (`roster fixed` in the ledger). Each finding has a kind: the one the reviewer wrote
+(`P1 [concurrency] …`, see roles/reviewer.md), or, for findings written before kinds existed, one
+guessed from its words. A kind found in several runs is a lesson; the report names it with a few
+examples and says what usually stops it.
+"""
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from . import card, events
+
+FINDING_LINE = re.compile(r"^[-*]?\s*\**(P[012])\**\b[\s:—-]*(?:\[([a-z-]+)\])?\s*(.+)$", re.M)
+
+# words that name a kind, for findings written before reviewers wrote one; first match wins
+GUESS = [
+    ("security", r"\b(inject\w*|xss|csrf|auth\w*|token|secret|password|permission|traversal|open redirect|"
+                 r"untrusted|sanitiz\w*|leak\w*)\b|quyền|lộ "),
+    ("data", r"data loss|corrupt\w*|\btruncate\b|restore\w* (the )?(whole )?table|toàn bộ bảng|"
+             r"\boverwrit\w*|destructive|mất dữ liệu|xóa dòng|xoá dòng"),
+    ("concurrency", r"\b(deadlock|race|locks?|locking|transactions?|concurren\w*|idempoten\w*|atomic\w*)\b|"
+                    r"for update|for share|giao dịch|\bkhoá\b|\bkhóa\b"),
+    ("query", r"\b(index(es)?|full scan|explain|n\+1|slow query|dependent subquery|reader|writer|replica)\b|"
+              r"chỉ mục"),
+    ("contract", r"\b(breaking|consumers?|dto|openapi|proto)\b|response (shape|field)|api contract|schema change"),
+    ("test", r"cannot fail|can't fail|never fails|always (passes|exits? 0)|\bflaky\b|\bpipefail\b|"
+             r"không thể fail|luôn (qua|pass)"),
+    ("docs", r"\b(stale|outdated|jsdoc|readme|adr|runbook|docs?|documentation|wording)\b|comment (says|claims)|"
+             r"tài liệu"),
+    ("ops", r"\b(docker|kubectl|helm|terraform|workflow|ci|makefile|deploy|compose|dotenv)\b"),
+    ("style", r"\b(format\w*|prettier|naming|indent\w*|typo)\b|line (length|width)|over \d+ (chars|characters)"),
+    ("errors", r"\b(unhandled|swallow\w*|catch|fallback|timeout)\b|error handling"),
+    ("scope", r"outside (the )?(card|owns|scope)|not in (the )?spec|ngoài phạm vi"),
+]
+STOPS = {
+    "security": "a review at judgment level (tag the card `security`); a lint only for one exact API",
+    "data": "a hook or check that refuses DELETE/UPDATE without a WHERE on owned ids in scripts",
+    "concurrency": "a check that flags new shared locks or calls out of a transaction; the rest is review",
+    "query": "an EXPLAIN check in the smoke run (no `type: ALL` on big tables)",
+    "contract": "a contract test or schema diff in `checks` (oasdiff, buf breaking)",
+    "logic": "a test of the edge case: a red-before-green check in the card's evidence",
+    "errors": "a test of the failure path in the card's evidence",
+    "test": "roster's evidence-script check, and checks that fail on the base tree first",
+    "docs": "a check for the drift a script can see (a count, a name, a path that must exist)",
+    "style": "the formatter or linter in `checks`, or `limits`",
+    "scope": "owns and the plan's `after:` (roster checks both)",
+    "ops": "a grep in `checks` for the command rule the project's AGENTS.md states",
+    "plan-order": "roster's plan check (`after:` for shared paths, the final check last)",
+    "plan-dod": "a plan check for the DoD pattern (a grep without `^+`, a direct `go test`)",
+    "plan-card": "the lead's `## Definitions` (cards point to them, never restate them)",
+    "plan-spec": "a sharper lead Goal; nothing a script can do",
+}
+
+
+def kind_of(label: str | None, text: str) -> str:
+    if label:
+        return label if label in events.LABELS else "other"
+    low = text.lower()
+    return next((k for k, words in GUESS if re.search(words, low)), "logic")
+
+
+def review_findings(project: Path) -> list[dict]:
+    """Every finding of the project's review cards: run, card, severity, kind, text."""
+    out = []
+    for path in sorted((project / ".roster" / "runs").glob("*/cards/*.md")):
+        try:
+            meta, body = card.read(path)
+        except card.CardError:
+            continue
+        if meta.get("role") not in events.REVIEWING:
+            continue
+        run = path.parent.parent.name
+        seen = set()
+        for section in ("## Result", "## Previous review"):
+            for m in FINDING_LINE.finditer(card.section(body, section)):
+                severity, label, text = m.group(1), m.group(2), m.group(3).strip()
+                if text in seen:
+                    continue
+                seen.add(text)
+                out.append({"run": run, "card": path.stem, "severity": severity,
+                            "kind": kind_of(label, text), "guessed": not label, "text": text})
+    return out
+
+
+def main_fixes(project: Path) -> list[dict]:
+    """What the main session fixed by hand after a review (`roster fixed`): corrections too."""
+    return [{"run": e.get("run"), "card": e.get("card"), "severity": "fix", "kind": kind_of(None, str(e.get("what"))),
+             "guessed": True, "text": str(e.get("what"))}
+            for e in events.read() if e.get("kind") == "fixed" and e.get("project") == str(project.resolve())]
+
+
+def lessons(project: Path, since: str | None = None, min_runs: int = 2, shown: int = 3, out=print) -> int:
+    project = project.resolve()
+    found = [f for f in review_findings(project) + main_fixes(project) if not since or (f["run"] or "") >= since]
+    if not found:
+        out(f"no review findings under {project / '.roster' / 'runs'}")
+        return 0
+    by_kind = defaultdict(list)
+    for f in found:
+        by_kind[f["kind"]].append(f)
+    runs = len({f["run"] for f in found})
+    guessed = sum(f["guessed"] for f in found)
+    out(f"{len(found)} findings and main-session fixes in {runs} runs of {project.name}"
+        + (f" ({guessed} with a kind guessed from their words)" if guessed else ""))
+    rows = []
+    for kind, fs in by_kind.items():
+        in_runs = {f["run"] for f in fs}
+        sev = defaultdict(int)
+        for f in fs:
+            sev[f["severity"]] += 1
+        rows.append((len(in_runs), kind, fs, sev))
+    rows.sort(key=lambda r: (-(r[3]["P0"] * 4 + r[3]["P1"] * 2 + r[3]["P2"] + r[3]["fix"]), r[1]))
+    out(f"\n{'kind':12} {'runs':>4} {'P0':>4} {'P1':>4} {'P2':>5} {'fixed':>5}")
+    for n, kind, fs, sev in rows:
+        out(f"{kind:12} {n:>4} {sev['P0']:>4} {sev['P1']:>4} {sev['P2']:>5} {sev['fix']:>5}")
+    lessons_ = [r for r in rows if r[0] >= min_runs and (r[3]["P0"] or r[3]["P1"] or r[3]["fix"])]
+    if lessons_:
+        out(f"\nlessons: kinds with a P0, P1 or a hand fix in {min_runs} runs or more, worst first")
+    for n, kind, fs, sev in lessons_:
+        out(f"\n{kind} — in {n} runs · what usually stops it: {STOPS.get(kind, 'look at the examples')}")
+        worst = sorted(fs, key=lambda f: ("P0", "P1", "fix", "P2").index(f["severity"]))
+        for f in worst[:shown]:
+            out(f"  {f['severity']} {f['run']}/{f['card']}: {f['text'][:150]}")
+    return 0

@@ -82,6 +82,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("run", nargs="?", help="run id or directory (default: the latest run)")
     p.add_argument("--every", type=float, default=10, help="minutes between progress lines (default 10)")
 
+    p = sub.add_parser("lessons", help="the kinds of mistake that come back across this project's runs, "
+                                       "with examples and what usually stops each (a check, a lint, a hook)")
+    p.add_argument("--since", help="only runs from this id on (e.g. 261101)")
+    p.add_argument("--min-runs", type=int, default=2, help="a lesson is a kind found in this many runs (default 2)")
+    p.add_argument("--examples", type=int, default=3, help="examples shown per lesson (default 3)")
+
     p = sub.add_parser("stats", help="what the events ledger holds: runs, time and cost by project and seat, "
                                      "what reviews found")
     p.add_argument("--project", type=Path, help="only this project (its root)")
@@ -176,6 +182,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "watch":
             from . import watch
             return watch.watch(config.load(Path.cwd()), args.run, every=args.every * 60)
+        if args.cmd == "lessons":
+            from . import lessons
+            return lessons.lessons(config.load(Path.cwd()).project_root, args.since, args.min_runs, args.examples)
         if args.cmd == "stats":
             if args.import_:
                 cfg = config.load(Path.cwd())
