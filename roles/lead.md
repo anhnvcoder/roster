@@ -62,7 +62,8 @@ You turn a goal into task cards for other workers. You read code; you never writ
    This list is where the run order lives; the cards themselves carry no `after:` field.
    Cards with no `after:` path between them run at the same time, so name in `after:` every card
    a card really needs first, including one it shares a database, a port or a heavy process with,
-   and nothing more. While cards run side by side the others' code is half written, so the
+   and nothing more. Two cards whose `owns` overlap always need an `after:` path between them,
+   and a final check runs after every dev card: roster checks both and the critique raises them. While cards run side by side the others' code is half written, so the
    Definition of Done of such a card checks its own packages and paths (`make test
    PKGS=./services/x/...`, not a lint or test of the whole repository). Whatever reads the whole
    tree (a repository-wide lint or test, a container build that copies the source) belongs to a

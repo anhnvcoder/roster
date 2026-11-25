@@ -359,6 +359,10 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     early = not_yet(card_path) if role in PLANNED_ROLES else None
     if early:
         out(f"# warning: {early}")
+    if role in PLANNED_ROLES:
+        for problem in plan_problems(card_path.resolve().parent, pending=True):
+            if re.search(rf"(?<![\w-]){re.escape(card_path.stem)}(?![\w-])", problem):
+                out(f"# warning: {problem}")
     owns = job.meta.get("owns")
     for problem in repo_problems(cfg.project_root, owns if isinstance(owns, list) else []):
         out(f"# warning: {problem}")
@@ -467,6 +471,62 @@ def not_yet(card_path: Path) -> str | None:
         return (f"{cid} runs after {', '.join(waiting)} (the lead's Result line), which are not done yet: "
                 f"what this card builds on may still change")
     return None
+
+
+def plan_problems(cards_dir: Path, pending: bool = False) -> list[str]:
+    """What the run order of the lead's Result list leaves out, decided without a model: two planned
+    cards whose `owns` overlap with no `after:` path between them (roster refuses to run them at
+    the same time, so which goes first is left to chance), and a final check (`<n>-final-check`)
+    that does not run after every dev card that is not planned after it. `pending` keeps only what
+    can still go wrong: pairs whose cards are both not done. Only cards the Result list names
+    count: one added after the plan (a fix card, a follow-up) runs once what it fixes is done."""
+    planned, after, listed = {}, {}, set()
+    for path in sorted(cards_dir.glob("*.md")):
+        try:
+            meta, body = card.read(path)
+        except card.CardError:
+            continue
+        if meta.get("role") in PLANNED_ROLES:
+            owns = meta.get("owns")
+            planned[path.stem] = (meta, owns if isinstance(owns, list) else [])
+        elif meta.get("role") == "lead":
+            for line in card.section(body, "## Result").splitlines():
+                head = re.match(r"[-*\s`]*([\w.-]+)", line)
+                found = AFTER.search(line)
+                if head:
+                    listed.add(head.group(1))
+                if head and found:
+                    after.setdefault(head.group(1), set()).update(
+                        d for d in re.split(r"[,\s`]+", found.group(1)) if d)
+
+    @functools.cache
+    def before(cid: str) -> frozenset:
+        """Every card that runs before `cid` through `after:`."""
+        out = set()
+        for dep in after.get(cid, ()):
+            if dep != cid:
+                out |= {dep, *before(dep)}
+        return frozenset(out)
+
+    ordered = lambda a, b: a in before(b) or b in before(a)
+    open_ = lambda cid: not pending or planned[cid][0].get("status") != "done"
+    problems = []
+    ids = sorted(c for c in planned if c in listed)  # a card written after the plan runs when written
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            if ordered(a, b) or not (open_(a) and open_(b)):
+                continue
+            shared = sorted({x for x in planned[a][1] for y in planned[b][1] if active.overlap(x, y)})
+            if shared:
+                problems.append(f"{a} and {b} both own {few(shared)} but no `after:` orders them: put the one "
+                                f"that goes second `after:` the other in the lead's Result line")
+    for check in (c for c in ids if re.fullmatch(r"\d+[a-z]?-final-check", c)):
+        missing = [c for c in ids if planned[c][0].get("role") == "dev" and check not in before(c)
+                   and c not in before(check) and open_(c) and open_(check)]
+        if missing:
+            problems.append(f"{check} checks the whole run but is not `after:` {', '.join(missing)}: add them "
+                            f"(or a card that runs after them) to its `after:` in the lead's Result line")
+    return problems
 
 
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:

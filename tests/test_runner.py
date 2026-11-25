@@ -1015,6 +1015,46 @@ class PlanReviewTest(RunnerBase):
             other.write_text(other.read_text().replace("status: todo", "status: done"))
         self.assertNotIn("runs after", self.run_card("done")[1])
 
+    def test_cards_that_own_one_path_with_no_after_between_them_are_a_plan_problem(self):
+        self.plan()
+        from roster import review
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace(
+            "## Result\n", "## Result\n- T-1 dev — base — after: none — review: pattern\n"
+                           "- T-2 dev — on top — after: T-1 — review: pattern\n"
+                           "- T-3 dev — beside — after: none — review: pattern\n"))
+        (self.card.parent / "T-9.md").write_text(CARD.format(attempts=0).replace("T-1", "T-9"))  # a later fix card
+        found = runner.plan_problems(self.card.parent)
+        self.assertEqual(len(found), 2, found)
+        self.assertTrue(found[0].startswith("T-1 and T-3 both own src/ but no `after:` orders them"), found)
+        self.assertTrue(found[1].startswith("T-2 and T-3 both own src"), found)
+        self.assertIn("put the one that goes second `after:` the other in the lead's Result line", found[0])
+        self.assertIn("list each as a P1 finding", review.plan_card(lead, card.read(lead)[0]).read_text())
+        self.advisor("done")
+        code, out, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# warning: T-1 and T-3 both own src", out)
+        self.assertNotIn("T-2 and T-3", out)  # only what concerns the card that starts
+        lead.write_text(lead.read_text().replace("beside — after: none", "beside — after: T-2"))
+        self.assertEqual(runner.plan_problems(self.card.parent), [])
+
+    def test_a_final_check_runs_after_every_dev_card_before_it(self):
+        self.plan(cards=2)
+        lead = self.card.parent / "L-1.md"
+        (self.card.parent / "80-final-check.md").write_text(
+            CARD.format(attempts=0).replace("T-1", "80-final-check").replace("role: dev", "role: tester")
+            .replace("  - src/", "  - evidence/"))
+        lead.write_text(lead.read_text().replace(
+            "## Result\n", "## Result\n- T-1 dev — a — after: none — review: pattern\n"
+                           "- T-2 dev — b — after: T-1 — review: pattern\n"
+                           "- 80-final-check tester — all — after: T-1 — review: none\n"))
+        self.assertEqual(runner.plan_problems(self.card.parent), [
+            "80-final-check checks the whole run but is not `after:` T-2: add them (or a card that runs "
+            "after them) to its `after:` in the lead's Result line"])
+        t2 = self.card.parent / "T-2.md"
+        t2.write_text(t2.read_text().replace("status: todo", "status: done"))
+        self.assertEqual(runner.plan_problems(self.card.parent, pending=True), [])  # T-2 is done: nothing left to order
+
     def test_the_user_can_skip_the_critique(self):
         self.plan()
         code, out, err = self.run_card("done", "--skip-plan-review")

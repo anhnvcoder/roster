@@ -19,7 +19,11 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 - Card chạy khi card trong `after:` của nó (dòng Result của lead) chưa `done`: roster vẫn chạy nhưng in
   `# warning: ... runs after ...` (main session có thể cố ý chạy sớm khi card kia blocked ở câu hỏi
   không đụng tới card này).
-- Hai card chỉ được sửa chung một file (ví dụ `go.mod`) khi chạy nối nhau.
+- Hai card chỉ được sửa chung một file (ví dụ `go.mod`) khi chạy nối nhau. roster tự kiểm thứ tự này
+  trong danh sách Result của lead, không cần model: hai card có `owns` chồng nhau mà không có đường
+  `after:` nối chúng, hoặc card `<n>-final-check` không chạy sau mọi card dev, được đưa vào card
+  critique của plan thành P1 và in `# warning:` khi một trong hai card chạy. Card viết thêm sau plan
+  (follow-up, fix) không có dòng trong Result nên không bị kiểm.
 - File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
 
 ## Worker được làm gì

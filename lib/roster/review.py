@@ -140,6 +140,17 @@ def _keep_plan(critique: Path, cards: list[Path]) -> None:
     seen.write_text(json.dumps({p.name: runner.plan_hash(p) for p in cards}, indent=1), encoding="utf-8")
 
 
+def _order_problems(lead_path: Path) -> str:
+    """The run-order gaps roster finds in the plan without a model (`runner.plan_problems`), for
+    the advisor to raise: the lead fixes them in the same round as the rest of the critique."""
+    found = runner.plan_problems(lead_path.parent, pending=True)
+    if not found:
+        return ""
+    lines = "\n".join(f"- {p}" for p in found)
+    return ("\n\nroster checked the run order without a model and found these; list each as a P1 finding "
+            f"(the lead adds the `after:`), unless the plan says why the order does not matter:\n{lines}")
+
+
 def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     """Write (or refresh) the card of one advisor for a lead card (`advisor` names an extra one):
     the plan is the lead card and the cards it wrote beside it."""
@@ -148,6 +159,7 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
     path = lead_path.with_name(f"{lead_path.stem}{suffix}.md")
     others = sorted(p for p in lead_path.parent.glob("*.md")
                     if p != lead_path and runner.role_of(p) not in runner.REVIEW_ROLES)
+    order = _order_problems(lead_path)
     if path.is_file():  # another round reads the plan as it is now, cards added since included
         old_meta, old_body = card.read(path)
         seen = card.section(old_body, "## Read first")
@@ -180,7 +192,7 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
                      "under \"## Previous review\" whether it is resolved (it may be, outside these cards), "
                      "reading only what that takes; the earlier rounds critiqued the rest.")
         card.set_section(path, "## Read first",
-                         f"- `{lead_path}` (the lead card: the goal and its Result){lead_mark}\n{listed}{scope}")
+                         f"- `{lead_path}` (the lead card: the goal and its Result){lead_mark}\n{listed}{scope}{order}")
         _keep_plan(path, [lead_path, *others])
         return _new_round(path)
     listed = "\n".join(f"- `{p}`" for p in others) or "- (the lead wrote no cards)"
@@ -201,7 +213,7 @@ lead card's Goal and the code they refer to.
 
 ## Read first
 - `{lead_path}` (the lead card: the goal and its Result)
-{listed}
+{listed}{order}
 
 ## Edge cases
 - A card that asks for something the project's rules forbid is a P1 finding.
