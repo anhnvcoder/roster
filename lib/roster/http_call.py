@@ -87,6 +87,8 @@ def send(req: dict, env: dict, timeout: float = 300) -> dict:
         raise HttpError(f"{req['url']} answered {exc.code}: {detail}") from None
     except urllib.error.URLError as exc:
         raise HttpError(f"{req['url']}: {exc.reason}") from None
+    except TimeoutError:  # the answer did not come in time (urlopen raises it bare while reading)
+        raise HttpError(f"{req['url']}: no answer in {timeout:g}s") from None
 
 
 def decision_line(key: str, answer: dict) -> str:

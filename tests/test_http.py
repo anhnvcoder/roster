@@ -177,6 +177,12 @@ class AskTest(unittest.TestCase):
         self.assertIn("--questions is only for decisions models", err)
         self.assertEqual(FakeProvider.seen, [])
 
+    def test_an_answer_that_times_out_is_an_http_error(self):
+        from roster import http_call
+        with mock.patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")):
+            with self.assertRaises(http_call.HttpError):
+                http_call.send({"url": "https://x", "headers": {}, "body": {}, "method": "POST"}, {}, timeout=1)
+
     def test_http_error_is_reported(self):
         code, _, err = self.ask("broken", "x")
         self.assertEqual(code, 1)

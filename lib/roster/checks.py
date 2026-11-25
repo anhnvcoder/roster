@@ -33,7 +33,7 @@ from . import card, limits, runner
 
 OUTPUT_LINES = 25
 DEFAULT_TIMEOUT = 300
-ERREXIT = re.compile(r"^\s*set\s+-[a-zA-Z]*e", re.M)
+ERREXIT = re.compile(r"^\s*set\s+(-[a-zA-Z]*e|.*-o\s+errexit\b)", re.M)  # `set -e…` or `set -o errexit`
 PIPEFAIL = re.compile(r"pipefail")
 
 
