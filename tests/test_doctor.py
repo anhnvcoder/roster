@@ -80,6 +80,25 @@ class DoctorTest(unittest.TestCase):
         self.assertTrue(any(l.startswith("Review gate after dev cards: skipped — provider 'openrouter'")
                             for l in lines))
 
+    def test_a_decisions_model_that_lists_but_does_not_answer_is_marked(self):
+        data = config.deep_merge(self.w.load().data, {
+            "providers": {"dec": {"api": "decisions", "base_url": "https://dec.test/api", "key_env": "DEC_KEY",
+                                  "models": {"jev": "t/jev"}}},
+            "gate": {"model": "jev", "questions": {"auth": "q"}}, "staffing": {"model": "jev", "roles": ["dev"]}})
+        calls = []
+
+        def refuse(req, env, timeout=None):
+            calls.append(req["url"])
+            raise http_call.HttpError('https://dec.test/api/decisions answered 400: {"error":"cannot be relayed"}')
+        lines = []
+        with mock.patch.dict(os.environ, {"DEC_KEY": "k"}), mock.patch.object(http_call, "send", refuse), \
+                mock.patch.object(http_call, "list_models", lambda p, env: ["t/jev"]):
+            doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+        jev = next(l for l in lines if l.startswith("Jev"))
+        self.assertIn('✗ gate: 400: {"error":"cannot be relayed"} (roster runs without it)', jev)
+        self.assertIn("✗ staffing: 400", jev)
+        self.assertEqual(calls, ["https://dec.test/api/decisions"])  # one probe for the model both use
+
     def test_staffing_seats_the_project_does_not_allow_are_marked(self):
         data = config.deep_merge(self.w.load().data, {
             "allow_providers": ["openrouter"],

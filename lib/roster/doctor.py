@@ -321,7 +321,7 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
     if blocked:
         out(f"  not allowed here: {', '.join(blocked)}")
 
-    jev = []
+    jev, probed = [], {}
     for key, label in (("gate", "gate"), ("staffing", "staffing")):
         settings = data.get(key)
         if not settings:
@@ -337,6 +337,16 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
             continue
         detail = (f"{sum(1 for q in settings.get('questions', {}).values() if q)} questions" if key == "gate"
                   else ", ".join(settings.get("roles", [])))
+        # listing the model is not answering: one real question (a fraction of a cent) shows that it does
+        if r.provider_cfg.get("api") == "decisions" and probed.get(r.label) is None:
+            try:
+                http_call.send(http_call.build_request(r, "Is this text a greeting?", "hello"), os.environ, timeout=30)
+                probed[r.label] = ""
+            except http_call.HttpError as exc:
+                probed[r.label] = str(exc).split(" answered ", 1)[-1][:90]
+        if probed.get(r.label):
+            jev.append(f"✗ {label}: {probed[r.label]} (roster runs without it)")
+            continue
         jev.append(f"✓ {label} ({detail})")
     if jev:
         out("Jev       " + " · ".join(jev))
