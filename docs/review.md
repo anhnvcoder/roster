@@ -54,8 +54,8 @@ Reviewer làm gì:
   ra); lỗi chỉ input gượng ép mới gây ra là P2.
 - Phát hiện mà card ghi bạn hay phiên chính đã chốt (hạ mức, nhận, dời sang card sau) thì không nêu lại
   ở mức cao hơn.
-- Review lần sau của cùng card chuyển kết quả cũ xuống `## Previous review` và nói từng phát hiện cũ
-  đã sửa chưa.
+- Review lần sau của cùng card chuyển kết quả cũ, kèm `## Blockers / Questions` của lần đó, xuống
+  `## Previous review` và nói từng phát hiện cũ đã sửa chưa.
 
 Quy định cho phiên chính:
 

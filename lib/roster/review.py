@@ -107,6 +107,7 @@ def _tags_line(meta: dict) -> str:
 
 
 PLACEHOLDER = "<!-- worker: at most 15 lines -->"
+BLOCKERS_PLACEHOLDER = "<!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->"
 
 
 def _result_of(body: str) -> str:
@@ -114,13 +115,17 @@ def _result_of(body: str) -> str:
 
 
 def _new_round(path: Path) -> Path:
-    """Another round on an existing review card: the last verdict moves under "## Previous
-    review" and Result is empty again, so this round's verdict is written on its own."""
+    """Another round on an existing review card: the last verdict, with that round's Blockers /
+    Questions, moves under "## Previous review" and both are empty again, so this round's verdict
+    and notes are written on their own (a stale `Assumed:` line read as this round's own)."""
     meta, body = card.read(path)
     previous = _result_of(body)
     if previous:
-        card.set_section(path, "## Previous review", previous, before="## Result")
+        notes = card.section(body, card.BLOCKERS).replace(BLOCKERS_PLACEHOLDER, "").strip()
+        card.set_section(path, "## Previous review", "\n".join(filter(None, [previous.strip(), notes])),
+                         before="## Result")
         card.set_section(path, "## Result", PLACEHOLDER)
+        card.set_section(path, card.BLOCKERS, BLOCKERS_PLACEHOLDER)
     fields = {"status": "todo"}
     root = path.parents[4]  # <root>/.roster/runs/<run>/cards/<card>.md
     if meta.get("status") == "doing" and not active.running(root, path.relative_to(root).as_posix()):
