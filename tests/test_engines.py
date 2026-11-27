@@ -56,6 +56,7 @@ class EngineTest(unittest.TestCase):
             "Bash(git add *)", "Bash(git stash *)", "Bash(git checkout *)", "Bash(git switch *)",
             "Bash(git restore *)", "Bash(git rm *)", "Bash(git clean *)",
             "Bash(pkill *)", "Bash(killall *)"])
+        self.assertEqual(settings["claudeMdExcludes"], [str(config.ROOT / "session.md")])
         self.assertEqual(settings["sandbox"], {"enabled": True, "allowUnsandboxedCommands": False,
                                                "failIfUnavailable": True,
                                                "network": {"allowLocalBinding": True}})

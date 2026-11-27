@@ -12,7 +12,7 @@ import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import ConfigError, Resolved
+from .config import ROOT, ConfigError, Resolved
 from . import http_call
 
 # Always removed for claude workers: in `claude -p` an ANTHROPIC_API_KEY in the environment wins
@@ -36,8 +36,13 @@ CLAUDE_SANDBOX = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUna
                   "network": {"allowLocalBinding": True}}
 
 
+# The main session's guide, which a project imports into CLAUDE.local.md: a worker would load it
+# with the project's rules and carry it (some 6k tokens) through every turn without using it.
+SESSION_GUIDE = str(ROOT / "session.md")
+
+
 def claude_settings(r: Resolved) -> str:
-    settings: dict = {"permissions": {"deny": GIT_DENY}}
+    settings: dict = {"permissions": {"deny": GIT_DENY}, "claudeMdExcludes": [SESSION_GUIDE]}
     if r.sandbox:
         settings["sandbox"] = CLAUDE_SANDBOX
     return json.dumps(settings, separators=(",", ":"))
