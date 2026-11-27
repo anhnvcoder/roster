@@ -23,6 +23,24 @@ class ActiveTest(unittest.TestCase):
                                     "pid": pid or os.getpid(), "start": start or time.time(), "end": end}))
         return path
 
+    def test_an_entry_being_rewritten_is_never_seen_half_written(self):
+        # a card alongside that reads .roster/active/ while this one ends must still find it, or
+        # what this card changed under its owns is blamed on that card (CI, 2026-11-27)
+        path = active.register(self.root, "r1", ".roster/runs/r1/cards/T-1.md", ["src/"])
+        seen = []
+        real = os.replace
+
+        def replace(src, dst):
+            seen.append([e["card"] for _, e in active._entries(self.root)])
+            real(src, dst)
+
+        with mock.patch("roster.active.os.replace", side_effect=replace):
+            active.finish(path)
+        self.assertEqual(seen, [[".roster/runs/r1/cards/T-1.md"]])
+        self.assertIsNotNone(json.loads(path.read_text())["end"])
+        self.assertEqual([p.name for p in active.directory(self.root).iterdir() if p.name != ".lock"],
+                         ["r1--T-1.json"])  # no temporary file left
+
     def test_overlap(self):
         self.assertTrue(active.overlap("src/", "src/a.py"))
         self.assertTrue(active.overlap("src/a.py", "./src/a.py"))

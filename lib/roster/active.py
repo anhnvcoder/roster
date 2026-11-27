@@ -65,6 +65,14 @@ def _entries(root: Path) -> list[tuple[Path, dict]]:
     return out
 
 
+def _write(path: Path, entry: dict) -> None:
+    """Write an entry whole: a run alongside that reads it meanwhile sees the old one or the new
+    one, never an empty file it skips (and then blames on itself what this card changed)."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(entry), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def overlap(a: str, b: str) -> bool:
     a, b = a.removeprefix("./").rstrip("/"), b.removeprefix("./").rstrip("/")
     return (a == b or a.startswith(b + "/") or b.startswith(a + "/")
@@ -97,8 +105,8 @@ def register(root: Path, run_id: str, card_rel: str, owns: list[str], reads: lis
         if entry.get("end") is not None and entry["end"] < now - KEEP_SECONDS:
             path.unlink(missing_ok=True)
     path = directory(root) / f"{run_id}--{Path(card_rel).stem}.json"
-    path.write_text(json.dumps({"card": card_rel, "owns": owns, "reads": list(reads), "pid": os.getpid(),
-                                "start": now, "end": None}), encoding="utf-8")
+    _write(path, {"card": card_rel, "owns": owns, "reads": list(reads), "pid": os.getpid(),
+                  "start": now, "end": None})
     return path
 
 
@@ -107,8 +115,8 @@ def note_main_fix(root: Path, run_id: str, card_rel: str, paths: list[str], star
     went from the fix's first write to now: a card running meanwhile is not blamed for it."""
     now = time.time()
     path = directory(root) / f"{run_id}--{Path(card_rel).stem}--main-fix-{now:.0f}.json"
-    path.write_text(json.dumps({"card": card_rel, "owns": paths, "pid": 0, "start": min(start, now),
-                                "end": now, "main": True}), encoding="utf-8")
+    _write(path, {"card": card_rel, "owns": paths, "pid": 0, "start": min(start, now),
+                  "end": now, "main": True})
 
 
 def alongside(root: Path, mine: Path, start: float, end: float) -> list[dict]:
@@ -120,7 +128,7 @@ def alongside(root: Path, mine: Path, start: float, end: float) -> list[dict]:
 def finish(path: Path) -> None:
     entry = json.loads(path.read_text(encoding="utf-8"))
     entry["end"] = time.time()
-    path.write_text(json.dumps(entry), encoding="utf-8")
+    _write(path, entry)
 
 
 def machine_directory() -> Path:
@@ -158,6 +166,5 @@ def in_use(uses: list[str], card_path: Path) -> str | None:
 
 def hold(uses: list[str], card_path: Path) -> Path:
     path = machine_directory() / f"{os.getpid()}.json"
-    path.write_text(json.dumps({"card": str(card_path), "uses": uses, "pid": os.getpid(),
-                                "start": time.time()}), encoding="utf-8")
+    _write(path, {"card": str(card_path), "uses": uses, "pid": os.getpid(), "start": time.time()})
     return path
