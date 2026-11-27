@@ -196,7 +196,7 @@ flowchart TD
 | `lib/roster/` | `config` (trộn cấu hình, chọn người), `engines` (dựng lệnh), `runner` (chạy và kiểm card, kiểm plan), `limits`, `checks` (check của project, bằng chứng), `staffing`, `gate`, `review`, `active` (chạy song song), `status` (cả `followup`), `watch`, `events` (sổ sự kiện, stats), `lessons` (cả `retro`), `drafts` (`draft`, `explore`), `doctor`, `project` (init/remove), `evals`, `judge`, `http_call`, `card`; xem [kiến trúc](docs/architecture.md) |
 | `roles/` | prompt từng vai |
 | `templates/` | mẫu card và luật chung cho mọi worker |
-| `session.md` | hướng dẫn cho phiên chính (project import qua `CLAUDE.local.md`) |
+| `session.md` | hướng dẫn cho phiên chính (project import qua `CLAUDE.local.md`); bảng đổi người làm nó chỉ đọc khi cần nằm ở `docs/who-works.md` |
 | `roster.json` | cấu hình chung |
 | `docs/` | tài liệu chi tiết |
 | `evals/` | bộ eval và kết quả |
