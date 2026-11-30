@@ -496,7 +496,7 @@ def not_yet(card_path: Path) -> str | None:
     """Why a planned card starts early: its line in a lead's Result list runs it `after:` cards of
     the run that are not done. A warning only: the main session may start it on purpose (the card
     it waits on stopped blocked on a question this card does not touch). Names there that are no
-    card of the run do not count."""
+    card of the run do not count. A final check also hears of a dev card of the run still running."""
     card_path = card_path.resolve()
     cid = card_path.stem
     waiting = []
@@ -518,6 +518,20 @@ def not_yet(card_path: Path) -> str | None:
     if waiting:
         return (f"{cid} runs after {', '.join(waiting)} (the lead's Result line), which are not done yet: "
                 f"what this card builds on may still change")
+    if re.fullmatch(r"\d+[a-z]?-final-check", cid):
+        # a fix card written after the plan has no Result line to hold the final check back
+        root = card_path.parents[4]  # <root>/.roster/runs/<run>/cards/<card>.md
+        running = []
+        for path in sorted(card_path.parent.glob("*.md")):
+            try:
+                dev = path != card_path and card.read(path)[0].get("role") == "dev"
+            except card.CardError:
+                continue
+            if dev and active.running(root, path.relative_to(root).as_posix()):
+                running.append(path.stem)
+        if running:
+            return (f"{cid} checks the run while {', '.join(running)} still runs: its change is not in "
+                    f"what this check sees")
     return None
 
 

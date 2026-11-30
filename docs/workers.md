@@ -18,7 +18,9 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   `uses` ([cấu hình](config.md#tài-nguyên-dùng-chung)).
 - Card chạy khi card trong `after:` của nó (dòng Result của lead) chưa `done`: roster vẫn chạy nhưng in
   `# warning: ... runs after ...` (main session có thể cố ý chạy sớm khi card kia blocked ở câu hỏi
-  không đụng tới card này).
+  không đụng tới card này). Card `<n>-final-check` bắt đầu khi một card dev của run đang chạy (card sửa
+  viết thêm sau plan không có dòng Result nên `after:` không giữ được) cũng in `# warning:`: thay đổi
+  của card kia không nằm trong cái final check thấy.
 - Hai card chỉ được sửa chung một file (ví dụ `go.mod`) khi chạy nối nhau. roster tự kiểm thứ tự này
   trong danh sách Result của lead, không cần model: hai card có `owns` chồng nhau mà không có đường
   `after:` nối chúng, hoặc card `<n>-final-check` không chạy sau mọi card dev, được đưa vào card

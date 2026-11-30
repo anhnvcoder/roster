@@ -1095,6 +1095,21 @@ class PlanReviewTest(RunnerBase):
             other.write_text(other.read_text().replace("status: todo", "status: done"))
         self.assertNotIn("runs after", self.run_card("done")[1])
 
+    def test_a_final_check_started_while_a_dev_card_of_its_run_runs_is_warned(self):
+        # a fix card written after the plan has no Result line, so `after:` cannot hold the final
+        # check back: it checked a tree another card was still changing
+        cards = self.card.parent
+        final = cards / "80-final-check.md"
+        final.write_text("---\nid: 80-final-check\nrole: tester\nstatus: todo\nowns: []\n---\n")
+        for cid, status in (("92-fix", "doing"), ("90-handoff", "todo"), ("91-stale", "doing")):
+            (cards / f"{cid}.md").write_text(f"---\nid: {cid}\nrole: dev\nstatus: {status}\nowns: []\n---\n")
+        root = cards.parents[3]
+        active.register(root, "r1", (cards / "92-fix.md").relative_to(root).as_posix(), [])
+        self.assertEqual(runner.not_yet(final),
+                         "80-final-check checks the run while 92-fix still runs: its change is not in "
+                         "what this check sees")
+        self.assertIsNone(runner.not_yet(cards / "92-fix.md"))  # only a final check
+
     def test_cards_that_own_one_path_with_no_after_between_them_are_a_plan_problem(self):
         self.plan()
         from roster import review
