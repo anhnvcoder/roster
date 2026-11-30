@@ -61,8 +61,13 @@ STOPS = {
 def kind_of(label: str | None, text: str) -> str:
     if label:
         return label if label in events.LABELS else "other"
+    return _guess(text) or "logic"
+
+
+def _guess(text: str) -> str | None:
+    """The kind the words of a finding name, or None: then it is `logic` only for want of another."""
     low = text.lower()
-    return next((k for k, words in GUESS if re.search(words, low)), "logic")
+    return next((k for k, words in GUESS if re.search(words, low)), None)
 
 
 def review_findings(project: Path) -> list[dict]:
@@ -84,14 +89,16 @@ def review_findings(project: Path) -> list[dict]:
                     continue
                 seen.add(text)
                 out.append({"run": run, "card": path.stem, "severity": severity,
-                            "kind": kind_of(label, text), "guessed": not label, "text": text})
+                            "kind": kind_of(label, text), "guessed": not label,
+                            "unnamed": not label and not _guess(text), "text": text})
     return out
 
 
 def main_fixes(project: Path) -> list[dict]:
     """What the main session fixed by hand after a review (`roster fixed`): corrections too."""
     return [{"run": e.get("run"), "card": e.get("card"), "severity": "fix", "kind": kind_of(None, str(e.get("what"))),
-             "guessed": True, "text": str(e.get("what"))}
+             "guessed": True, "unnamed": not _guess(str(e.get("what"))), "text": str(e.get("what")),
+             "minor": bool(re.search(r"\bP2\b", str(e.get("what"))[:30]))}
             for e in events.read() if e.get("kind") == "fixed" and e.get("project") == str(project.resolve())]
 
 
@@ -183,13 +190,25 @@ def retro(project: Path, run: str, out=print) -> int:
             for f in fs:
                 sev[f["severity"]] += 1
             out(f"- {kind}: " + ", ".join(f"{n} {s}" for s, n in sorted(sev.items())))
-        serious = {f["kind"] for f in mine if f["severity"] in ("P0", "P1", "fix")}
-        earlier = defaultdict(set)
+        # a finding whose words named no kind sits in `logic` for want of another, and a hand fix of
+        # a P2 is no serious mistake: neither makes a mistake that came back
+        serious = defaultdict(list)
+        for f in mine:
+            if f["severity"] in ("P0", "P1", "fix") and not f["unnamed"] and not f.get("minor"):
+                serious[f["kind"]].append(f)
+        earlier = defaultdict(list)
         for f in before:
-            earlier[f["kind"]].add(f["run"])
+            if not f["unnamed"] and not f.get("minor"):
+                earlier[f["kind"]].append(f)
         back = sorted(k for k in serious if earlier[k])
         if back:
             out("\n## Came back from earlier runs (turn into a check?)\n")
             for k in back:
-                out(f"- {k}: also in {len(earlier[k])} earlier runs · {STOPS.get(k, '')}")
+                out(f"- {k}: also in {len({f['run'] for f in earlier[k]})} earlier runs · "
+                    f"a usual stop for this kind: {STOPS.get(k, 'look at the findings')}")
+                # the findings themselves: one kind is not one mistake, the reader judges
+                f = serious[k][0]
+                out(f"    this run: {f['severity']} {f['card']}: {f['text'][:150]}")
+                f = earlier[k][-1]
+                out(f"    earlier: {f['severity']} {f['run']}/{f['card']}: {f['text'][:150]}")
     return 0

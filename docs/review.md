@@ -136,3 +136,9 @@ Mỗi finding ghi loại ngay sau mức: `P1 [concurrency] path:line — …`. D
 project, cộng các lần phiên chính sửa tay (`roster fixed`). Finding cũ chưa có loại thì đoán từ chữ.
 Loại có P0, P1 hay sửa tay ở từ hai run trở lên là một bài học: lệnh in ví dụ và cách thường chặn nó
 bằng code. Từ đó: thêm `checks` cho project, một lint, hay một hook (luật "Code over prose").
+
+`roster retro <run>` làm việc đó cho một run: loại lỗi P0, P1 hay sửa tay của run cũng có ở run trước
+thì in kèm một finding của run này và một của run trước, để người đọc xem có đúng là một lỗi lặp lại
+không. Finding không chữ nào chỉ ra loại (nằm ở `logic` vì thiếu loại khác) và lần sửa tay một P2 không
+tính là lặp lại. Cách chặn in theo loại chỉ là gợi ý; hai finding chỉ chung loại thì không có gì để đề
+xuất.

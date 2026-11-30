@@ -87,8 +87,43 @@ class LessonsTest(unittest.TestCase):
         self.assertIn("main session: 1 fixes by hand, 0 accepted", text)
         self.assertIn("- query: 1 P1", text)
         self.assertIn("## Came back from earlier runs (turn into a check?)", text)
-        self.assertIn("- query: also in 1 earlier runs · an EXPLAIN check", text)
+        self.assertIn("- query: also in 1 earlier runs · a usual stop for this kind: an EXPLAIN check", text)
+        self.assertIn("    this run: P1 20-y.review: b.ts:2 — reads on the writer", text)
+        self.assertIn("    earlier: P1 261101-a/10-x.review: a.ts:1 — no index on created_at", text)
         self.assertNotIn("- style: also", text)
+
+    def test_a_kind_no_words_matched_is_no_lesson_that_came_back(self):
+        # `logic` is also where a finding goes when nothing in its words names a kind: two such
+        # findings are not one mistake that came back (Acme retro, 2026-11-30)
+        self.review("261101-a", "10-x", "P1 a.ts:1 — the total skips the last page")
+        self.review("261105-b", "20-y", "P1 b.ts:2 — the badge shows yesterday's count")
+        root = str(self.root.resolve())
+        ledger = [{"kind": "run", "project": root, "run": "261105-b", "card": "20-y", "role": "dev",
+                   "attempts": 1, "seconds": 60, "cost": 0.1, "status": "done"}]
+        out = []
+        with mock.patch.object(events, "read", lambda: ledger):
+            lessons.retro(self.root, "261105-b", out=out.append)
+        text = "\n".join(out)
+        self.assertIn("- logic: 1 P1", text)
+        self.assertNotIn("Came back", text)
+        self.review("261106-c", "30-z", "P1 [logic] c.ts:1 — off by one in the page count")
+        self.review("261107-d", "40-w", "P1 [logic] d.ts:1 — off by one again")
+        out = []
+        with mock.patch.object(events, "read", lambda: [{**ledger[0], "run": "261107-d"}]):
+            lessons.retro(self.root, "261107-d", out=out.append)
+        self.assertIn("- logic: also in 1 earlier runs", "\n".join(out))  # a kind the reviewer wrote counts
+
+    def test_a_hand_fix_of_a_p2_is_no_serious_mistake_that_came_back(self):
+        root = str(self.root.resolve())
+        ledger = [{"kind": "run", "project": root, "run": r, "card": "20-y", "role": "dev", "attempts": 1,
+                   "seconds": 60, "cost": 0.1, "status": "done"} for r in ("261101-a", "261105-b")]
+        ledger += [{"kind": "fixed", "project": root, "run": r, "card": "20-y",
+                    "what": f"{p} comment in snapshot-writer: names the new migration"}
+                   for r, p in (("261101-a", "final review P2:"), ("261105-b", "P2"))]
+        out = []
+        with mock.patch.object(events, "read", lambda: ledger):
+            lessons.retro(self.root, "261105-b", out=out.append)
+        self.assertNotIn("Came back", "\n".join(out))
 
     def test_labels_go_into_the_ledger_with_the_counts(self):
         found = events.findings("Verdict: changes-requested\nP1 [query] a:1 — x\n- P2 [weird] b:2 — y\nP2 c:3 — z\n")

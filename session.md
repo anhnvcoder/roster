@@ -141,8 +141,10 @@ until you report it.
    P2s to decide. When the user wants them fixed, or the run's `run.json` has `"p2": "followup"`,
    `roster followup <run>` writes them into one new dev card that owns the files they name; run it
    (and its review) as any follow-up card. Then `roster retro <run>`: when it lists a kind of mistake that came back from
-   earlier runs, propose the check, lint or hook that stops it (`checks` in `.roster.json` for a
-   project command), instead of another line of rules.
+   earlier runs, read the two findings it shows under the kind. Only when they are the same mistake and
+   a script could catch it, propose the check, lint or hook that stops it (`checks` in `.roster.json`
+   for a project command), instead of another line of rules; the kind's usual stop is a hint, not
+   the proposal. Two findings that only share a kind are nothing to propose.
 9. **After a release.** When the user asks to check a release the way a user would, `roster explore
    <slug> --target <url or command>` writes one tester card; run it, then write a dev card for each
    P0/P1 it reports (its line already holds the reproduction) and run them as a normal run. Nothing
