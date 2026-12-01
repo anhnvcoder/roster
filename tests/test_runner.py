@@ -1830,6 +1830,18 @@ class GitHistoryTest(unittest.TestCase):
                         "cd backend && git checkout -q 2>/dev/null; git grep -n x origin/main"):
             self.assertFalse(self.moved(command), command)
 
+    def test_git_in_the_text_a_heredoc_writes_is_no_command(self):
+        # a lead writes its cards with heredocs, and a card's Rollout says how to undo a step
+        # (markdown-preview, 2026-12-02: "Undo: `git revert` step A's commits" failed the lead)
+        card_text = ("cat > 50-deploy.md <<'EOF'\n---\nid: 50-deploy\n---\n"
+                     "Undo: `git revert` step A's commits on the branch and push.\nEOF\n"
+                     "python3 - <<EOF2\np = 'x.md'  # git reset --hard is not run here\nEOF2\nls")
+        self.assertFalse(self.moved(card_text))
+        self.assertFalse(self.moved("cat <<-END > a.md\n\tgit commit -m x\n\tEND\ngit status"))
+        # a heredoc fed to a shell is commands, and one after the heredoc still counts
+        self.assertTrue(self.moved("bash <<'EOF'\ngit reset --hard HEAD~1\nEOF"))
+        self.assertTrue(self.moved("cat > a.md <<'EOF'\ntext\nEOF\ngit commit -qam w"))
+
     def test_git_in_a_folder_outside_the_repository_does_not_move_it(self):
         ran = ("cd /tmp/rc85 && git clone -q https://github.com/o/svp-backend.git be"
                " && git -C be checkout -q 9d4a73a && cd be && bash run.sh")

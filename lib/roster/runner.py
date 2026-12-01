@@ -1890,9 +1890,32 @@ def _changes_history(text: str) -> bool:
     return _history_count(text) > 0
 
 
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][\w-]*)\1")
+SHELLS = re.compile(r"^\s*(?:\S*/)?(?:ba|z|da)?sh\b")
+
+
+def _without_heredocs(text: str) -> str:
+    """`text` with the bodies of its heredocs left out: what `cat > card.md <<'EOF'` writes is a
+    file's text, not commands. A heredoc fed to a shell (`bash <<EOF`) is commands and stays."""
+    out, lines, i = [], text.split("\n"), 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        i += 1
+        marks = [m.group(2) for m in HEREDOC.finditer(line)]
+        if not marks or SHELLS.match(line):
+            continue
+        for mark in marks:  # each body ends at its own marker line (`<<-` allows leading tabs)
+            while i < len(lines) and lines[i].lstrip("\t") != mark:
+                i += 1
+            i += 1
+    return "\n".join(out)
+
+
 def _history_count(text: str) -> int:
     """How many git commands in `text` move HEAD. `checkout` and `reset` with paths after `--` only
     restore files (`git checkout -- a.txt`, `git checkout HEAD -- a.txt`, `git reset -- a.txt`)."""
+    text = _without_heredocs(text)
     count = 0
     for match in GIT_HISTORY.finditer(text):
         rest = re.split(r"[;&|\n]", text[match.end():], maxsplit=1)[0]
@@ -1911,7 +1934,7 @@ def _history_dirs(text: str) -> list[Path | None]:
     """The folder each git command in `text` that moves HEAD runs in, from the `cd` before it and its
     `-C`: None when no absolute path tells (the tool's own working folder is not known here)."""
     cwd, dirs = None, []
-    for words in _shell_commands(text):
+    for words in _shell_commands(_without_heredocs(text)):
         if words[0] == "cd":
             cwd = _join(cwd, words[1]) if len(words) > 1 else None
         elif words[0] == "git" and _changes_history(" ".join(words)):
