@@ -45,7 +45,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
     `operation not permitted` ở `~/Library/Caches/go-build` và lỗi x509 khi tải module, thử ngày
     2026-10-11): project kiểu đó đặt `"sandbox": false` trong `.roster.json`;
   - card mở server lắng nghe port, chạy trình duyệt (Playwright) hay bundler build cũng cần
-    `sandbox: false` trên card.
+    `sandbox: false` trên card; card review của nó cũng chạy ngoài sandbox để chạy lại được các
+    check đó (reviewer vẫn không sở hữu đường dẫn nào).
 
 ### codex và pi
 

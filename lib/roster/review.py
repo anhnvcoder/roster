@@ -100,6 +100,12 @@ def _uses_line(meta: dict) -> str:
     return f"uses: [{', '.join(uses)}]\n" if uses else ""
 
 
+def _off_sandbox(meta: dict) -> bool:
+    """A dev card out of the sandbox (its checks open a socket, run a browser): its reviewer runs
+    them again, so it is out too. It still owns nothing, and roster fails what it changes."""
+    return str(meta.get("sandbox", "")).lower() in ("false", "off", "no")
+
+
 def _tags_line(meta: dict) -> str:
     tags = meta.get("tags") or []
     tags = [tags] if isinstance(tags, str) else tags
@@ -356,7 +362,10 @@ def review_card(dev_path: Path, meta: dict, reviewer: str = "") -> Path:
     path = dev_path.with_name(f"{dev_path.stem}{suffix}.md")
     owns = meta.get("owns") or []
     if path.is_file():
-        return _new_round(path)
+        _new_round(path)
+        if _off_sandbox(meta):
+            card.set_fields(path, {"sandbox": "false"})
+        return path
     scope = "\n".join(f"- `{o}`" for o in owns) or "- (the dev card owns no paths)"
     outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
                "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above"
@@ -367,7 +376,7 @@ role: reviewer
 status: todo
 updated: {card.now_utc()}
 attempts: 0
-{_tags_line(meta)}{_uses_line(meta)}owns: []
+{_tags_line(meta)}{_uses_line(meta)}{"sandbox: false" + chr(10) if _off_sandbox(meta) else ""}owns: []
 ---
 # {meta.get('id', dev_path.stem)}{suffix} — review the change of card {meta.get('id', dev_path.stem)}
 

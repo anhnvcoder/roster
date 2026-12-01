@@ -276,6 +276,19 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(card.section(body, "## Result").strip(), review.PLACEHOLDER)
         self.assertEqual(card.section(body, card.BLOCKERS).strip(), review.BLOCKERS_PLACEHOLDER)
 
+    def test_a_review_runs_out_of_the_sandbox_when_its_dev_card_does(self):
+        # the dev card needed it for its checks (a test runner's IPC socket, a headless browser):
+        # a sandboxed reviewer could not run them again (markdown-preview, 2026-12-01)
+        meta = {"id": "T-1", "owns": ["src/"], "sandbox": "false"}
+        path = review.review_card(self.card, meta)
+        self.assertEqual(card.read(path)[0].get("sandbox"), "false")
+        path.unlink()
+        self.assertNotIn("sandbox", card.read(review.review_card(self.card, {"id": "T-1", "owns": []}))[0])
+        # a card that turned it off after its first review: the next round follows
+        card.set_fields(path, {"status": "done"})
+        review.review_card(self.card, meta)
+        self.assertEqual(card.read(path)[0].get("sandbox"), "false")
+
     def cross_setup(self, writer="claude", run=None):
         """The dev card's log says who wrote it; cross review maps the other family to profile `cx`,
         whose reviewers run on a fake codex."""
