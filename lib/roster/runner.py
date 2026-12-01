@@ -535,7 +535,8 @@ def not_yet(card_path: Path) -> str | None:
     return None
 
 
-GREP_DIFF = re.compile(r"git diff\b[^\n|]*\|\s*(?:e|r|f)?grep\b(?![^\n]*\^\\?\+)")
+# a grep of a `git diff` that keeps only added (`^+`) or removed (`^-`) lines is right
+GREP_DIFF = re.compile(r"git diff\b[^\n|]*\|\s*(?:e|r|f)?grep\b(?![^\n]*\^(?:\\?[+-]|\[[+-]))")
 
 
 def card_problems(cards_dir: Path, ids: list[str], planned: dict, definitions: str,
@@ -553,7 +554,8 @@ def card_problems(cards_dir: Path, ids: list[str], planned: dict, definitions: s
         dod = card.section(body, "## Definition of Done")
         if GREP_DIFF.search(dod):
             problems.append(f"{cid}: its Definition of Done greps a `git diff` without keeping only added lines "
-                            f"(`grep '^+'` first): removed and context lines match too, so the check lies")
+                            f"(`grep '^+'` first, or `^-` for removed ones): the other lines match too, so the "
+                            f"check lies")
         for rule in rules or []:
             hit = next((ln for ln in dod.splitlines() if re.search(rule["pattern"], ln)), None)
             if hit:

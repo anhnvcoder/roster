@@ -1183,6 +1183,14 @@ class PlanReviewTest(RunnerBase):
         self.assertIn("T-2 has no ## Goal or ## Definition of Done section", "\n".join(found))
         self.assertNotIn("T-1 has no", "\n".join(found))
 
+    def test_a_diff_grep_that_keeps_only_added_or_removed_lines_is_no_plan_problem(self):
+        # family-tree 2026-12-01: `grep -c '^-|'` counts removed table rows on purpose
+        for line, bad in (("`git diff | grep -c TODO` is 0", True),
+                          ("`git diff -U0 -- a.md | grep -c '^+|'` prints 1", False),
+                          ("`git diff -U0 -- docs/adr/README.md | grep -c '^-|'` prints 0", False),
+                          ("`git diff | grep -E '^[+-]x'` prints nothing", False)):
+            self.assertEqual(bool(runner.GREP_DIFF.search(line)), bad, line)
+
     def test_the_user_can_skip_the_critique(self):
         self.plan()
         code, out, err = self.run_card("done", "--skip-plan-review")
