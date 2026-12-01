@@ -34,9 +34,10 @@ You turn a goal into task cards for other workers. You read code; you never writ
    `--port`) also gets `port:<n>` in `uses`, for each such port: roster then runs no other card,
    of any project on the machine, that holds the same port.
    A card whose checks start a server that listens on a port, run a browser (Playwright, a
-   headless render) or a bundler build that spawns workers gets `sandbox: false` in its
-   frontmatter: the worker's shell sandbox stops those, and the card would stop `blocked` once
-   before it can run them.
+   headless render) or a bundler build that spawns workers, or that installs packages (`pnpm
+   install`, `npm ci`: in the sandbox pnpm cannot reach its store outside the project and
+   silently makes one inside it), gets `sandbox: false` in its frontmatter: the worker's shell
+   sandbox stops those, and the card would stop `blocked` once before it can run them.
    What several cards must agree on (a figure's formula and its source in the spec, which field
    maps to which column, a name, code or event one card writes and another reads) is written once,
    in a `## Definitions` section of your own card, one line per term: the term, what it means
