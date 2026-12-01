@@ -98,7 +98,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 ## Khi lần chạy không trọn
 
 - **Bị dừng từ bên ngoài** (giết tiến trình, máy treo) hoặc engine không làm được (phiên đăng nhập hết
-  hạn, hết quota, API lỗi, sau khi đã thử hết fallback): card còn `doing`, `roster status` ghi
+  hạn, hết quota, API lỗi, phiên claude bị cắt giữa chừng: luồng output dừng mà không có dòng kết quả,
+  dù mã thoát là 0; sau khi đã thử hết fallback): card còn `doing`, `roster status` ghi
   "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa. Máy mất
   mạng (`offline`: không tới được API) thì dừng ngay, không thử fallback, vì model nào cũng cần cùng
   mạng đó.

@@ -2171,7 +2171,7 @@ RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\
 LOGIN = re.compile(r"failed to authenticate|oauth (session|token)[^\n]{0,40}expired|not logged in|"
                    r"please run /login|invalid (api key|x-api-key)|unauthorized", re.I)
 # reasons a model could not work at all; refusal is not one (another seat may answer differently)
-ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error", "offline")
+ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error", "offline", "cut off")
 # this machine cannot reach the API at all: every model is out of reach alike, so no fallback
 OFFLINE = re.compile(r"can't reach the api server|check your internet|\bENOTFOUND\b|\bEAI_AGAIN\b|getaddrinfo|"
                      r"network is unreachable|no route to host|failed to lookup address|dns error", re.I)
@@ -2187,7 +2187,8 @@ def budget_reached(segment: str) -> bool:
 
 def failure_reason(segment: str, reply: str) -> str | None:
     """Why a worker that left its card unfinished could not work, when it is a reason another
-    model might not have: model unavailable, login failed, rate limit or quota, API error, refusal, or no network
+    model might not have: model unavailable, login failed, rate limit or quota, API error, refusal, a
+    session cut off before its result, or no network
     (offline: no fallback, every model needs the same network). None when
     nothing says so (then the card simply failed and no fallback runs)."""
     errors = []
@@ -2224,6 +2225,12 @@ def failure_reason(segment: str, reply: str) -> str | None:
         return "api error"
     if REFUSAL.search(reply) and check_reply(reply, "") == "reply malformed":
         return "refusal"
+    # a claude session that started but never gave its result line ended mid-turn (the CLI or its
+    # connection died, exit code 0 or not): nothing the card did, like an API error
+    events = list(_events(segment))
+    if any(e.get("type") == "system" and e.get("subtype") == "init" for e in events) \
+            and not any(e.get("type") == "result" for e in events):
+        return "cut off"
     return None
 
 

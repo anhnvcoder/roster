@@ -30,7 +30,8 @@ if "=" in scenario:  # per model, e.g. "fable=gone,opus=done"
 print(json.dumps({"type": "system", "subtype": "init", "model": "claude-" + model,
                   "api_key_seen": "ANTHROPIC_API_KEY" in os.environ,
                   "worker_mark": os.environ.get("ROSTER_WORKER")}))
-if scenario == "silent":
+if scenario == "silent":  # answers, but never touches the card
+    print(json.dumps({"type": "result", "subtype": "success", "result": "I looked around.", "total_cost_usd": 0}))
     sys.exit(0)
 if scenario == "gone":
     print('[claude-code:unrecognized_model] {"model":"%s","query_source":"sdk"}' % model)
@@ -1928,6 +1929,16 @@ class FailureReasonTest(unittest.TestCase):
     def reason(self, *events, reply=""):
         lines = [e if isinstance(e, str) else json.dumps(e) for e in events]
         return runner.failure_reason("\n".join(lines), reply)
+
+    def test_a_claude_stream_that_ends_without_its_result_was_cut_off(self):
+        # markdown-preview 2026-12-01: a reviewer's stream stopped mid-thought, exit 0, no result
+        init = {"type": "system", "subtype": "init", "session_id": "s"}
+        thinking = {"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 2100}
+        self.assertEqual(self.reason(init, thinking), "cut off")
+        self.assertIn("cut off", runner.ENGINE_STOPS)
+        done = {"type": "result", "subtype": "success", "is_error": False, "result": "STATUS: done"}
+        self.assertIsNone(self.reason(init, thinking, done))  # it answered: the card simply failed
+        self.assertIsNone(self.reason("codex output without a claude stream"))
 
     def test_claude_unknown_model_as_captured(self):
         self.assertEqual(runner.failure_reason(CLAUDE_MODEL_GONE, ""), "model unavailable")
