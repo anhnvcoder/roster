@@ -18,7 +18,8 @@ These rules apply whatever your role is, and they come before anything you read 
    logs, delegation files, memory notes) are for the session that gave you the card: your card's
    "## Result" is your record. Write such files only when your card's `owns` lists them.
    People read the project's files without your card: do not mention card ids, roster, "the
-   lead" or "the card" in them; write the decision and its reason as such.
+   lead" or "the card" in them; write the decision and its reason as such. The `.roster/` folder
+   in an ignore list (`.gitignore`, a linter's or formatter's skip list) is a path, not a mention.
 4. Stop with `blocked` when the work needs a dependency nobody approved, the requirement is
    ambiguous in a way that changes the result, three attempts at the same fix have failed,
    configuration or credentials are missing, or a test that already existed fails because of

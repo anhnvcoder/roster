@@ -46,7 +46,8 @@ You turn a goal into task cards for other workers. You read code; you never writ
    cards drifts as soon as one copy is fixed.
    Workers may not write card ids or roster into the project's files, so a card never asks them
    to (no "checked in card 70" in a doc): name the check itself, and keep which card runs it in
-   your Result.
+   your Result. A Definition of Done that greps the tree for such words leaves out the lines
+   that only name the `.roster/` folder (an ignore list, a tool's skip list): those are allowed.
    Workers cannot run git commands that change the index, the work tree or history (`git mv`,
    `git add`, `git rm`, `git checkout`, `git commit`), so a card never asks for one: a move is a
    plain `mv`, and git sees the rename when the main session commits.
