@@ -15,7 +15,9 @@ Definition of Done is prose a worker can skip; a check here runs every time. Eac
 - A non-zero exit is a finding, with the end of what the command printed. roster hands findings
   to the same worker once before review, as it does for `limits`.
 
-roster also checks, on its own, the card's evidence folder (`<run>/evidence/<card>/`): when the
+roster also checks, on its own, that no line the card added names a card of its run or roster
+(people read the project without the cards; the `.roster/` folder in an ignore list is a path),
+and the card's evidence folder (`<run>/evidence/<card>/`): when the
 card owns it, it may not be left empty, and a shell script there that proves something must stop
 at its first failure (`set -e` with `pipefail`), or a failing step inside a pipe still reports
 success.
@@ -30,6 +32,7 @@ import subprocess
 from pathlib import Path
 
 from . import card, limits, runner
+from .config import ROOT
 
 OUTPUT_LINES = 25
 DEFAULT_TIMEOUT = 300
@@ -129,6 +132,41 @@ def missing_evidence(card_path: Path) -> list[str]:
 
 def findings(cfg, card_path: Path, since: float | None) -> list[str]:
     """What roster's own checks find in a finished dev card: the project's `checks`, the evidence
-    scripts, and an evidence folder left empty."""
+    scripts, an evidence folder left empty, and card ids or roster named in what it added."""
     return (project_checks(cfg, card_path) + (evidence_scripts(card_path, since) if since else [])
-            + missing_evidence(card_path))
+            + missing_evidence(card_path) + mentions(cfg, card_path))
+
+
+CARD_ID = re.compile(r"\d+[a-z]?-[a-z0-9-]+")
+ROSTER_WORD = re.compile(r"\broster\b", re.I)
+ROSTER_PATH = re.compile(r"\.roster\b")  # the folder in an ignore list is a path, not a mention
+
+
+def mentions(cfg, card_path: Path) -> list[str]:
+    """Each line the card's change added that names a card of its run or roster (worker rule 3):
+    people read the project without the cards. Only added lines count, so a file that said it
+    before, or one git ignores, is no finding; roster's own repository is about roster."""
+    root = cfg.project_root
+    meta, _ = card.read(card_path)
+    if not meta.get("base_tree") or not meta.get("head_tree") or Path(root).resolve() == ROOT.resolve():
+        return []
+    ids = sorted((p.stem for p in card_path.parent.glob("*.md") if CARD_ID.fullmatch(p.stem)), key=len, reverse=True)
+    named = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, ids)) + r")(?![\w-])") if ids else None
+    found = []
+    changes = limits.added(root, meta.get("owns") or [], str(meta["base_tree"]), str(meta["head_tree"]))
+    for path, (lines, _) in sorted(changes.items()):
+        if path.startswith(".roster/"):
+            continue  # the run's own evidence
+        try:
+            text = (Path(root) / path).read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for n in sorted(lines):
+            line = text[n - 1] if 0 < n <= len(text) else ""
+            hit = named.search(line) if named else None
+            what = f"card {hit.group(1)}" if hit else ("roster" if ROSTER_WORD.search(ROSTER_PATH.sub("", line))
+                                                        else None)
+            if what:
+                found.append(f"{path}:{n}: names {what} — people read this file without the cards (worker "
+                             f"rule 3): name the check or the decision itself")
+    return found

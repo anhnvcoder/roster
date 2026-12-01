@@ -86,8 +86,9 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   chạy, `roster run` cảnh báo khi repo đang dở merge/rebase/cherry-pick hoặc thua upstream (theo lần
   fetch gần nhất). Quy định cho phiên chính: chỉ `pull`/`merge`/`rebase` giữa các card.
 - **Giới hạn, check của project, bằng chứng** (card dev `done`): phần card thêm vượt `limits`, một
-  `checks` của project fail, script trong `evidence/<card>/` không dừng ở lỗi đầu tiên, hay thư mục
-  bằng chứng card sở hữu còn trống → roster ghi danh sách vào mục `## Over the project's limits` và cho
+  `checks` của project fail, dòng card thêm có id card của run hay chữ roster (trừ thư mục `.roster/`
+  trong danh sách ignore; không kiểm ở chính repo roster), script trong `evidence/<card>/` không dừng
+  ở lỗi đầu tiên, hay thư mục bằng chứng card sở hữu còn trống → roster ghi danh sách vào mục `## Over the project's limits` và cho
   đúng worker đó chạy thêm một lần chỉ để sửa (không tính vòng sửa); còn lại thì để review
   ([cấu hình](config.md#check-của-project), [ADR-0001](adr/0001-code-checks-before-model-review.md)).
 - **Báo nhầm:** phiên chính xác nhận không phải lỗi của worker (bạn tự sửa file đó, một phiên khác) thì
