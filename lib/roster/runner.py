@@ -1419,6 +1419,11 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                 and "stat" in (_kind(before.get(p, "-")), _kind(after.get(p, "-")))]
     if settings:
         outside = [p for p in outside if p not in settings]
+    # a reviewer or advisor only reads: a file it never named in what it asked for is someone
+    # else's (the main session copying files in while a review runs), noted rather than failed
+    unnamed = [p for p in outside or [] if job.role in REVIEW_ROLES and not by_worker(root, p, repos, [], asked)]
+    if unnamed:
+        outside = [p for p in outside if p not in unnamed]
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -1438,6 +1443,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if beside:
         owns_note += (" · an ignored file changed while a card alongside worked in its repository, never named "
                       f"by this worker: {', '.join(beside)}")
+    if unnamed:
+        owns_note += f" · changed meanwhile, not by this read-only worker: {few(unnamed)}"
     if meanwhile:
         owns_note += (f" · changed meanwhile in other repositories, not by this worker: "
                       f"{', '.join(meanwhile[:3])}{f' and {len(meanwhile) - 3} more' if len(meanwhile) > 3 else ''}")

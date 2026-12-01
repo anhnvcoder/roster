@@ -64,6 +64,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
     hay reviewer (chỉ ghi card; card nó viết hay nhắc `.env`): khi đó ghi chú để phiên chính xem ai sửa;
   - đường dẫn trong `shared` của `.roster.json` (phiên khác hay bạn cũng sửa) chỉ tính cho worker khi
     chính lệnh của nó nhắc tới.
+  - reviewer và advisor chỉ đọc: file đổi trong lúc chúng chạy chỉ tính cho chúng khi lệnh của chúng
+    nhắc tới file đó; còn lại ghi `changed meanwhile, not by this read-only worker`.
   - file nằm trong thư mục bị ignore lúc card bắt đầu, ghi từ trước lúc đó, giờ hiện ra vì luật ignore
     đổi (card sửa `.gitignore`) thì không tính là đổi.
 - **HEAD bị đổi** bởi một lệnh git commit/reset/rebase/checkout/… của worker → card `failed`.

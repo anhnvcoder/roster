@@ -123,6 +123,10 @@ if final == "blocked":
 Path("src/a.py").write_text("changed\n")
 if scenario == "outside":
     Path("README.md").write_text("touched\n")
+if scenario == "outside-named":  # the same change, through a tool call that names the file
+    print(json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Edit", "input": {"file_path": "README.md", "old_string": "x", "new_string": "y"}}]}}))
+    Path("README.md").write_text("touched\n")
 if scenario == "agents":  # Codex Desktop opens the project and turns roster's agents into its own
     Path(".codex/agents").mkdir(parents=True, exist_ok=True)
     Path(".codex/agents/roster-dev.toml").write_text('name = "roster-dev"\n')
@@ -855,6 +859,22 @@ class RunnerTest(RunnerBase):
         self.assertEqual(code, 0, out.getvalue() + err.getvalue())
         self.assertIn("owns ok · a dotenv changed while a card-writing role ran (check who changed it): .env",
                       out.getvalue())
+
+    def test_a_file_a_reviewer_never_named_is_someone_elses_change(self):
+        # a reviewer only reads: the main session copied design files in while a final review ran
+        # (family-tree, 2026-12-01), and the review failed for them
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: reviewer"))
+        for scenario, code_wanted, said in (
+                ("outside", 0, "owns ok · changed meanwhile, not by this read-only worker: README.md"),
+                ("outside-named", 1, "OUTSIDE owns: README.md")):
+            (self.w.project / "README.md").write_text("x\n")
+            self.card.write_text(re.sub(r"^status: .*$", "status: todo", self.card.read_text(), flags=re.M))
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.dict(os.environ, {"FAKE_SCENARIO": scenario}), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = cli.main(["run", "reviewer", str(self.card)])
+            self.assertEqual(code, code_wanted, out.getvalue() + err.getvalue())
+            self.assertIn(said, out.getvalue())
 
     def test_a_tester_that_found_failing_cases_is_done_with_its_gate(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: tester"))
