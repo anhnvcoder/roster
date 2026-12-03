@@ -98,6 +98,56 @@ def headings(text: str, wanted: tuple[str, ...]) -> list[str]:
     return [h for h in wanted if h in lines]
 
 
+def _sections(text: str) -> list[tuple[str, list[str]]]:
+    """The `## ` sections of a card in order, as (heading, the lines under it); "" heads what
+    comes before the first one (the frontmatter and the title)."""
+    out: list[tuple[str, list[str]]] = [("", [])]
+    for line in text.rstrip("\n").split("\n"):
+        if line.startswith("## "):
+            out.append((line.strip(), []))
+        else:
+            out[-1][1].append(line)
+    return out
+
+
+def restore(path: Path, before: str, worker_owned: tuple[str, ...]) -> list[str]:
+    """Put back the sections of `before` (the card as the run began) that the worker's last write
+    removed or cut short, such as a script that rewrote the card from the first `## Result` the
+    Goal quotes. Each goes back where it stood; the sections the worker writes are left as they
+    are. Returns what was put back, "(its end)" for a section cut short."""
+    text = path.read_text(encoding="utf-8")
+    # such a script appends its own section right after the quote it cut at, so the heading ends a
+    # line of the Goal (`... under `## Result`): it gets its own line again
+    was = set(before.split("\n"))
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        cut = next((h for h in worker_owned if line.endswith(h) and line.strip() != h), None)
+        if cut and line not in was:
+            lines[i:i + 1] = [line[:-len(cut)], cut]
+    old, new = _sections(before), _sections("\n".join(lines))
+    have = {h: i for i, (h, _) in enumerate(new)}
+    done: list[str] = []
+    for n, (heading, lines) in enumerate(old):
+        if not heading or heading in worker_owned:
+            continue
+        text = "\n".join(lines).strip()
+        if heading in have:
+            now = "\n".join(new[have[heading]][1]).strip()
+            if now != text and text.startswith(now):
+                new[have[heading]] = (heading, lines)
+                done.append(f"{heading} (its end)")
+            continue
+        # before the next section of the old card that is still there
+        later = next((have[h] for h, _ in old[n + 1:] if h in have), len(new))
+        new.insert(later, (heading, lines))
+        have = {h: i for i, (h, _) in enumerate(new)}
+        done.append(heading)
+    if done:
+        text = "\n".join("\n".join(([h] if h else []) + ls) for h, ls in new)
+        path.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    return done
+
+
 def set_section(path: Path, heading: str, text: str, before: str | None = None) -> None:
     """Replace the text under `heading`; a heading that is not there yet is inserted before the
     `before` heading (or at the end)."""

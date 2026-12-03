@@ -1064,6 +1064,10 @@ VERDICT_CHANGES = re.compile(r"Verdict:\s*(changes-requested|revise)\b", re.I)
 FINISHED = ("done", "blocked", "failed")
 # sections a worker fills in or reads, never removes: losing one means it overwrote the card
 KEPT_HEADINGS = ("## Goal", "## Definition of Done", "## Result")
+# the sections a worker writes, and those roster writes around a run: never put back from the card
+# as the run began
+WORKER_SECTIONS = ("## Result", "## Blockers / Questions")
+ROSTER_SECTIONS = ("## Over the project's limits", "## Upstream changes", "## Previous review")
 # A worker still running this long after its card is finished (and unchanged) is held open by
 # something it started, such as a command waiting on input or a background job: it is stopped.
 LINGER_SECONDS = 120
@@ -1283,7 +1287,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if job.tier:
         fields["tier_used"] = job.tier
     card.set_fields(job.card_path, fields)
-    kept = card.headings(job.card_path.read_text(encoding="utf-8"), KEPT_HEADINGS)
+    as_begun = job.card_path.read_text(encoding="utf-8")
+    kept = card.headings(as_begun, KEPT_HEADINGS)
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
     # a planned card's own change, kept apart from what earlier cards left in the same paths
@@ -1370,8 +1375,12 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                                             f"without updating this card{why}{tried}")
             status = "failed"
     # a worker that rewrote the card with a find-the-first-match script can hit a heading quoted
-    # in the Goal and overwrite the text after it: the card's spec is gone, and a fix round would
-    # start without it
+    # in the Goal and overwrite the text after it: the spec it cut is put back from the card as the
+    # run began; only a Result that is gone leaves the card without the worker's record
+    restored = card.restore(job.card_path, as_begun, (*WORKER_SECTIONS, *ROSTER_SECTIONS))
+    if restored:
+        card.add_blocker(job.card_path, "roster: put back what the worker's last write cut from this card: "
+                                        + ", ".join(restored))
     lost = [h for h in kept if h not in card.headings(card.read(job.card_path)[1], kept)]
     if lost:
         card.add_blocker(job.card_path, f"roster: the worker removed {', '.join(f'`{h}`' for h in lost)} "

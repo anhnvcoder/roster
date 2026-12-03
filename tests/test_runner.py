@@ -109,7 +109,11 @@ final = "blocked" if scenario in ("blocked", "outside-blocked", "waiting", "outs
 text = re.sub(r"^status: .*$", "status: " + final, text, count=1, flags=re.M)
 text = re.sub(r"^updated: .*$", "updated: 2099-01-01T00:00:00Z", text, count=1, flags=re.M)
 # "clobber": writes its Result over the card from the first `## Result` it finds, quoted or not
-card.write_text(text.replace("## Result\n", "Did it.\n" if scenario == "clobber" else "## Result\nDid it.\n"))
+if scenario == "cut-at-quote":  # a script that cuts the card at the first `## Result` it finds
+    i = text.index("## Result")  # the one the Goal quotes
+    text = text[:i] + "## Result\nDid it.\n\n## Blockers / Questions\nAssumed: x\n"
+card.write_text(text if scenario == "cut-at-quote" else
+                text.replace("## Result\n", "Did it.\n" if scenario == "clobber" else "## Result\nDid it.\n"))
 if scenario in ("outside-blocked", "outside-waiting"):  # stops while someone else edits README.md
     Path("README.md").write_text("someone else\n")
 if scenario in ("waiting", "outside-waiting"):  # did the work, then stops to wait on CI
@@ -303,6 +307,24 @@ class RunnerTest(RunnerBase):
         code, out, _ = self.run_card("clobber")
         self.assertEqual((code, self.meta()["status"]), (1, "failed"))
         self.assertIn("roster: the worker removed `## Result` from this card", self.card.read_text())
+
+    def test_sections_a_worker_cut_off_its_card_are_put_back(self):
+        # family-tree, twice on 2026-12-02: a docs worker's script rewrote its card from the first
+        # `## Result` it found, which the Goal quoted, and the Goal's end, Edge cases and DoD were gone
+        spec = ("## Goal\nWrite the ADR. Put the grep output under `## Result`\nso the reviewer sees it.\n\n"
+                "## Edge cases\n- none\n\n## Definition of Done\n- [ ] `grep -c 0008 docs/adr/README.md` is 1\n\n")
+        self.card.write_text(self.card.read_text().replace("## Result\n", spec + "## Result\n"))
+        code, out, err = self.run_card("cut-at-quote")
+        self.assertEqual((code, self.meta()["status"]), (0, "done"), out + err)
+        body = card.read(self.card)[1]
+        self.assertIn("Put the grep output under `## Result`\nso the reviewer sees it.", body)
+        self.assertEqual(card.section(body, "## Edge cases"), "- none")
+        self.assertIn("`grep -c 0008 docs/adr/README.md` is 1", card.section(body, "## Definition of Done"))
+        self.assertEqual(card.section(body, "## Result"), "Did it.")
+        self.assertIn("Assumed: x", card.section(body, card.BLOCKERS))
+        self.assertIn("roster: put back what the worker's last write cut from this card: ## Goal (its end), "
+                      "## Edge cases, ## Definition of Done", body)
+        self.assertLess(body.index("\n## Definition of Done\n"), body.index("\n## Result\n"))
 
     def test_done(self):
         code, out, err = self.run_card("done")

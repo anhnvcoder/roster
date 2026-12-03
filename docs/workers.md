@@ -68,6 +68,9 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
     nhắc tới file đó; còn lại ghi `changed meanwhile, not by this read-only worker`.
   - file nằm trong thư mục bị ignore lúc card bắt đầu, ghi từ trước lúc đó, giờ hiện ra vì luật ignore
     đổi (card sửa `.gitignore`) thì không tính là đổi.
+- **Card bị worker cắt mất mục** (script ghi Result từ chỗ đầu tiên gặp chữ `## Result`, mà Goal
+  hay Read first có trích): roster đặt lại các mục bị mất hay bị cắt cụt từ card lúc lượt chạy bắt
+  đầu, giữ Result và Blockers của worker, ghi dòng `roster: put back …`; chỉ fail khi mất hẳn Result.
 - **HEAD bị đổi** bởi một lệnh git commit/reset/rebase/checkout/… của worker → card `failed`.
   - HEAD đổi mà worker không chạy lệnh nào như vậy (phiên chính commit card khác trong lúc card chạy)
     thì ghi `HEAD moved meanwhile, not by this worker`, card không fail.
