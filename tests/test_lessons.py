@@ -42,6 +42,17 @@ class LessonsTest(unittest.TestCase):
         self.assertEqual(lessons.kind_of(None, "the block is rendered twice"), "logic")  # `block` is no lock
         self.assertEqual(lessons.kind_of(None, "README still says port 8080"), "docs")
 
+    def test_a_finding_a_later_round_marks_resolved_is_not_counted_again(self):
+        # family-tree phase7: round 2's Result listed round 1's P1 as "— resolved", and the retro
+        # counted it as a new P1 of the run
+        self.review("261101-a", "10-x", "No new findings. Previous review:\n"
+                                        "- P1 [logic] queries.ts:84 onlineManager — resolved: seeded at :95\n"
+                                        "- P2 [concurrency] a.tsx:108 — resolved as proposed",
+                    previous="P1 [logic] queries.ts:84 — onlineManager starts true")
+        found = lessons.review_findings(self.root)
+        self.assertEqual([(f["severity"], f["text"][:12]) for f in found], [("P1", "queries.ts:8")])
+        self.assertNotIn("resolved", found[0]["text"])
+
     def test_a_kind_found_in_two_runs_is_a_lesson_with_its_examples(self):
         self.review("261101-a", "10-x", "P1 [concurrency] a.ts:3 — lock held over the HTTP call — 2 requests → deadlock\n"
                                         "P2 [style] a.ts:9 — name")

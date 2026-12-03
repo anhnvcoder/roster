@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import card, events
 
+RESOLVED = re.compile(r"—\s*resolved\b", re.I)
 FINDING_LINE = re.compile(r"^[-*]?\s*\**(P[012])\**\b[\s:—-]*(?:\[([a-z-]+)\])?\s*(.+)$", re.M)
 
 # words that name a kind, for findings written before reviewers wrote one; first match wins
@@ -85,8 +86,8 @@ def review_findings(project: Path) -> list[dict]:
         for section in ("## Result", "## Previous review"):
             for m in FINDING_LINE.finditer(card.section(body, section)):
                 severity, label, text = m.group(1), m.group(2), m.group(3).strip()
-                if text in seen:
-                    continue
+                if text in seen or RESOLVED.search(text[:200]):
+                    continue  # a later round restating an earlier finding as fixed: no new one
                 seen.add(text)
                 out.append({"run": run, "card": path.stem, "severity": severity,
                             "kind": kind_of(label, text), "guessed": not label,
@@ -171,7 +172,7 @@ def retro(project: Path, run: str, out=print) -> int:
         out(f"- plan critique: {len(critiques)} rounds, {asked} asked for changes")
     blocked = [e for e in runs if e.get("status") == "blocked"]
     if blocked:
-        out(f"- blocked {len(blocked)} times: " + "; ".join(f"{e['card']} ({e.get('why') or '?'})"[:90]
+        out(f"- blocked {len(blocked)} times: " + "; ".join(f"{e['card']} ({(e.get('why') or '?')[:70]})"
                                                           for e in blocked[:5]))
     fixes = [e for e in ledger if e.get("kind") == "fixed"]
     accepts = [e for e in ledger if e.get("kind") == "accept"]
