@@ -1234,6 +1234,28 @@ class PlanReviewTest(RunnerBase):
                           ("`git diff | grep -E '^[+-]x'` prints nothing", False)):
             self.assertEqual(bool(runner.GREP_DIFF.search(line)), bad, line)
 
+    def test_a_planned_card_waits_until_every_question_of_the_lead_is_answered(self):
+        self.plan(cards=1)  # a one-card plan needs no critique, but its questions still hold it
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text() + "- Q1: limit edits to 10 minutes? — recommended: yes (T-1)\n"
+                                           "- Q2: resize GIFs? — recommended: no\n"
+                                           "- Assumed: the folder is `post`\n")
+        code, _, err = self.run_card("done", "--skip-plan-review")  # skipping the critique skips no question
+        self.assertEqual(code, 2)
+        self.assertIn("L-1 has questions for the user with no answer: Q1, Q2", err)
+        self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("todo", "0"))
+        lead.write_text(lead.read_text() + "- A1: yes (user, 2026-12-04)\n")
+        self.assertIn("no answer: Q2", self.run_card("done")[2])
+        lead.write_text(lead.read_text() + "* A2: as recommended\n")
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+
+    def test_free_form_questions_of_older_leads_hold_nothing(self):
+        self.plan(cards=1)
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text() + "- Q1 (card 70, the user decides): limit edits?\n")
+        self.assertEqual(self.run_card("done")[0], 0)
+
     def test_the_user_can_skip_the_critique(self):
         self.plan()
         code, out, err = self.run_card("done", "--skip-plan-review")

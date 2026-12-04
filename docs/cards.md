@@ -65,6 +65,11 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
     `done`, chạy lại để đọc kết quả CI thì không tính;
   - chạy lại card đã `done` khi chưa review nào đòi sửa (kiểm lại, nhận câu trả lời cho câu hỏi của nó,
     card tester kiểm lại sau Gate FAIL).
+- **Câu hỏi của lead:** quyết định nào là của bạn thì lead ghi thành dòng `- Q<n>: … — recommended: …`
+  trong Blockers / Questions của card lead; đáp án làm đổi bộ card thì lead chưa viết card dev mà dừng
+  `blocked`. Phiên chính hỏi bạn từng vòng rồi ghi `- A<n>: …` bên dưới. Còn `Q<n>` chưa có `A<n>` thì
+  `roster run` từ chối mọi card dev và tester của run (exit 2), kể cả khi có `--skip-plan-review`
+  ([ADR 0004](adr/0004-lead-questions-hold-the-plan.md)).
 - **Kiểm plan trước critique:** thứ tự `after:` (hai card chồng `owns`, final check, vòng lặp) và chữ
   của từng card (thiếu Goal/DoD, DoD grep cả `git diff`, `plan_rules` của project, chép lại
   `## Definitions`) vào card critique thành finding ([workers](workers.md)).

@@ -109,7 +109,11 @@ roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thư�
 ```mermaid
 flowchart TD
     ask(["Bạn: dùng roster cho …"]) --> lead["① lead: đọc code, chia việc thành card<br/>owns · after · review: judgment / pattern / none"]
-    lead --> pcheck["roster kiểm plan, không model<br/>after · owns · DoD · Definitions"] --> critique{"② critique plan (advisor)"}
+    lead --> qs{"lead hỏi Q1, Q2… kèm đề xuất?"}
+    qs -- có --> answer["phiên chính hỏi bạn từng vòng, ghi A1, A2…<br/>còn Q chưa có A: roster giữ mọi card dev"]
+    answer -- "đáp án đổi bộ card" --> lead
+    answer -- "đổi vài dòng: phiên chính sửa card" --> pcheck
+    qs -- không --> pcheck["roster kiểm plan, không model<br/>after · owns · DoD · Definitions"] --> critique{"② critique plan (advisor)"}
     critique -- revise --> edit["phiên chính sửa card"] --> critique
     critique -- approve --> stop(["③ DỪNG: bạn duyệt plan"])
     stop --> dev["④ card dev: Jev chọn hạng, tối đa 3 card song song<br/>roster kiểm owns, git history, số vòng"]

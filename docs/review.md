@@ -27,7 +27,8 @@ trên ghế `final`).
   kiểm chỗ ghi hai kho không chung transaction hay hai request cùng sửa một bản ghi (bước sau lỗi
   hay request kia chen giữa thì còn lại gì), và với thay đổi ship nhiều bước thì kiểm mục
   `## Rollout` của card lead: một thứ tự mà CI mọi repo đều qua, cách lùi từng bước.
-- `--skip-plan-review` chỉ dùng khi bạn bảo bỏ bước này.
+- `--skip-plan-review` chỉ dùng khi bạn bảo bỏ bước này. Nó không bỏ qua câu hỏi `Q<n>` còn chưa trả lời
+  của lead ([card](cards.md)): trả lời trước rồi mới critique.
 - **Thêm ý kiến:** `--also <profile>` (lặp được) thêm advisor ngồi ghế `plan` của profile đó, ví dụ
   `--also codex-sub` là Astra high.
   - Các advisor chạy song song trong cùng một lệnh, mỗi người một card `<id>.review-<profile>.md` và

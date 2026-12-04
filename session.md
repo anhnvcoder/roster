@@ -23,6 +23,14 @@ until you report it.
    `roster draft <slug> --from <file>` writes that card's skeleton; finish its Goal as its comment
    says). The lead writes the dev cards and says which ones
    need a judgment review.
+   **Its questions come first.** The lead writes each decision that is the user's as a
+   `- Q<n>: … — recommended: …` line under its card's Blockers / Questions. Before the critique, put
+   them to the user in rounds: every open question in one message, numbered, each with the lead's
+   recommendation, so "yes" takes it. Write each answer below the questions as
+   `- A<n>: <answer> (user, <date>)`; an answer other than the recommendation changes the cards the
+   question names (a few lines: edit them; which cards exist or what they own: run the lead again,
+   as when it stopped `blocked` with only questions). roster refuses every dev and tester card of
+   the run while a `Q<n>` has no `A<n>` (exit 2), and `--skip-plan-review` does not lift it.
 2. **Critique the plan** when it is worth it: three or more dev cards, or any card that needs a
    judgment review or is tagged `security` (a small plan, at most two pattern cards, needs none). Run `roster review <lead card>`; the advisor writes
    its verdict (`approve` or `revise`) and findings into `<lead id>.review.md`. Fix what it finds

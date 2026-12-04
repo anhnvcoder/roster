@@ -389,6 +389,10 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         if why:
             raise ConfigError(why)
     if role in PLANNED_ROLES and not dry_run:
+        # a decision the user has not made holds the plan whatever the critique: skipping that skips no question
+        why = unanswered_questions(cfg.project_root, card_path)
+        if why:
+            raise ConfigError(why)
         if skip_plan_review:
             note = f"{note} · plan review skipped (asked)" if note else "plan review skipped (asked)"
         else:
@@ -628,6 +632,37 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
             problems.append(f"{check} checks the whole run but is not `after:` {', '.join(missing)}: add them "
                             f"(or a card that runs after them) to its `after:` in the lead's Result line")
     return problems + card_problems(cards_dir, [c for c in ids if open_(c)], planned, definitions, rules)
+
+
+# the lead's questions for the user and the main session's answers, list lines of its Blockers:
+# `- Q2: … — recommended: …` and `- A2: …`
+QUESTION = re.compile(r"^\s*[-*]\s*Q(\d+):", re.M)
+ANSWER = re.compile(r"^\s*[-*]\s*A(\d+):", re.M)
+
+
+def unanswered_questions(root: Path, card_path: Path) -> str | None:
+    """Why a dev or tester card of a run may not start yet: a lead card of the run asks the user a
+    `Q<n>:` that no `A<n>:` line answers. The lead wrote its cards on its recommended answers (or
+    none, when an answer changes which cards exist), so a card run before the answer may be built
+    on a guess."""
+    card_path = card_path.resolve()
+    if run_paths(root, card_path, card_path.stem).run_id == "adhoc":
+        return None
+    for path in sorted(card_path.parent.glob("*.md")):
+        try:
+            meta, body = card.read(path)
+        except card.CardError:
+            continue
+        if meta.get("role") != "lead":
+            continue
+        notes = card.section(body, card.BLOCKERS)
+        answered = set(ANSWER.findall(notes))
+        waiting = [f"Q{n}" for n in dict.fromkeys(QUESTION.findall(notes)) if n not in answered]
+        if waiting:
+            return (f"{path.stem} has questions for the user with no answer: {', '.join(waiting)}. Put them to "
+                    f"the user and write each answer under them as `- A<n>: …` in {rel(path, root)}; change "
+                    f"the cards an answer changes, or run the lead again when it changes which cards exist")
+    return None
 
 
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:
