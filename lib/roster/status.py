@@ -427,6 +427,21 @@ def _changed_since(path: Path, meta: dict, body: str, at: str) -> bool:
 PATH_OF = re.compile(r"P2\**\s+(?:\[[a-z-]+\]\s+)?`?([^\s`:]+\.[\w]+)(?::\d+)?")
 
 
+def _where_its_files_ran(cards: list[Path], paths: list[str]) -> str:
+    """The frontmatter lines a follow-up card takes from the dev cards that own the files it fixes:
+    `sandbox: false` when one of them ran out of the sandbox (its checks run a browser or Docker,
+    and so do the follow-up's), and what they `uses`."""
+    off, uses = False, []
+    for path in cards:
+        meta = card.read(path)[0]
+        if meta.get("role") != "dev" or not any(active.overlap(p, o) for p in paths for o in meta.get("owns") or []):
+            continue
+        off = off or str(meta.get("sandbox", "")).lower() in ("false", "off", "no")
+        held = meta.get("uses") or []
+        uses += [u for u in ([held] if isinstance(held, str) else held) if u not in uses]
+    return ("sandbox: false\n" if off else "") + (f"uses: [{', '.join(uses)}]\n" if uses else "")
+
+
 def followup(cfg: Config, run: str | None = None, out=print) -> int:
     """`roster followup [run]`: the P2 findings left in the run's latest reviews, written into one
     new dev card (`9N-p2-followup`) that owns the files they name. Its worker fixes each P2 whose fix
@@ -453,7 +468,7 @@ role: dev
 status: todo
 updated: {card.now_utc()}
 attempts: 0
-owns:
+{_where_its_files_ran(cards, paths)}owns:
 {owns}---
 # {cid} — the P2 findings the run's reviews left
 

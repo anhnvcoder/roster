@@ -235,6 +235,28 @@ class OpenP2Test(unittest.TestCase):
         status.followup(config.Config({}, self.root, None), "r1", out.append)  # the next one takes 91
         self.assertTrue(out[0].startswith("wrote .roster/runs/r1/cards/91-p2-followup.md"))
 
+    def test_a_follow_up_card_runs_where_the_cards_it_takes_files_from_ran(self):
+        # markdown-preview 2026-12-04: the follow-up took an e2e spec from cards out of the sandbox
+        # (Docker) and blocked twice on "the sandbox denied Docker"
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "a.spec.ts").write_text("x\n")
+        (self.root / "api.go").write_text("package api\n")
+        (self.run / "cards" / "48-e2e.md").write_text(
+            "---\nid: 48-e2e\nrole: dev\nstatus: done\nattempts: 1\nsandbox: false\nuses: [port:4321]\n"
+            "owns:\n  - tests/\n---\n## Result\n")
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("48-e2e.review", "Verdict: approve\nP2 tests/a.spec.ts:3 — a wait", "2026-10-10T09:10:00Z")
+        self.review("10-api.review", "Verdict: approve\nP2 api.go:3 — a name", "2026-10-10T09:20:00Z")
+        status.followup(config.Config({}, self.root, None), "r1", [].append)
+        meta = card.read(self.run / "cards" / "90-p2-followup.md")[0]
+        self.assertEqual((meta.get("sandbox"), meta.get("uses")), ("false", ["port:4321"]))
+        for name in ("48-e2e.md", "48-e2e.review.md", "90-p2-followup.md"):
+            (self.run / "cards" / name).unlink()
+        status.followup(config.Config({}, self.root, None), "r1", [].append)  # api.go only: in the sandbox
+        meta = card.read(self.run / "cards" / "90-p2-followup.md")[0]
+        self.assertNotIn("sandbox", meta)
+        self.assertNotIn("uses", meta)
+
     def test_a_note_about_earlier_p2s_is_not_a_finding(self):
         self.dev("10-api", "2026-10-10T09:00:00Z")
         self.review("10-api.review", "Verdict: approve\n- P2 of the last round resolved: the name is fixed\n"

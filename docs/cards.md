@@ -89,4 +89,5 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
   `blocked`.
 - **Log và chi phí:** mọi lần chạy ghi nối vào `logs/<id>.log`; `roster status` cộng thời gian và chi
   phí của tất cả, `roster stats` đọc sổ sự kiện chung của máy; `roster retro <run>` nhìn lại một run,
-  `roster followup <run>` gom P2 còn lại thành một card.
+  `roster followup <run>` gom P2 còn lại thành một card (card đó mang `sandbox: false` và `uses` của
+  các card dev sở hữu file nó sửa, vì check của chúng cũng là check của nó).
