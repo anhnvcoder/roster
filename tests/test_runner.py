@@ -333,6 +333,7 @@ class RunnerTest(RunnerBase):
         self.assertRegex(out, r"^T-1 dev claude/max/sonnet:medium → done · reply ok · owns ok · \d+s · "
                               r"\$0\.12 · 1\.5k tok · \.roster/runs/r1/logs/T-1\.log\n$")
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
+        self.assertEqual(self.meta()["worker"], "claude/max/sonnet:medium")  # who worked it, on the card
         self.assertRegex(self.meta()["updated"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertNotEqual(self.meta()["updated"], "2099-01-01T00:00:00Z")
         log = (self.w.project / ".roster/runs/r1/logs/T-1.log").read_text()
@@ -2083,6 +2084,7 @@ class FallbackTest(RunnerBase):
         self.assertIn("T-1 lead claude/max/opus:high → done · fallback fable→opus (model unavailable) · reply ok", out)
         self.assertIn("# fallback: claude/max/fable:high → claude/max/opus:high · reason: model unavailable", self.log())
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("done", "1"))
+        self.assertEqual(self.meta()["worker"], "claude/max/opus:high")  # the seat that answered
 
     def test_refusal_falls_back(self):
         code, out, _ = self.run_lead("fable=refuse,opus=done")

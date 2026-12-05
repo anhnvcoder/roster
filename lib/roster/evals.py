@@ -343,7 +343,7 @@ def label(cfg: config.Config, card_path: Path, gate_label: str | None, tier: str
     return 0
 
 
-ROSTER_FIELDS = ("staffing", "tier_used", "review", "review_p")
+ROSTER_FIELDS = ("staffing", "tier_used", "worker", "review", "review_p")
 
 
 def before_work(text: str) -> str:

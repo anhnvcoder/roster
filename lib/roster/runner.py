@@ -1316,7 +1316,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     paths.prompt_file.parent.mkdir(parents=True, exist_ok=True)
     paths.prompt_file.write_text(job.prompt, encoding="utf-8")
     paths.log.parent.mkdir(parents=True, exist_ok=True)
-    fields = {"status": "doing", "attempts": attempts_of(job.meta) + 1, "updated": card.now_utc()}
+    # who works it, on the card itself: engine/provider/model:effort (the seat that answered, after
+    # a fallback)
+    fields = {"status": "doing", "attempts": attempts_of(job.meta) + 1, "updated": card.now_utc(),
+              "worker": job.resolved.label}
     if job.staffing:
         fields["staffing"] = job.staffing
     if job.tier:
@@ -1378,6 +1381,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
             log.write(f"\n# fallback: {r.label} → {nxt.label} · reason: {reason}\n")
         r, (cmd, env) = nxt, plan
     seconds = time.monotonic() - started
+    if hops:
+        card.set_fields(job.card_path, {"worker": r.label})
     # another session may have removed a worktree meanwhile: compare only what is still there
     gone = [repo for repo in repos if not repo.is_dir()]
     repos = [repo for repo in repos if repo not in gone]
