@@ -27,7 +27,9 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
   critique của plan thành P1 và in `# warning:` khi một trong hai card chạy. Card viết thêm sau plan
   (follow-up, fix) không có dòng trong Result nên không bị kiểm. Cùng lượt đó roster kiểm chữ của từng
   card: thiếu `## Goal` hay `## Definition of Done`, DoD grep cả `git diff` mà không lọc `^+`, dòng DoD
-  khớp `plan_rules` của project, và card chép lại dòng trong `## Definitions` của lead.
+  khớp `plan_rules` của project, và card chép lại dòng trong `## Definitions` của lead. Cùng lượt, roster đối chiếu `owns` với cây file: card sửa một file mà không nhận test của chính
+  file đó (`x.test.ts`, `test_x.py`, `x_test.go`…, cùng ngôn ngữ, cùng khu vực trong cây) mà không card
+  nào nhận, hay nhận một file không tồn tại trong khi repo có file cùng tên ở chỗ khác (sai thư mục).
 - File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
 
 ## Worker được làm gì

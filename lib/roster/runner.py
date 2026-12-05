@@ -631,7 +631,87 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
         if missing:
             problems.append(f"{check} checks the whole run but is not `after:` {', '.join(missing)}: add them "
                             f"(or a card that runs after them) to its `after:` in the lead's Result line")
-    return problems + card_problems(cards_dir, [c for c in ids if open_(c)], planned, definitions, rules)
+    return (problems + card_problems(cards_dir, [c for c in ids if open_(c)], planned, definitions, rules)
+            + owned_file_problems(cards_dir, [c for c in ids if open_(c)], planned))
+
+
+# a file name so common in a tree that one elsewhere says nothing about where a card's file is
+COMMON_NAMES = {"readme.md", "index.ts", "index.tsx", "index.js", "__init__.py", "main.go", "main.py",
+                "package.json", "makefile", "dockerfile", "changelog.md", "agents.md", "claude.md", ".gitignore",
+                "go.mod", "pyproject.toml", "conftest.py", "mod.rs", "lib.rs", "values.yaml", "chart.yaml",
+                "kustomization.yaml", "main.tf", "variables.tf", "outputs.tf", "versions.tf"}
+TEST_NAME = re.compile(r"^(?:test_(?P<a>.+)\.py|(?P<b>.+?)[._-](?:test|spec)(?:\.[^.]+)+|(?P<c>.+)_test\.\w+)$")
+
+
+def _stem_key(name: str) -> str:
+    """A file's stem for matching a module with its test: case, `-` and `_` ignored."""
+    return re.sub(r"[-_]", "", name.lower())
+
+
+LANGUAGE = {"ts": "js", "tsx": "js", "js": "js", "jsx": "js", "mjs": "js", "cjs": "js", "mts": "js", "cts": "js",
+            "sh": "sh", "bash": "sh"}
+GENERIC_DIRS = {"src", "lib", "test", "tests", "__tests__", "spec", "specs", "unit", "scripts", "bin", "tools",
+                "apps", "packages", "cmd", "internal", "pkg", "docs"}
+
+
+def _language(path: str) -> str:
+    ext = path.rsplit(".", 1)[-1].lower() if "." in os.path.basename(path) else ""
+    return LANGUAGE.get(ext, ext)
+
+
+def _near(a: str, b: str) -> bool:
+    """Whether a test path belongs to the same part of the tree as a file: past the generic folders
+    (`src`, `tests`, `scripts`, ...), the two share a folder, or one of them sits at the top."""
+    parts = lambda p: [d for d in Path(p).parent.parts if d.lower() not in GENERIC_DIRS]
+    pa, pb = parts(a), parts(b)
+    return not pa or not pb or bool(set(pa) & set(pb))
+
+
+def owned_file_problems(cards_dir: Path, ids: list[str], planned: dict) -> list[str]:
+    """Two `owns` slips a dev card's worker stops on, found from the files in the tree: a file it
+    changes whose own test (`x.test.ts`, `test_x.py`, `x_test.go`, ...; same language, same part of
+    the tree) no card of the plan owns, and an owned file that does not exist while the tree has one by that name elsewhere (a wrong
+    folder). Only tracked files count."""
+    root = cards_dir.resolve().parents[3]  # <root>/.roster/runs/<run>/cards
+    every = [o for _, owns in planned.values() for o in owns]
+    tracked = []
+    for repo in git_repos(root, every):
+        proc = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True, errors="replace")
+        if proc.returncode == 0:
+            tracked += [os.path.relpath(repo / f, root) for f in proc.stdout.splitlines()]
+    by_name: dict[str, list[str]] = {}
+    tests: dict[str, list[str]] = {}
+    for path in tracked:
+        name = os.path.basename(path)
+        by_name.setdefault(name.lower(), []).append(path)
+        m = TEST_NAME.match(name)
+        if m:
+            tests.setdefault(_stem_key(m.group("a") or m.group("b") or m.group("c")), []).append(path)
+    owned = lambda path: any(active.overlap(path, o) for o in every)
+    problems = []
+    for cid in ids:
+        meta, owns = planned[cid]
+        if meta.get("role") != "dev":
+            continue
+        for own in owns:
+            if own.endswith("/") or any(ch in own for ch in "*?[") or "." not in os.path.basename(own):
+                continue
+            name = os.path.basename(own)
+            if (root / own).is_file():
+                if TEST_NAME.match(name):
+                    continue
+                stem = name.split(".", 1)[0]
+                left = [t for t in tests.get(_stem_key(stem), []) if not owned(t)
+                        and _language(t) == _language(own) and _near(t, own)]
+                if left:
+                    problems.append(f"{cid} changes {own} but owns not its test {few(left)}: own it, or say in the "
+                                    f"card why the change leaves what it asserts as it is")
+            elif name.lower() not in COMMON_NAMES:
+                elsewhere = [p for p in by_name.get(name.lower(), []) if p != own]
+                if 0 < len(elsewhere) <= 3:
+                    problems.append(f"{cid} owns {own}, which does not exist; the repository has {few(elsewhere)}: "
+                                    f"fix the path, or say in the card that it makes a new file there")
+    return problems
 
 
 # the lead's questions for the user and the main session's answers, list lines of its Blockers:

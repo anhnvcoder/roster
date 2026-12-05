@@ -1227,6 +1227,35 @@ class PlanReviewTest(RunnerBase):
         self.assertIn("T-2 has no ## Goal or ## Definition of Done section", "\n".join(found))
         self.assertNotIn("T-1 has no", "\n".join(found))
 
+    def test_a_card_that_changes_a_file_but_not_its_own_test_or_owns_a_missing_path_is_a_plan_problem(self):
+        # 6 of 15 blocked stops (2026-12-01..03) were a change breaking the changed file's own test the
+        # card did not own; svp's 91-runbook-drift owned scripts/preflight-test.sh, which lives in tests/
+        self.plan(cards=2)
+        root = self.w.project
+        for f in ("src/SelectionButton.tsx", "tests/components/selection-button.test.tsx", "src/engine.py",
+                  "tests/test_engine.py", "scripts/tests/preflight-test.sh", "src/README.md", "docs/README.md"):
+            (root / f).parent.mkdir(parents=True, exist_ok=True)
+            (root / f).write_text("x\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "files")
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace("## Result\n", "## Result\n- T-1 dev — a — after: none — review: pattern\n"
+                                                 "- T-2 dev — b — after: T-1 — review: pattern\n"))
+        def owns(cid, paths):
+            p = self.card.parent / f"{cid}.md"
+            text = re.sub(r"owns:\n(  - .*\n)*", "owns:\n" + "".join(f"  - {x}\n" for x in paths), p.read_text())
+            p.write_text(text)
+        owns("T-1", ["src/SelectionButton.tsx", "src/engine.py", "scripts/preflight-test.sh", "docs/new.md"])
+        owns("T-2", ["tests/test_engine.py", "src/README.md"])
+        found = "\n".join(runner.plan_problems(self.card.parent))
+        self.assertIn("T-1 changes src/SelectionButton.tsx but owns not its test "
+                      "tests/components/selection-button.test.tsx", found)
+        self.assertNotIn("its test tests/test_engine.py", found)  # T-2 owns it
+        self.assertIn("T-1 owns scripts/preflight-test.sh, which does not exist; the repository has "
+                      "scripts/tests/preflight-test.sh", found)
+        self.assertNotIn("docs/new.md", found)  # a new file of its own: nothing like it exists
+        self.assertNotIn("README.md, which", found)  # a name too common to point anywhere
+
     def test_a_diff_grep_that_keeps_only_added_or_removed_lines_is_no_plan_problem(self):
         # family-tree 2026-12-01: `grep -c '^-|'` counts removed table rows on purpose
         for line, bad in (("`git diff | grep -c TODO` is 0", True),
