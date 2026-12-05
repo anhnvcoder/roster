@@ -49,8 +49,9 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
 ## roster tự lo những gì code làm được
 
 - **Trạng thái:** ghi `status`, `attempts`, `updated`, và `worker` (ai chạy card: `engine/provider/model:effort`, là ghế đã trả lời nếu có fallback); card mà worker bỏ dở thì đánh `failed`. Worker
-  xoá mất heading `## Goal`, `## Definition of Done` hay `## Result` có sẵn trong card (thường do script
-  ghi Result khớp nhầm chỗ Goal trích tên heading) thì card cũng `failed`, kèm blocker.
+  xoá hay cắt cụt mục có sẵn trong card (thường do script ghi Result khớp nhầm chỗ Goal trích tên
+  heading) thì roster đặt lại mục đó từ card lúc lượt chạy bắt đầu, kèm dòng `roster: put back …`; chỉ
+  khi mất hẳn `## Result` thì card `failed`.
 - **Diff riêng của card:**
   - Card dev chụp cây thư mục làm việc trước lần chạy đầu và sau lần chạy mới nhất (`base_tree`,
     `head_tree`), dựng bằng index tạm, không đụng index thật hay HEAD.
