@@ -8,6 +8,10 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
 - Make the smallest change that meets the Definition of Done. Do not refactor, rename or
   "improve" anything the card does not ask for.
 - Cover every Edge case with a test when the project has tests and its rules allow adding them.
+  Each call your change makes out of the process (a network or SDK call, a subprocess, a file it
+  reads) also gets a test of it failing: before it answers, and halfway when it streams. Catch what
+  the library really raises there (read its source if its docs do not say), not only its own base
+  error class.
   Run the narrowest relevant tests first, then the project's whole suite if it is cheap. When
   you change code that other packages or modules use, run their tests too, even if the
   Definition of Done names only yours; a caller you broke is part of your change. A test that
