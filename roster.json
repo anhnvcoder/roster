@@ -33,7 +33,7 @@
     },
     "agy": {
       "api": "agy",
-      "models": {"argon": "gemini-4-argon", "flash": "gemini-3.8-flash"}
+      "models": {"neon": "gemini-4-neon", "hydrogen": "gemini-4-hydrogen", "carbon": "gemini-4-carbon"}
     },
     "openrouter-decisions": {
       "api": "decisions",
@@ -165,23 +165,22 @@
       }
     },
     "agy": {
-      "judgment": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-      "pattern": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "high"},
+      "judgment": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+      "pattern": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
       "tiers": {
-        "junior": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "medium"},
-        "mid": {"engine": "agy", "provider": "agy", "model": "flash", "effort": "high"},
-        "senior": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-        "staff": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-        "expert": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"}
+        "junior": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "medium"},
+        "mid": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
+        "senior": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "staff": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "expert": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"}
       },
       "review": {
-        "judgment": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-        "pattern": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-        "plan": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-        "security": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"},
-        "final": {"engine": "agy", "provider": "agy", "model": "argon", "effort": "high"}
-      },
-      "fallback": {"flash": ["argon"]}
+        "judgment": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "pattern": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "plan": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "security": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "final": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"}
+      }
     }
   }
 }

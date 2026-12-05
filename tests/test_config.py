@@ -390,13 +390,15 @@ class ShippedConfigTest(unittest.TestCase):
         self.assertEqual([f.model for f in config.resolve(data, "dev", seat=("tiers", "senior")).fallbacks],
                          ["terra", "luna"])
 
-    def test_agy_reviews_on_argon_and_argon_does_not_fall_back_to_flash(self):
+    def test_agy_reviews_on_neon_and_no_gemini_seat_falls_back_inside_one_quota(self):
+        # the Gemini models of one Antigravity login share one quota: a fallback among them runs out too
         data = config.deep_merge(config.read_json(config.GLOBAL_CONFIG), {"profile": "agy"})
         for level in ("judgment", "pattern", "security", "plan", "final"):
             with self.subTest(level=level):
                 r = config.resolve(data, "reviewer", seat=("review", level))
-                self.assertEqual((r.label, r.fallbacks), ("agy/agy/argon:high", []))
-        self.assertEqual([f.model for f in config.resolve(data, "dev", seat=("tiers", "mid")).fallbacks], ["argon"])
+                self.assertEqual((r.label, r.model_id, r.fallbacks), ("agy/agy/neon:high", "gemini-4-neon", []))
+        r = config.resolve(data, "dev", seat=("tiers", "mid"))
+        self.assertEqual((r.label, r.fallbacks), ("agy/agy/hydrogen:high", []))
 
 
 if __name__ == "__main__":

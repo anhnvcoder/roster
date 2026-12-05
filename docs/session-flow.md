@@ -209,7 +209,7 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
 
 ## When the user says who should work
 
-When the user names who works or reviews (the API, a gateway, Codex, agy or Argon, Fable, a
+When the user names who works or reviews (the API, a gateway, Codex, agy or Neon, Fable, a
 second reviewer or advisor, cross review, reviews only at the end), read `docs/who-works.md` in
 the roster checkout before you act: each request there maps to a `run.json` key or a flag. Say
 back what you set.
