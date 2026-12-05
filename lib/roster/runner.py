@@ -1431,8 +1431,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
     segment = paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace")
     # what a codex worker printed (a file list naming a path) is not a command it ran
-    asked = (tool_inputs(segment) + codex_calls(segment) if engines_used <= {"claude", "codex"}
-             else log_lines(segment))
+    # agy's older json mode printed no steps: its log is read line by line, as for an unknown engine
+    parsed = engines_used <= {"claude", "codex"} or (
+        engines_used <= {"claude", "codex", "agy"} and any(e.get("event") == "init" for e in _events(segment)))
+    asked = tool_inputs(segment) + codex_calls(segment) + agy_calls(segment) if parsed else log_lines(segment)
     meanwhile = [p for p in outside or [] if not by_worker(root, p, repos, own_repos, asked, job.shared)]
     if outside:
         outside = [p for p in outside if p not in meanwhile]
@@ -1499,7 +1501,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     # doing only when one of its tool calls changes history (in a repository it owns no path in,
     # one that also names that repository)
     # what a codex worker read (a document quoting `git revert`) is not a command it ran
-    ran = tool_inputs(segment) + codex_calls(segment) if engines_used <= {"claude", "codex"} else asked
+    ran = tool_inputs(segment) + codex_calls(segment) + agy_calls(segment) if parsed else asked
     moved_meanwhile = [repo for repo in moved if not moved_by_worker(root, repo, ran, named=repo not in strict)]
     moved = [repo for repo in moved if repo not in moved_meanwhile]
     if moved_meanwhile:
@@ -1894,6 +1896,38 @@ def codex_calls(text: str) -> list[tuple[str, str, float | None]]:
     return calls
 
 
+def _agy_result(event: dict) -> dict:
+    """agy's final event as one flat object: stream-json nests it under `result`, the older json
+    mode printed it bare."""
+    inner = event.get("result")
+    return inner if event.get("event") == "result" and isinstance(inner, dict) else event
+
+
+AGY_TARGETS = ("CommandLine", "TargetFile", "AbsolutePath", "Path", "FilePath", "File", "SearchPath",
+               "DirectoryPath")
+
+
+def agy_calls(text: str) -> list[tuple[str, str, float | None]]:
+    """What an agy worker asked its tools for in `text` (its stream-json steps), without what came
+    back: the command for run_command, the path for a tool that reads or writes a file, else the
+    parameters as JSON."""
+    calls, seen = [], set()
+    for event in _events(text):
+        step = event.get("step_update") if event.get("event") == "step_update" else None
+        if not isinstance(step, dict) or step.get("step_type") != "tool":
+            continue
+        key = (step.get("conversation_id"), step.get("step_index"))
+        info = step.get("tool_info") or {}
+        if key in seen or not isinstance(info, dict):
+            continue
+        seen.add(key)
+        given = info.get("parameters") or {}
+        target = next((given[k] for k in AGY_TARGETS if isinstance(given.get(k), str)), None)
+        calls.append((step.get("tool_name") or info.get("name") or "",
+                      target if target is not None else json.dumps(given, ensure_ascii=False), None))
+    return calls
+
+
 def log_lines(text: str) -> list[tuple[str, str, float | None]]:
     """An engine's log read as calls of an unknown tool, one per line: every mention counts."""
     return [("", line, None) for line in text.splitlines()]
@@ -2006,7 +2040,10 @@ def _join(base: Path | None, path: str) -> Path | None:
     return Path(os.path.normpath(base / path)) if base else None
 
 
-READ_TOOLS = ("Read", "Grep", "Glob", "LS", "NotebookRead")
+READ_TOOLS = ("Read", "Grep", "Glob", "LS", "NotebookRead",
+              # agy's
+              "view_file", "read_file", "list_dir", "grep_search", "find_by_name", "read_url_content", "search_web",
+              "read_resource", "command_status")
 READ_COMMANDS = {"cat", "head", "tail", "less", "grep", "rg", "egrep", "fgrep", "ls", "stat", "wc",
                  "file", "diff", "cmp", "sort", "uniq", "cut", "awk", "sed", "find", "echo", "printf",
                  "md5", "md5sum", "shasum", "sha1sum", "sha256sum", "jq", "tree", "realpath", "test",
@@ -2081,7 +2118,7 @@ def _only_reads(tool: str, text: str, names: set[str]) -> bool:
     each of whose parts that names it only reads."""
     if tool in READ_TOOLS:
         return True
-    if tool not in ("Bash", "shell"):
+    if tool not in ("Bash", "shell", "run_command"):
         return False
     if tool == "shell":  # codex runs each command as `/bin/zsh -lc '<command>'`
         text = _unwrapped(text)
@@ -2185,7 +2222,9 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
             u = event["usage"]
             add(input=u.get("input_tokens"), output=u.get("output_tokens"),
                 cache_read=u.get("cached_input_tokens"))
-        elif engine == "agy" and "response" in event and "usage" in event:
+        elif engine == "agy" and event.get("event") == "init":
+            out.model_seen = (event.get("init") or {}).get("model") or out.model_seen
+        elif engine == "agy" and "response" in (event := _agy_result(event)) and "usage" in event:
             out.reply = event.get("response") or out.reply
             u = event.get("usage") or {}
             add(input=u.get("input_tokens"), output=(u.get("output_tokens") or 0) + (u.get("thinking_tokens") or 0),
@@ -2243,7 +2282,7 @@ def failure_reason(segment: str, reply: str) -> str | None:
     (offline: no fallback, every model needs the same network). None when
     nothing says so (then the card simply failed and no fallback runs)."""
     errors = []
-    for event in _events(segment):
+    for event in map(_agy_result, _events(segment)):
         message = event.get("message") if isinstance(event.get("message"), dict) else {}
         status, error = event.get("api_error_status"), event.get("error")
         if "refusal" in (event.get("stop_reason"), message.get("stop_reason"), message.get("stopReason")):
@@ -2282,6 +2321,8 @@ def failure_reason(segment: str, reply: str) -> str | None:
     if any(e.get("type") == "system" and e.get("subtype") == "init" for e in events) \
             and not any(e.get("type") == "result" for e in events):
         return "cut off"
+    if any(e.get("event") == "init" for e in events) and not any(e.get("event") == "result" for e in events):
+        return "cut off"  # agy's stream, the same way
     return None
 
 

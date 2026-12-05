@@ -141,7 +141,8 @@ def agy(r: Resolved, *, project: Path, card: Path, prompt_file: Path, **_) -> Co
     if r.sandbox:
         cmd.argv.append("--sandbox")  # terminal restrictions; agy has no write sandbox beyond it
     rules = project_rules_note(project)
-    cmd.argv += ["--dangerously-skip-permissions", "--output-format", "json", "-p",  # -p takes the message
+    # stream-json: each step lands in the log as it happens (the plain json mode prints only at the end)
+    cmd.argv += ["--dangerously-skip-permissions", "--output-format", "stream-json", "-p",  # -p takes the message
                  f"Read {project / prompt_file} and follow it: it is your role and its rules. "
                  f"{rules + ' ' if rules else ''}{card_message(project / card)}"]
     return cmd

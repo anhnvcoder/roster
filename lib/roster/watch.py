@@ -94,7 +94,7 @@ def _doing(run_dir: Path, stem: str) -> str:
             tail = fh.read().decode("utf-8", errors="replace")
     except OSError:
         return "?"
-    calls = runner.tool_inputs(tail) + runner.codex_calls(tail)
+    calls = runner.tool_inputs(tail) + runner.codex_calls(tail) + runner.agy_calls(tail)
     if not calls:
         return "thinking"
     tool, what, _ = calls[-1]

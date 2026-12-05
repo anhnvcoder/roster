@@ -2211,24 +2211,34 @@ if __name__ == "__main__":
     unittest.main()
 
 
-# A stand-in for `agy -p`: reads the card path from the message, works it, prints agy's one JSON object.
+# A stand-in for `agy -p --output-format stream-json`: reads the card path from the message, works
+# it, and prints agy's events as the real CLI does (init, a step per tool, then the result).
 FAKE_AGY = r'''#!/usr/bin/env python3
 import json, os, re, sys
 from pathlib import Path
 message = sys.argv[-1]
 Path(os.environ["AGY_ARGV"]).write_text(json.dumps(sys.argv[1:]))
+say = lambda e: print(json.dumps(e), flush=True)
+say({"event": "init", "conversation_id": "c1", "init": {"model": "gemini-4-neon", "cwd": os.getcwd()}})
 if os.environ.get("FAKE_AGY") == "quota":
-    print(json.dumps({"status": "ERROR", "response": "", "error": "429 RESOURCE_EXHAUSTED: quota exceeded",
-                      "usage": {}}))
+    say({"event": "result", "result": {"status": "ERROR", "response": "",
+         "error": "429 RESOURCE_EXHAUSTED: quota exceeded", "usage": {}}})
     sys.exit(1)
+if os.environ.get("FAKE_AGY") == "cut":  # the stream stops mid-turn
+    sys.exit(0)
 card = Path(re.search(r"Card: (\S+)", message).group(1))
+tool = lambda i, name, params: say({"event": "step_update", "step_update": {
+    "step_index": i, "state": "ACTIVE", "step_type": "tool", "tool_name": name,
+    "tool_info": {"name": name, "parameters": params}}})
+tool(1, "view_file", {"AbsolutePath": str(card)})
+tool(2, "run_command", {"CommandLine": "python3 -m pytest -q src"})
+tool(3, "write_to_file", {"TargetFile": str(Path("src/a.py").resolve()), "CodeContent": "changed by agy"})
 Path("src/a.py").write_text("changed by agy\n")
 text = card.read_text().replace("status: doing", "status: done")
 card.write_text(text.replace("## Result\n", "## Result\nchanged a.py\n"))
-print(json.dumps({"conversation_id": "c1", "status": "SUCCESS",
-                  "response": "STATUS: done\nFILES: src/a.py\nOPEN: none\n", "num_turns": 3,
-                  "usage": {"input_tokens": 100, "output_tokens": 20, "thinking_tokens": 5,
-                            "cache_read_tokens": 40}}))
+say({"event": "result", "result": {"conversation_id": "c1", "status": "SUCCESS",
+     "response": "STATUS: done\nFILES: src/a.py\nOPEN: none\n", "num_turns": 3,
+     "usage": {"input_tokens": 100, "output_tokens": 20, "thinking_tokens": 5, "cache_read_tokens": 40}}})
 '''
 
 
@@ -2254,12 +2264,27 @@ class AgyTest(RunnerBase):
         self.assertIn("agy/agy/flash:xhigh → done · reply ok · owns ok", out)
         argv = json.loads(self.argv_file.read_text())
         self.assertEqual(argv[:-1], ["--model", "gemini-3.8-flash", "--effort", "high", "--sandbox",
-                                     "--dangerously-skip-permissions", "--output-format", "json", "-p"])
+                                     "--dangerously-skip-permissions", "--output-format", "stream-json", "-p"])
         self.assertRegex(argv[-1], r"^Read \S+/prompts/T-1\.md and follow it: .* Card: \S+/cards/T-1\.md$")
         from roster import events
         event = json.loads(events.path().read_text().splitlines()[-1])
         self.assertEqual((event["engine"], event["model"]), ("agy", "flash"))
         self.assertEqual(event["tokens"]["output"], 25)  # thinking counts as output
+
+    def test_what_agy_asked_its_tools_for_is_read_from_its_stream(self):
+        self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        log = (self.card.parent.parent / "logs" / "T-1.log").read_text()
+        calls = runner.agy_calls(log)
+        self.assertEqual([c[0] for c in calls], ["view_file", "run_command", "write_to_file"])
+        self.assertEqual(calls[1][1], "python3 -m pytest -q src")
+        self.assertTrue(calls[2][1].endswith("src/a.py"))
+        self.assertTrue(runner._only_reads("view_file", calls[0][1], {calls[0][1]}))
+
+    def test_an_agy_stream_that_stops_before_its_result_was_cut_off(self):
+        with mock.patch.dict(os.environ, {"FAKE_AGY": "cut"}):
+            code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        self.assertEqual(self.meta()["status"], "doing", out + err)  # an engine stop: no fix round counted
+        self.assertIn("cut off", self.card.read_text())
 
     def test_agy_out_of_quota_is_a_quota_stop(self):
         with mock.patch.dict(os.environ, {"FAKE_AGY": "quota"}):
