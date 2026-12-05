@@ -10,19 +10,19 @@
   "providers": {
     "claude-sub": {
       "api": "anthropic",
-      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+      "models": {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
     "claude-api": {
       "api": "anthropic",
       "base_url": "https://api.anthropic.com",
       "key_env": "ANTHROPIC_PAID_KEY",
       "auth": "x-api-key",
-      "models": {"fable": "claude-fable-5-1", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+      "models": {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
     },
     "codex-sub": {
       "api": "openai",
       "codex_provider": "openai",
-      "models": {"astra": "gpt-6-astra", "sol": "gpt-6.1-sol", "terra": "gpt-6.1-terra", "luna": "gpt-6-luna"}
+      "models": {"astra": "gpt-6.2-astra", "sol": "gpt-6.2-sol", "terra": "gpt-6.1-terra", "luna": "gpt-6-luna"}
     },
     "openrouter": {
       "api": "openai",

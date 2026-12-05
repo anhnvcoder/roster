@@ -10,10 +10,10 @@ profile đang dùng. Bảng dưới là của `claude-sub` (mặc định) và `
 Bạn: "dùng roster cho …"
  │
  ▼  phiên chính viết card lead
-① lead               Opus 5.5 high           Sol 6.1 high      đọc code, chia việc thành card dev
+① lead               Opus 5.5 high           Sol 6.2 high      đọc code, chia việc thành card dev
  │
  ▼  kế hoạch có ≥ 3 card, hoặc có card cần judgment / gắn security
-② advisor            Fable 5.1 high          Astra high        approve | revise
+② advisor            Fable 5.2 high          Astra high        approve | revise
                      + advisor của profile khác khi bạn bảo (--also <profile>), chạy song song
  │
  ▼  phiên chính sửa card theo phát hiện
@@ -23,24 +23,24 @@ Bạn: "dùng roster cho …"
 ④ Jev xếp hạng       Jev 1.13 (cả hai)                         card security hay review: judgment: ít nhất senior
   dev   junior       Haiku 5.5 medium        Luna high
         mid          Sonnet 5.5 high         Terra 6.1 high
-        senior       Opus 5.5 high           Sol 6.1 high
-        staff        Opus 5.5 xhigh          Sol 6.1 xhigh
+        senior       Opus 5.5 high           Sol 6.2 high
+        staff        Opus 5.5 xhigh          Sol 6.2 xhigh
   gate               Jev 1.13 (cả hai)                         đọc diff → judgment | pattern
  │
  ▼
-⑤ reviewer security  Opus 5.5 xhigh          Sol 6.1 xhigh
-           judgment  Opus 5.5 high           Sol 6.1 high
+⑤ reviewer security  Opus 5.5 xhigh          Sol 6.2 xhigh
+           judgment  Opus 5.5 high           Sol 6.2 high
            pattern   Sonnet 5.5 high         Terra 6.1 high
                      + reviewer của profile khác khi bạn bảo (--also <profile>), chạy lần lượt
  │
  ├─ approve ─────────────────────────────────▶ ⑦
  ▼  changes-requested
 ⑥ vòng sửa           chạy lại card dev ở hạng cao hơn một bậc, rồi review lại; tối đa 2 vòng
-        expert       Fable 5.1 high          Astra high        chỉ tới được qua vòng sửa
+        expert       Fable 5.2 high          Astra high        chỉ tới được qua vòng sửa
                      (card security: Opus 5.5 xhigh)
  │
  ▼  mọi card sửa code đã approve
-⑦ review cuối        Opus 5.5 xhigh          Sol 6.1 xhigh     cả run như một khối: chỗ giữa các card
+⑦ review cuối        Opus 5.5 xhigh          Sol 6.2 xhigh     cả run như một khối: chỗ giữa các card
                      P0/P1 → vòng bổ sung (cùng các P2 muốn sửa), review như thường
  │
  ▼
@@ -59,29 +59,29 @@ Bạn: "dùng roster cho …"
 
 | Ghế | `claude-sub` | `codex-sub` |
 |---|---|---|
-| lead | Opus 5.5 high | Sol 6.1 high |
-| advisor (phản biện kế hoạch) | Fable 5.1 high | Astra high |
-| reviewer judgment | Opus 5.5 high | Sol 6.1 high |
+| lead | Opus 5.5 high | Sol 6.2 high |
+| advisor (phản biện kế hoạch) | Fable 5.2 high | Astra high |
+| reviewer judgment | Opus 5.5 high | Sol 6.2 high |
 | reviewer pattern | Sonnet 5.5 high | Terra 6.1 high |
-| reviewer security | Opus 5.5 xhigh | Sol 6.1 xhigh |
-| review cuối run (`final`) | Opus 5.5 xhigh | Sol 6.1 xhigh |
+| reviewer security | Opus 5.5 xhigh | Sol 6.2 xhigh |
+| review cuối run (`final`) | Opus 5.5 xhigh | Sol 6.2 xhigh |
 | dev/tester junior | Haiku 5.5 medium | Luna high |
 | dev/tester mid | Sonnet 5.5 high | Terra 6.1 high |
-| dev/tester senior | Opus 5.5 high | Sol 6.1 high |
-| dev/tester staff | Opus 5.5 xhigh | Sol 6.1 xhigh |
-| dev/tester expert | Fable 5.1 high | Astra high |
+| dev/tester senior | Opus 5.5 high | Sol 6.2 high |
+| dev/tester staff | Opus 5.5 xhigh | Sol 6.2 xhigh |
+| dev/tester expert | Fable 5.2 high | Astra high |
 | dev/tester chưa xếp hạng | Sonnet 5.5 high | Terra 6.1 high |
 | card hoặc kế hoạch gắn `security` mà ghế là Fable | Opus 5.5 xhigh | (không đổi) |
 
 ## Vì sao như vậy
 
 - **Model mạnh nhất chỉ ở chỗ cần nhất.** Anthropic khuyên bắt đầu với Opus 5.5, nâng effort trước
-  khi đổi model, và chỉ lên Fable 5.1 khi Opus ở xhigh/max vẫn không đủ. Vì thế Fable chỉ ngồi
+  khi đổi model, và chỉ lên Fable 5.2 khi Opus ở xhigh/max vẫn không đủ. Vì thế Fable chỉ ngồi
   `expert` (card đã trượt ở Opus xhigh) và `advisor`.
-- **Bên OpenAI tương tự:** Sol 6.1 gần bằng Astra mà rẻ hơn; Astra cho việc khó nhất, Terra 6.1 cho
+- **Bên OpenAI tương tự:** Sol 6.2 gần bằng Astra mà rẻ hơn; Astra cho việc khó nhất, Terra 6.1 cho
   việc thường, Luna cho việc rõ ràng.
   - Cặp tương đương: Luna ↔ Haiku, Terra ↔ Sonnet, Sol ↔ Opus, Astra ↔ Fable.
-  - Giá API (1M token vào/ra): Luna $0.10/$0.50, Terra 6.1 $1/$5, Sol 6.1 $2/$10, Astra $10/$50. Qua
+  - Giá API (1M token vào/ra): Luna $0.10/$0.50, Terra 6.1 $1/$5, Sol 6.2 $2/$10, Astra 6.2 $8/$40. Qua
     gói ChatGPT thì tính vào quota.
 - **Dồn sức vào khâu kiểm:** advisor và review bảo mật được model hoặc effort cao nhất; người làm thì
   vừa đủ, trượt thì vòng sửa tự nâng hạng.

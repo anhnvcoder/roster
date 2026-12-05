@@ -27,7 +27,7 @@ cả Claude lẫn codex:
     "gw-claude": {"api": "anthropic", "base_url": "https://gateway.example.com/claude",
                   "key_env": "GW_API_KEY", "models": {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}},
     "gw-codex": {"api": "openai", "base_url": "https://gateway.example.com/codex/v1",
-                 "key_env": "GW_API_KEY", "codex_provider": "gw", "models": {"sol": "gpt-6.1-sol"}}
+                 "key_env": "GW_API_KEY", "codex_provider": "gw", "models": {"sol": "gpt-6.2-sol"}}
   },
   "profiles": {
     "gw-claude": {"extends": "claude-sub", "judgment": {"provider": "gw-claude"}, "pattern": {"provider": "gw-claude"}}
@@ -74,5 +74,5 @@ Ví dụ Fable 5.5 hay Opus 6 ra mắt. Ghế chỉ tham chiếu alias (`fable`,
    `stats` và `budget` của run tính được tiền ([cấu hình](config.md)).
 6. Commit; `roster doctor` in lại bảng ghế.
 
-Model đang ghim id cụ thể (`claude-opus-5-5`, `gpt-6.1-sol`, …) chứ không dùng tên tự cập nhật, để
+Model đang ghim id cụ thể (`claude-opus-5-5`, `gpt-6.2-sol`, …) chứ không dùng tên tự cập nhật, để
 model không đổi ngầm và kết quả eval còn so sánh được.
