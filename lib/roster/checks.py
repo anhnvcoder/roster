@@ -154,7 +154,7 @@ def mentions(cfg, card_path: Path) -> list[str]:
     named = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, ids)) + r")(?![\w-])") if ids else None
     found = []
     changes = limits.added(root, meta.get("owns") or [], str(meta["base_tree"]), str(meta["head_tree"]))
-    for path, (lines, _) in sorted(changes.items()):
+    for path, (lines, *_) in sorted(changes.items()):
         if path.startswith(".roster/"):
             continue  # the run's own evidence
         try:

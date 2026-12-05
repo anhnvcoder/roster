@@ -142,9 +142,10 @@ def not_executable(root: Path, owns: list[str], base: str, head: str) -> list[st
     return found
 
 
-def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[set[int], int]]:
-    """{path from root: (line numbers the change added, the file's line count before)} between the
-    card's two trees, under its owned paths."""
+def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[set[int], int, dict[int, int]]]:
+    """{path from root: (line numbers the change added, the file's line count before, {added line:
+    the length of the old line it took the place of in the same hunk})} between the card's two
+    trees, under its owned paths."""
     out = {}
     for where, repo, start, end, paths in _repos(root, owns, base, head):
         diff = subprocess.run(["git", "diff", "-U0", "--no-color", "--no-renames", start, end, "--", *paths],
@@ -155,14 +156,18 @@ def added(root: Path, owns: list[str], base: str, head: str) -> dict[str, tuple[
             name = re.search(r"^\+\+\+ (?:b/(.+)|/dev/null)$", chunk, re.M)
             if not name or not name.group(1):
                 continue  # deleted
-            lines = set()
-            for m in HUNK.finditer(chunk):
+            lines, replaced = set(), {}
+            hunks = list(HUNK.finditer(chunk))
+            for i, m in enumerate(hunks):
                 first, count = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
                 lines.update(range(first, first + count))
+                body = chunk[m.end():hunks[i + 1].start() if i + 1 < len(hunks) else len(chunk)].split("\n")[1:]
+                gone = [len(b) - 1 for b in body if b.startswith("-")]
+                replaced.update({first + k: n for k, n in enumerate(gone[:count])})
             old = subprocess.run(["git", "cat-file", "-p", f"{start}:{name.group(1)}"], cwd=repo,
                                  capture_output=True, text=True, errors="replace")
             was = len(old.stdout.splitlines()) if old.returncode == 0 else 0
-            out[os.path.normpath(os.path.join(where, name.group(1)))] = (lines, was)
+            out[os.path.normpath(os.path.join(where, name.group(1)))] = (lines, was, replaced)
     return out
 
 
@@ -172,7 +177,8 @@ def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> 
     block_max, chars = limits.get("comment_lines"), limits.get("comment_chars")
     skip = re.compile(limits["comment_skip"]) if limits.get("comment_skip") else None
     doc = limits.get("comment_doc") or {}
-    for path, (lines, was) in sorted(changes.items()):
+    for path, (lines, was, *rest) in sorted(changes.items()):
+        replaced = rest[0] if rest else {}
         try:
             text = (root / path).read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
@@ -184,9 +190,12 @@ def over(limits: dict, root: Path, changes: dict[str, tuple[set[int], int]]) -> 
             found.append(f"{path}:{len(text)}: {len(text)} lines, over the {cap} of `{_pattern(path, limits['file_lines'])}`")
         width = _glob(path, limits.get("line_chars") or {})
         if width is not None:
+            # a line that was already over and that the change only touched (a few words more at
+            # most) is not the card's to wrap: wrapping it can push a file past its line cap
             found += [f"{path}:{k}: line of {len(text[k - 1])} characters, over the {width} of "
                       f"`{_pattern(path, limits['line_chars'])}`" for k in sorted(lines) if k <= len(text)
-                      and len(text[k - 1]) > width and k not in _unwrapped(path, text)]
+                      and len(text[k - 1]) > width and k not in _unwrapped(path, text)
+                      and not (replaced.get(k, 0) > width and len(text[k - 1]) <= replaced[k] + width // 2)]
         marks = line_markers(path, text)
         if not any(marks):
             continue
