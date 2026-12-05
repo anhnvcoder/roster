@@ -390,6 +390,17 @@ class ShippedConfigTest(unittest.TestCase):
         self.assertEqual([f.model for f in config.resolve(data, "dev", seat=("tiers", "senior")).fallbacks],
                          ["terra", "luna"])
 
+    def test_claude_agy_plans_and_reviews_on_claude_and_builds_on_agy_at_every_tier(self):
+        # a per-role override alone loses to the tier staffing picks: the profile sets the tiers too
+        data = config.deep_merge(config.read_json(config.GLOBAL_CONFIG), {"profile": "claude-agy"})
+        for role, seat in (("lead", None), ("advisor", ("review", "plan")), ("reviewer", ("review", "judgment"))):
+            with self.subTest(role=role):
+                self.assertEqual(config.resolve(data, role, seat=seat).engine, "claude")
+        for role, seat in (("dev", None), ("tester", None), *(("dev", ("tiers", t)) for t in
+                           ("junior", "mid", "senior", "staff", "expert"))):
+            with self.subTest(role=role, seat=seat):
+                self.assertEqual(config.resolve(data, role, seat=seat).engine, "agy")
+
     def test_agy_reviews_on_neon_and_no_gemini_seat_falls_back_inside_one_quota(self):
         # the Gemini models of one Antigravity login share one quota: a fallback among them runs out too
         data = config.deep_merge(config.read_json(config.GLOBAL_CONFIG), {"profile": "agy"})

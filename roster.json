@@ -164,6 +164,20 @@
         "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
       }
     },
+    "claude-agy": {
+      "extends": "claude-sub",
+      "overrides": {
+        "dev": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "tester": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"}
+      },
+      "tiers": {
+        "junior": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "medium"},
+        "mid": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
+        "senior": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "staff": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
+        "expert": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"}
+      }
+    },
     "agy": {
       "judgment": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
       "pattern": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
