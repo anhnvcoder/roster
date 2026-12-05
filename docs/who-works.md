@@ -1,6 +1,6 @@
 # When the user says who should work
 
-For the main session: `session.md` sends you here when the user names a provider, model, profile
+For the main session: `docs/session-flow.md` sends you here when the user names a provider, model, profile
 or reviewer for a run, a card or a review. Find the row, do what it says, and say back what you set.
 
 | The user says (any language) | Do |

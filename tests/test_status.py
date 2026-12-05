@@ -481,7 +481,8 @@ class SessionNoticeTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = Path(tmp.name)
-        guide = base / "session.md"
+        guide = base / "docs" / "session-flow.md"
+        guide.parent.mkdir()
         guide.write_text("guide\n")
         run_dir = base / "run"
         (run_dir / "logs").mkdir(parents=True)

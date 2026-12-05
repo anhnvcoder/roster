@@ -228,10 +228,10 @@ def run_dir_of_card(cfg: Config, card_path: Path) -> Path | None:
 
 
 def session_notice(run_dir: Path) -> str | None:
-    """A note for the main session when roster's session guide changed after this run started:
-    a session loads it once, when it opens, so it would keep following the old one. Said once
-    per change."""
-    guide = config.ROOT / "session.md"
+    """A note for the main session when roster's session flow changed after this run started:
+    a session reads it once, before its first roster command, so it would keep following the old
+    one. Said once per change."""
+    guide = config.ROOT / "docs" / "session-flow.md"
     states = {card.read(p)[0].get("status") for p in run_dir.glob("cards/*.md")}
     if not states & {"todo", "doing", "blocked"}:  # a finished run has no next step to guide
         return None

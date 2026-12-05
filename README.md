@@ -103,8 +103,8 @@ chỉ có `codex-sub`. Không provider Claude nào được phép thì phiên ch
 ## Dùng hằng ngày
 
 Trong phiên Claude Code của project, **chỉ khi bạn nói "dùng roster …"** thì phiên chính mới đi qua
-roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thường. Khi đã dùng, phiên chính làm theo
-`session.md`:
+roster; hỏi đáp, đọc code, sửa nhỏ thì vẫn như Claude bình thường. Khi đã dùng, phiên chính đọc rồi làm
+theo `docs/session-flow.md`:
 
 ```mermaid
 flowchart TD
@@ -148,7 +148,8 @@ flowchart TD
 - Phiên chính **dừng hỏi bạn** khi: card dừng `blocked` để hỏi; card hết 2 vòng sửa; roster báo sửa
   ngoài `owns` hoặc HEAD bị đổi; review trả về lần hai cho cùng một việc; tới card `human`; trước mọi
   commit hoặc push.
-- Phiên chính nạp `session.md` một lần lúc mở phiên. File đổi sau khi run đã bắt đầu thì
+- Phiên chính luôn nạp `session.md`, chỉ khoảng 1 KB: khi nào dùng roster, và đọc `docs/session-flow.md`
+  trước lệnh roster đầu tiên của phiên hay sau khi compact. Flow đổi sau khi run đã bắt đầu thì
   `roster run`/`review`/`status` của run đó nhắc đọc lại một lần.
 
 ## Lệnh
@@ -200,7 +201,7 @@ flowchart TD
 | `lib/roster/` | `config` (trộn cấu hình, chọn người), `engines` (dựng lệnh), `runner` (chạy và kiểm card, kiểm plan), `limits`, `checks` (check của project, bằng chứng), `staffing`, `gate`, `review`, `active` (chạy song song), `status` (cả `followup`), `watch`, `events` (sổ sự kiện, stats), `lessons` (cả `retro`), `drafts` (`draft`, `explore`), `doctor`, `project` (init/remove), `evals`, `judge`, `http_call`, `card`; xem [kiến trúc](docs/architecture.md) |
 | `roles/` | prompt từng vai |
 | `templates/` | mẫu card và luật chung cho mọi worker |
-| `session.md` | hướng dẫn cho phiên chính (project import qua `CLAUDE.local.md`); bảng đổi người làm nó chỉ đọc khi cần nằm ở `docs/who-works.md` |
+| `session.md` | phần phiên chính luôn nạp (project import qua `CLAUDE.local.md`), khoảng 1 KB; flow đầy đủ nó đọc khi dùng roster nằm ở `docs/session-flow.md`, bảng đổi người làm ở `docs/who-works.md` |
 | `roster.json` | cấu hình chung |
 | `docs/` | tài liệu chi tiết |
 | `evals/` | bộ eval và kết quả |
