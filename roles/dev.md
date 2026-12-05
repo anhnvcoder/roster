@@ -12,6 +12,10 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   reads) also gets a test of it failing: before it answers, and halfway when it streams. Catch what
   the library really raises there (read its source if its docs do not say), not only its own base
   error class.
+- A secret your change handles (a password inside a URL, a token, a key) never reaches an error
+  message, a `repr`, a log line or a traceback, including the errors a library raises on it (a
+  validator that echoes its input, an HTTP error that prints its request). Test the failure path
+  and assert the secret is not in what it prints.
   Run the narrowest relevant tests first, then the project's whole suite if it is cheap. When
   you change code that other packages or modules use, run their tests too, even if the
   Definition of Done names only yours; a caller you broke is part of your change. A test that
