@@ -1485,6 +1485,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         card.set_fields(job.card_path, {"status": "done"})
     if status not in FINISHED:
         why = f": {reason}" if reason else ""
+        if reason == "rate limit or quota" and r.engine == "agy" and (full := quota.refills()):
+            why += f" (agy left: {full})"
         tried = f" after {' → '.join(a.model for a, _, _ in hops)} → {r.model}" if hops else ""
         if reason in ENGINE_STOPS:
             # the model could not work at all (login, quota, outage): its card is cut off, not

@@ -2351,6 +2351,8 @@ class AgyTest(RunnerBase):
             code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
         self.assertEqual(code, 1, err)
         self.assertIn("rate limit or quota", out + err + self.card.read_text())
+        # when the windows are full again, in local time (the fake's are fixed instants)
+        self.assertRegex(self.card.read_text(), r"agy left: 5h \d+% full at [^,]+, week \d+% full at ")
 
     def test_no_worker_without_a_sandbox_starts_while_a_tunnel_is_open(self):
         before = self.card.read_text()
