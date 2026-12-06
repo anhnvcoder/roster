@@ -103,8 +103,57 @@ def load(cwd: Path, profile: str | None = None, global_path: Path | None = None)
     if project_file:
         data = deep_merge(data, read_json(project_file))
     if profile:
-        data = deep_merge(data, {"profile": profile})
+        data = {**data, "profile": profile}  # a run's mix replaces the project's, it does not merge into it
+    data = _name_mixes(data)
     return Config(data, project_file.parent if project_file else cwd, project_file)
+
+
+# a mix profile seats each part of a run on another profile: {"plan": "claude-sub", "work": "agy",
+# "review": "claude-sub"}; each seat takes that profile's models, efforts and fallbacks
+PARTS = ("plan", "work", "review")
+
+
+def is_mix(entry) -> bool:
+    # a plain profile's `review` holds its review seats (a dict); a mix names a profile (a string)
+    return isinstance(entry, dict) and any(isinstance(entry.get(k), str) for k in PARTS)
+
+
+def _name_mixes(data: dict) -> dict:
+    """A mix written in place of a profile name (`"profile": {"plan": …}` in .roster.json or run.json)
+    becomes a profile named after its parts (`claude-sub+agy+claude-sub`)."""
+    profile = data.get("profile")
+    items = profile if isinstance(profile, list) else [profile]
+    if not any(isinstance(p, dict) for p in items):
+        return data
+    profiles, names = dict(data.get("profiles") or {}), []
+    for p in items:
+        if isinstance(p, dict):
+            name = "+".join(str(p.get(k, "?")) for k in PARTS)
+            profiles[name] = p
+            p = name
+        names.append(p)
+    return {**data, "profiles": profiles, "profile": names if isinstance(profile, list) else names[0]}
+
+
+def part_of(role: str, seat: tuple[str, str] | None) -> str:
+    """Which part of a run a seat belongs to: the plan (lead, plan critique), the review (card,
+    security and final reviews) or the work (dev and tester, every tier)."""
+    if seat and seat[0] == "review":
+        return "plan" if seat[1] == "plan" else "review"
+    return {"lead": "plan", "advisor": "plan", "reviewer": "review"}.get(role, "work")
+
+
+def part_profile(data: dict, name: str, part: str) -> str:
+    """The profile a mix names for `part`; any other profile is its own."""
+    own = (data.get("profiles") or {}).get(name)
+    if not is_mix(own):
+        return name
+    target = own.get(part)
+    if not target:
+        raise ConfigError(f"profile '{name}' is a mix without '{part}': name a profile for each of {', '.join(PARTS)}")
+    if is_mix((data.get("profiles") or {}).get(target)):
+        raise ConfigError(f"profile '{name}': '{part}' names '{target}', another mix; name a plain profile")
+    return target
 
 
 def profile_entries(data: dict, name: str, seen: tuple = ()) -> dict:
@@ -129,7 +178,8 @@ def section(data: dict, key: str, profile: str | None = None) -> dict:
     """A top-level section (`tiers`, `review`) with a profile's own version of it (the main
     profile's unless named) merged on top: a profile holds its own seats."""
     try:
-        own = profile_entries(data, profile or chain(data)[0]).get(key, {})
+        name = part_profile(data, profile or chain(data)[0], "review" if key == "review" else "work")
+        own = profile_entries(data, name).get(key, {})
     except ConfigError:
         own = {}
     return deep_merge(data.get(key, {}), own)
@@ -259,6 +309,7 @@ def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags
     if role not in roles:
         raise ConfigError(f"role '{role}' is not in roles; known: {', '.join(sorted(roles))}")
     role_class = roles[role]
+    profile = part_profile(data, profile, part_of(role, seat))
     entries = profile_entries(data, profile)
     if role_class not in entries:
         raise ConfigError(f"profile '{profile}' has no '{role_class}' entry (role '{role}')")

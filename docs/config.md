@@ -42,7 +42,7 @@ paid key, only security cards reviewed on their own:
 | `staffing` | model, the `roles` that get a tier, `question`, `choices` (a description of each tier), `floor` by tag, `review_floor` by the card's `review:` line |
 | `review.borderline` | the probability range counted as judgment |
 | `model_guards` | keeps a model off a role or tag; `instead` is who sits in its place |
-| `profiles` | each profile: `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
+| `profiles` | each profile (or a mix: `plan`, `work`, `review` naming profiles): `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
 
 ## `.roster.json` (the project's)
 
@@ -52,7 +52,7 @@ Usually holds only:
 |---|---|
 | `allow_providers` | always: which providers the data may go to ([enable for a project](../README.md#turn-it-on-for-a-project)) |
 | `sandbox: false` | the project's tools are blocked by the sandbox |
-| `profile` | to pin a profile |
+| `profile` | to pin a profile, or a mix `{"plan": …, "work": …, "review": …}` ([mixing](providers.md#mixing-profiles)) |
 | `lite` | `true`: every run is lite, under any profile ([lite](lite.md#lite-runs)) |
 | `profiles` | the project's own profiles (for example one that sends routine work through a gateway) |
 | `gate`, `staffing` | the project's own gate questions, its own tier descriptions |
@@ -72,7 +72,7 @@ tables here, or the project will not get later changes to `roster.json`.
 
 | Key | Meaning |
 |---|---|
-| `profile` | profile (or list) for every card of the run |
+| `profile` | profile, mix or list for every card of the run |
 | `lite` | `true` or `false`: this run is lite or not, whatever `.roster.json` says ([lite](lite.md#lite-runs)) |
 | `review` | profile for every review of the run (plan, card, final) |
 | `cross` | cross review from another model family ([review](review.md#cross-review)) |

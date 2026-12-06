@@ -181,7 +181,9 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     cards = sorted((run_dir / "cards").glob("*.md"), key=card_order)
     profile = runner.run_profile(run_dir / "cards" / "x.md")
     if isinstance(profile, list):
-        profile = " → ".join(profile)
+        profile = " → ".join(map(str, profile))
+    if isinstance(profile, dict):
+        profile = " ".join(f"{k} {v}" for k, v in profile.items())
     out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else "")
         + (" · lite" if runner.lite(cfg.data, run_dir / "cards" / "x.md") else ""))
     minutes = cost = 0.0

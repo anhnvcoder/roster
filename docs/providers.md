@@ -12,8 +12,28 @@
 | `openrouter-decisions` | the same OpenRouter key, decisions API | only for Jev |
 | `agy` (profile `agy`) | Antigravity CLI (`agy -p`), your login | engine `agy`: roster runs the official CLI itself, no pasting needed (Antigravity terms §6 allow calling the original CLI, headless, from another harness; they forbid taking the token out to use it or turning it into a model proxy). Profile `agy`: lead, advisor and every review seat are Gemini 4 Neon high; dev/tester without a tier: judgment Neon high, pattern Hydrogen high; tier junior Hydrogen medium, mid Hydrogen high, senior, staff and expert Neon high. No fallback between Gemini models: they share one quota. Carbon (`carbon`, up to high only) uses about 3 times the quota of Neon at the same level; use it only when named. Neon and Carbon need the AI Pro plan or higher; Free and AI Plus have only Hydrogen; Argon and Gemini Flash remain only in Enterprise. Do not use Opus/Sonnet in agy: the agy plan's Claude quota runs out after a few minutes of agent work (two Opus cards in parallel ran out in ~75 seconds); for Claude, run through `claude-sub`. Models `neon`, `hydrogen`, `carbon` (`agy models` lists the ids, roster passes effort with `--effort`); effort is only low/medium/high (xhigh/max run high). No cost in the output, only tokens; roster records the % of the 5-hour and weekly quota each run uses ([stats](eval.md#the-event-log-and-roster-stats)). When the quota runs out the card stops at `doing` and Blockers records when each window refills (from `agy usage`; a window counts from the first use after it refills). roster runs agy with `--output-format stream-json`: each step (a command, a file read or written) goes into the log as it happens, `roster watch` shows the current step, and the `owns`/HEAD check reads exactly the commands agy ran. agy reads `AGENTS.md` (not `CLAUDE.md`; roster reminds it in the prompt) and the hooks in `~/.gemini/config/hooks.json` (where your guards go, if any). With `sandbox` on, `--sandbox` is added (it only restricts the terminal) |
 
-More profiles: `claude-agy` (Claude plans and reviews, agy does dev and tester).
-A variant of your own (a Fable lead, a cheaper dev) goes in the project's `.roster.json` `profiles`.
+## Mixing profiles
+
+A run can sit each of its three parts on a different profile:
+
+| Part | Seats |
+|---|---|
+| `plan` | the lead and the plan critique |
+| `work` | dev at every tier, tester |
+| `review` | card reviews, security reviews, the final review |
+
+```json
+{ "profile": { "plan": "codex-sub", "work": "agy", "review": "codex-sub" } }
+```
+
+Write it in place of a profile name in `.roster.json` or a run's `run.json` (it is named after its parts,
+`codex-sub+agy+codex-sub`), or name it under `profiles` to reuse it. Each part names a plain profile and takes
+its models, efforts and fallbacks; `lite` lowers it like any profile. `roster doctor` shows every seat.
+The shipped `claude-agy` is such a mix: `{"plan": "claude-sub", "work": "agy", "review": "claude-sub"}`.
+A seat on an engine keeps that engine's limits ([workers](workers.md)).
+
+A single seat of your own (a Fable lead, an API seat for the expert tier) still goes in a profile of the
+project's `.roster.json` with `extends` and `overrides`.
 
 ## Machine-only config
 

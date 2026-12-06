@@ -135,20 +135,7 @@
       },
       "fallback": {"astra": ["sol"], "sol": ["terra", "luna"], "terra": ["luna"], "luna": ["terra"]}
     },
-    "claude-agy": {
-      "extends": "claude-sub",
-      "overrides": {
-        "dev": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-        "tester": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"}
-      },
-      "tiers": {
-        "junior": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "medium"},
-        "mid": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
-        "senior": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-        "staff": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-        "expert": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"}
-      }
-    },
+    "claude-agy": {"plan": "claude-sub", "work": "agy", "review": "claude-sub"},
     "agy": {
       "judgment": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
       "pattern": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},

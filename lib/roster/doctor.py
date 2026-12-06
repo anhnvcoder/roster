@@ -494,6 +494,9 @@ def _detailed(cfg: Config, out=print, live_calls: bool = False) -> int:
 
     main, *backups = config.chain(data)
     staffed = (data.get("staffing") or {}).get("roles") or []
+    mix = (data.get("profiles") or {}).get(main)
+    if config.is_mix(mix):
+        main += " = " + " · ".join(f"{part} {mix.get(part)}" for part in config.PARTS)
     out(f"Seats (profile {main}" + (f"; {', '.join(staffed)} cards sit on the tier staffing picks"
                                     if staffed and config.section(data, "tiers") else "") + ")")
     for line in seat_lines(data):

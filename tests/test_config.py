@@ -81,6 +81,15 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(w.load().data["profile"], "company")
         self.assertEqual(w.load(profile="ext").data["profile"], "ext")
 
+    def test_a_mix_written_in_place_of_a_name_replaces_the_projects(self):
+        w = self.world({"profile": {"plan": "fable", "work": "default", "review": "default"}})
+        data = w.load().data
+        self.assertEqual(data["profile"], "fable+default+default")
+        self.assertEqual(config.resolve(data, "lead").model, "fable")
+        data = w.load(profile={"plan": "default", "work": "ext", "review": "default"}).data
+        self.assertEqual((data["profile"], config.resolve(data, "lead").model, config.resolve(data, "dev").engine),
+                         ("default+ext+default", "opus", "pi"))
+
     def test_project_overrides_one_key_and_keeps_the_rest(self):
         w = self.world({"profiles": {"default": {"pattern": {"model": "opus"}}}})
         r = config.resolve(w.load().data, "dev")
@@ -407,6 +416,34 @@ class ShippedConfigTest(unittest.TestCase):
                            ("junior", "mid", "senior", "staff", "expert"))):
             with self.subTest(role=role, seat=seat):
                 self.assertEqual(config.resolve(data, role, seat=seat).engine, "agy")
+
+    def test_a_mix_seats_each_part_of_a_run_on_its_own_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "config.toml").write_text("")
+            with mock.patch.dict(os.environ, {"CODEX_HOME": tmp}):
+                shipped = config.read_json(config.GLOBAL_CONFIG)
+                data = config._name_mixes({**shipped, "profile": {"plan": "codex-sub", "work": "agy", "review": "codex-sub"}})
+                self.assertEqual(data["profile"], "codex-sub+agy+codex-sub")
+                label = lambda role, seat=None, d=data: config.resolve(d, role, seat=seat).label
+                self.assertEqual(label("lead"), "codex/codex-sub/sol:high")
+                self.assertEqual(label("advisor", ("review", "plan")), "codex/codex-sub/astra:high")
+                self.assertEqual(label("dev", ("tiers", "staff")), "agy/agy/neon:high")
+                self.assertEqual(label("tester"), "agy/agy/hydrogen:high")
+                self.assertEqual(label("reviewer", ("review", "final")), "codex/codex-sub/sol:xhigh")
+                self.assertEqual(list(config.section(data, "tiers")), ["junior", "mid", "senior", "staff", "expert"])
+                # each seat keeps its own profile's fallbacks; lite lowers the mix like any profile
+                self.assertEqual([f.label for f in config.resolve(data, "lead").fallbacks],
+                                 ["codex/codex-sub/terra:high", "codex/codex-sub/luna:high"])
+                self.assertEqual(label("lead", d={**data, "lite": True}), "codex/codex-sub/sol:medium")
+
+    def test_a_mix_names_a_plain_profile_for_every_part(self):
+        shipped = config.read_json(config.GLOBAL_CONFIG)
+        half = config._name_mixes({**shipped, "profile": {"plan": "claude-sub", "review": "claude-sub"}})
+        with self.assertRaisesRegex(config.ConfigError, "is a mix without 'work'"):
+            config.resolve(half, "dev")
+        nested = config._name_mixes({**shipped, "profile": {"plan": "claude-agy", "work": "agy", "review": "agy"}})
+        with self.assertRaisesRegex(config.ConfigError, "'plan' names 'claude-agy', another mix"):
+            config.resolve(nested, "lead")
 
     def test_agy_reviews_on_neon_and_no_gemini_seat_falls_back_inside_one_quota(self):
         # the Gemini models of one Antigravity login share one quota: a fallback among them runs out too
