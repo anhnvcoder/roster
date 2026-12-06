@@ -1568,7 +1568,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
             card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "
                                             f"without updating this card{why}{tried}; that is the "
                                             f"engine's doing, not the card's: fix it, then run the "
-                                            f"card again (same seat, not a fix round)")
+                                            f"card again (same seat, not a fix round). Worker of the "
+                                            f"next run: first read `git diff` and the new files under "
+                                            f"owns; they may hold this cut-off run's partial change, "
+                                            f"to finish, not to start over")
             status = "doing"
         else:
             card.add_blocker(job.card_path, f"roster: the worker exited (code {proc.returncode}) "

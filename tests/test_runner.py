@@ -2491,6 +2491,7 @@ class AgyTest(RunnerBase):
             code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
         self.assertEqual(code, 1, err)
         self.assertIn("rate limit or quota", out + err + self.card.read_text())
+        self.assertIn("may hold this cut-off run's partial change", self.card.read_text())  # the next worker reads it
         # when the windows are full again, in local time (the fake's are fixed instants)
         self.assertRegex(self.card.read_text(), r"agy left: 5h \d+% full at [^,]+, week \d+% full at ")
 
