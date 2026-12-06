@@ -139,8 +139,8 @@ class EventsTest(RunnerBase):
         run("r2", "B", "dev", "2026-11-10T01:00:00Z", 1.0)
         run("r2", "B.review", "reviewer", "2026-11-10T02:00:00Z", 0.5, "approve")
         out = self.stats("--by", "run")[1]
-        self.assertRegex(out, r"/r1 +1 +4 +0\.7 +\$5\.00 +- +0/1 \(0%\)")
-        self.assertRegex(out, r"/r2 +1 +2 +0\.3 +\$1\.50 +- +1/1 \(100%\)")
+        self.assertRegex(out, r"/r1 +1 +4 +0\.7 +\$5\.00 +- +- +0/1 \(0%\)")
+        self.assertRegex(out, r"/r2 +1 +2 +0\.3 +\$1\.50 +- +- +1/1 \(100%\)")
         out = self.stats("--by", "week")[1]
         self.assertRegex(out, r"2026-W45 +1 +4 .* 0/1 \(0%\)")
         self.assertRegex(out, r"2026-W46 +1 +2 .* 1/1 \(100%\)")
@@ -154,9 +154,9 @@ class EventsTest(RunnerBase):
         run("B", 8, 3, True, "2026-12-06T02:00:00Z")
         run("C", 20, 5, False, "2026-12-06T03:00:00Z")
         out = self.stats()[1]
-        self.assertIn("agy quota", out)
+        self.assertIn("subscription quota", out)
         self.assertRegex(out, r"dev +agy/agy/neon +3 +2 +6\.0% +2\.0% +32% +9%")
-        self.assertRegex(self.stats("--by", "run")[1], r"/r1 +3 +3 .* 32% / 9% +-")
+        self.assertRegex(self.stats("--by", "run")[1], r"/r1 +3 +3 .* 32% / 9% +- +-")
 
     def test_stats_without_runs_says_how_to_fill_the_ledger(self):
         code, out = self.stats()

@@ -31,6 +31,11 @@
   agy khác chạy cùng lúc (card khác, phiên agy của bạn) bị đánh `(shared)`, con số là cận trên; cửa sổ
   hồi giữa chừng thì không ghi. `roster stats` có bảng "agy quota" theo vai và ghế: trung bình chỉ tính
   lượt chạy một mình.
+- Claude (gói `claude-sub`) cũng vậy, không gọi thêm gì: roster đọc `rate_limit_event` mà chính Claude Code in
+  trong stream-json của worker (cửa sổ `five_hour`, `seven_day`: % đã dùng và giờ hồi), lấy lần đầu và lần
+  cuối của lượt. Lần đầu đến sau câu trả lời đầu nên phần đó không tính; Claude Code chỉ nêu cửa sổ nó
+  thấy đáng nêu (thường chỉ `seven_day`), và phiên chính cùng gói nên lượt Claude hầu như luôn `(shared)`.
+  Hết quota thì Blockers ghi giờ cửa sổ hồi (`claude left: week 0% full at Thu 10/12 15:00`).
 - So cách mô tả ghế: profile nào có `staffing.choices` riêng thì Jev đọc mô
   tả đó. `roster eval staffing --profile <p>` chấm nó trên các card có nhãn; chạy thật bằng `run.json`
   = profile đó rồi so cột "needed a fix round" với `claude-sub` trong `roster stats`. Đo bằng số card

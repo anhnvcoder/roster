@@ -45,7 +45,9 @@ if scenario == "offline":  # this machine lost its network: claude retries, then
     print(json.dumps({"type": "result", "is_error": True, "result":
                       "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"}))
     sys.exit(1)
-if scenario == "ratelimit":
+if scenario == "ratelimit":  # Claude Code says which window ran out and when it is full again
+    print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "unifiedWindows": {
+        "seven_day": {"utilization": 1.0, "resetsAt": 1796889600, "status": "rejected"}}}}))
     print(json.dumps({"type": "assistant", "error": "rate_limit", "message": {"content": []}}))
     print(json.dumps({"type": "result", "is_error": True, "api_error_status": 429, "result": "API Error: 429"}))
     sys.exit(1)
@@ -2129,6 +2131,24 @@ class FallbackTest(RunnerBase):
         self.assertIn("without updating this card: model unavailable after fable → opus → sonnet",
                       card.section(body, "## Blockers / Questions"))
         self.assertEqual(self.meta()["attempts"], "1")
+
+    def test_a_claude_quota_stop_says_when_the_window_is_full_again(self):
+        code, out, _ = self.run_lead("fable=ratelimit,opus=ratelimit,sonnet=ratelimit")
+        self.assertEqual(code, 1)
+        self.assertRegex(card.section(card.read(self.card)[1], "## Blockers / Questions"),
+                         r"rate limit or quota \(claude left: week 0% full at .*10/12 \d\d:\d\d\)")
+
+    def test_what_a_claude_run_spent_of_its_subscription_is_read_from_its_output(self):
+        from roster import quota
+        def event(five, week):
+            return json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
+                "seven_day": {"utilization": week, "resetsAt": 1796889600},
+                **({"five_hour": {"utilization": five, "resetsAt": 1796300000}} if five is not None else {})}}})
+        text = "\n".join([event(None, 0.40), event(0.10, 0.41), event(0.14, 0.43)])
+        seen = runner.read_output("claude", text, Path("/nonexistent")).windows
+        self.assertEqual(quota.claude_spent(seen, False),
+                         {"week": 3, "5h": 4, "left_week": 57, "left_5h": 86, "alone": False})
+        self.assertEqual(quota.note(quota.claude_spent(seen, False), "claude"), "claude 5h −4% week −3% (shared)")
 
     def test_a_worker_that_finished_the_card_is_never_replaced(self):
         code, out, _ = self.run_lead("fable=blocked,opus=done")

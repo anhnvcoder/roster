@@ -139,6 +139,7 @@ class Output:
     cost_usd: float | None = None
     tokens: dict = field(default_factory=dict)
     model_seen: str | None = None
+    windows: dict = field(default_factory=dict)  # claude: its subscription windows (quota.claude_windows)
 
 
 @dataclass
@@ -153,7 +154,7 @@ class Outcome:
     output: Output
     fallbacks: list = field(default_factory=list)  # (from Resolved, to Resolved, reason)
     stopped: bool = False  # roster stopped a worker that kept running after finishing its card
-    quota: dict | None = None  # what an agy worker spent of the account's windows (quota.spent)
+    quota: dict | None = None  # what the worker spent of its subscription's windows (quota.py)
 
     @property
     def cost(self) -> str:
@@ -171,7 +172,7 @@ class Outcome:
             parts.append(f"exit {self.exit_code}")
         parts += [self.reply, self.owns, duration(self.seconds), self.cost]
         if self.quota:
-            parts.append(quota.note(self.quota))
+            parts.append(quota.note(self.quota, self.used.engine))
         total = sum(self.output.tokens.values())
         if total:
             parts.append(f"{total / 1000:.1f}k tok")
@@ -1487,6 +1488,11 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         why = f": {reason}" if reason else ""
         if reason == "rate limit or quota" and r.engine == "agy" and (full := quota.refills()):
             why += f" (agy left: {full})"
+        elif reason == "rate limit or quota" and r.engine == "claude":
+            seen = read_output("claude", paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace"),
+                               paths.last_message).windows
+            if full := quota.claude_refills(seen):
+                why += f" (claude left: {full})"
         tried = f" after {' → '.join(a.model for a, _, _ in hops)} → {r.model}" if hops else ""
         if reason in ENGINE_STOPS:
             # the model could not work at all (login, quota, outage): its card is cut off, not
@@ -1645,6 +1651,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
     reply = check_reply(output.reply, status)
     used = quota.spent(quota_before, quota.left(), agy_alone(begun)) if quota_before else None
+    if r.engine == "claude" and output.windows:
+        used = quota.claude_spent(output.windows, not quota.others_running("claude"))
     if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
         events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
                       model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,
@@ -2320,6 +2328,8 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
         if engine == "claude":
             if kind == "system" and event.get("subtype") == "init":
                 out.model_seen = event.get("model")
+            elif kind == "rate_limit_event":
+                quota.claude_windows(event, out.windows)
             elif kind == "result":
                 # a session that is woken again (a background job ended) reports a second
                 # result whose cost and usage include the first
