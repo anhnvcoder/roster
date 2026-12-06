@@ -23,13 +23,15 @@ roster runs the official Antigravity CLI itself (engine `agy`), so there is noth
 Antigravity terms (§6) allow calling the original CLI, headless, from another harness; they forbid taking
 its token out or turning it into a model proxy.
 
-- **Seats of profile `agy`:** lead, advisor and every review on Gemini 4 Neon high. Dev and tester: tier
-  `junior` Hydrogen medium, `mid` Hydrogen high, `senior`, `staff` and `expert` Neon high; without a tier,
-  judgment roles Neon high, pattern roles Hydrogen high.
+- **Seats of profile `agy`:** lead, advisor and the plan and card reviews on Gemini 4 Neon high; the
+  security and final reviews on Neon xhigh. Dev and tester: tier `junior` Hydrogen medium, `mid` Hydrogen
+  high, `senior` Neon high, `staff` and `expert` Neon xhigh; without a tier, judgment roles Neon high,
+  pattern roles Hydrogen high.
 - **Models:** `neon`, `hydrogen`, `carbon` (`agy models` lists the ids). Carbon (up to high only) uses about
   3 times the quota of Neon at the same effort; use it only when named. Neon and Carbon need the AI Pro plan
   or higher; Free and AI Plus have only Hydrogen. Argon and Gemini Flash remain only in Enterprise.
-- **Effort:** only low, medium or high, passed with `--effort`; a seat asking for xhigh or max runs high.
+- **Effort:** low to xhigh for Neon and Hydrogen, low to high for Carbon, passed with `--effort`; a seat
+  asking for more runs at the model's highest.
 - **No fallback between Gemini models:** they share one quota. When the quota runs out the card stays
   `doing` and its Blockers say when each window refills (from `agy usage`; a window counts from the first
   use after it refills).

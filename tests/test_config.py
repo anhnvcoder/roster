@@ -431,7 +431,7 @@ class ShippedConfigTest(unittest.TestCase):
                 label = lambda role, seat=None, d=data: config.resolve(d, role, seat=seat).label
                 self.assertEqual(label("lead"), "codex/codex-sub/sol:high")
                 self.assertEqual(label("advisor", ("review", "plan")), "codex/codex-sub/astra:high")
-                self.assertEqual(label("dev", ("tiers", "staff")), "agy/agy/neon:high")
+                self.assertEqual(label("dev", ("tiers", "staff")), "agy/agy/neon:xhigh")
                 self.assertEqual(label("tester"), "agy/agy/hydrogen:high")
                 self.assertEqual(label("reviewer", ("review", "final")), "codex/codex-sub/sol:xhigh")
                 self.assertEqual(list(config.section(data, "tiers")), ["junior", "mid", "senior", "staff", "expert"])
@@ -476,7 +476,8 @@ class ShippedConfigTest(unittest.TestCase):
         for level in ("judgment", "pattern", "security", "plan", "final"):
             with self.subTest(level=level):
                 r = config.resolve(data, "reviewer", seat=("review", level))
-                self.assertEqual((r.label, r.model_id, r.fallbacks), ("agy/agy/neon:high", "gemini-4-neon", []))
+                effort = "xhigh" if level in ("security", "final") else "high"  # as Opus: xhigh where it matters most
+                self.assertEqual((r.label, r.model_id, r.fallbacks), (f"agy/agy/neon:{effort}", "gemini-4-neon", []))
         r = config.resolve(data, "dev", seat=("tiers", "mid"))
         self.assertEqual((r.label, r.fallbacks), ("agy/agy/hydrogen:high", []))
 

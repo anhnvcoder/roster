@@ -143,15 +143,15 @@
         "junior": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "medium"},
         "mid": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
         "senior": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-        "staff": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-        "expert": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"}
+        "staff": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "xhigh"},
+        "expert": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "xhigh"}
       },
       "review": {
         "judgment": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
         "pattern": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
         "plan": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-        "security": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-        "final": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"}
+        "security": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "xhigh"},
+        "final": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "xhigh"}
       }
     }
   }

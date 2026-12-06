@@ -2428,7 +2428,7 @@ class AgyTest(RunnerBase):
     def setUp(self):
         super().setUp()
         (self.w.project / ".roster.json").write_text(json.dumps(
-            {"providers": {"agy": {"api": "agy", "models": {"flash": "gemini-3.8-flash"}}}}))
+            {"providers": {"agy": {"api": "agy", "models": {"flash": "gemini-3.8-flash", "carbon": "gemini-4-carbon"}}}}))
         fake = Path(os.environ["PATH"].split(os.pathsep)[0]) / "agy"
         fake.write_text(FAKE_AGY)
         fake.chmod(0o755)
@@ -2439,17 +2439,24 @@ class AgyTest(RunnerBase):
 
     def test_agy_works_the_card_and_its_reply_and_tokens_are_read(self):
         code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash",
-                                       "--effort", "xhigh")
+                                       "--effort", "max")
         self.assertEqual(code, 0, err)
-        self.assertIn("agy/agy/flash:xhigh → done · reply ok · owns ok", out)
+        self.assertIn("agy/agy/flash:max → done · reply ok · owns ok", out)
         argv = json.loads(self.argv_file.read_text())
-        self.assertEqual(argv[:-1], ["--model", "gemini-3.8-flash", "--effort", "high", "--sandbox",
+        self.assertEqual(argv[:-1], ["--model", "gemini-3.8-flash", "--effort", "xhigh", "--sandbox",
                                      "--dangerously-skip-permissions", "--output-format", "stream-json", "-p"])
         self.assertRegex(argv[-1], r"^Read \S+/prompts/T-1\.md and follow it: .* Card: \S+/cards/T-1\.md$")
         from roster import events
         event = json.loads(events.path().read_text().splitlines()[-1])
         self.assertEqual((event["engine"], event["model"]), ("agy", "flash"))
         self.assertEqual(event["tokens"]["output"], 25)  # thinking counts as output
+
+    def test_carbon_runs_at_most_high_effort(self):
+        code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "carbon",
+                                       "--effort", "xhigh")
+        self.assertEqual(code, 0, err)
+        argv = json.loads(self.argv_file.read_text())
+        self.assertEqual(argv[:4], ["--model", "gemini-4-carbon", "--effort", "high"])
 
     def test_an_agy_card_records_what_it_spent_of_the_accounts_quota(self):
         from roster import events
