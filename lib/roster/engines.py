@@ -129,6 +129,10 @@ def pi(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
     if r.effort:
         cmd.argv += ["--thinking", r.effort]
     cmd.argv += ["--append-system-prompt", str(prompt_file), card_message(card)]
+    # the pi-permission-modes extension starts a headless pi in its read-only Plan mode unless told:
+    # Build writes inside the project with bash sandboxed there; YOLO when the card's sandbox is off.
+    # A pi without that extension ignores the variable.
+    cmd.env_set["PI_PERMISSION_MODE"] = "build" if r.sandbox else "yolo"
     return cmd
 
 

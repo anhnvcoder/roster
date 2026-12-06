@@ -142,6 +142,8 @@ class EngineTest(unittest.TestCase):
             "pi", "-p", "--no-session", "--no-approve", "--mode", "json",
             "--provider", "openrouter", "--model", "deepseek/v4", "--thinking", "medium",
             "--append-system-prompt", str(PROMPT_FILE), f"Card: {CARD}"])
+        # a headless pi with the permission-modes extension would start read-only
+        self.assertEqual(cmd.env_set.get("PI_PERMISSION_MODE"), "build")
 
     def test_http_openai(self):
         req = self.build("http", "openrouter", "deepseek").request

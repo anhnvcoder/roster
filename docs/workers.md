@@ -68,7 +68,10 @@ card and its `owns` sit in `.roster/active/`.
   sandbox it gets `--sandbox`, which restricts terminal commands only: agy has no write sandbox. It loads
   `AGENTS.md`, never `CLAUDE.md`, so it gets the same extra line as codex. Its effort goes up to `high`; a
   seat asking for more gets `high`.
-- **pi:** no sandbox; `doctor` and `--dry-run` warn about it.
+- **pi:** no sandbox of its own; `doctor` and `--dry-run` warn about it. With the `pi-permission-modes`
+  extension installed, a headless pi would start read-only (its Plan mode), so roster sets
+  `PI_PERMISSION_MODE=build` (writes inside the project, bash sandboxed there; `yolo` for a card with
+  `sandbox: false`). roster still counts pi as unsandboxed, since it cannot tell whether the extension is there.
 - A worker with no sandbox (any engine with `sandbox: false`, and agy or pi always) does not start while an
   SSH tunnel or port-forward is listening on the machine: nothing else would stand between it and the
   server behind the tunnel. Close the tunnel, then run the card again.
