@@ -105,7 +105,7 @@ class LessonsTest(unittest.TestCase):
 
     def test_a_kind_no_words_matched_is_no_lesson_that_came_back(self):
         # `logic` is also where a finding goes when nothing in its words names a kind: two such
-        # findings are not one mistake that came back (Acme retro, 2026-11-30)
+        # findings are not one mistake that came back (a retro, 2026-11-30)
         self.review("261101-a", "10-x", "P1 a.ts:1 — the total skips the last page")
         self.review("261105-b", "20-y", "P1 b.ts:2 — the badge shows yesterday's count")
         root = str(self.root.resolve())
