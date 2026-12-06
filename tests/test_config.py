@@ -454,6 +454,10 @@ class ShippedConfigTest(unittest.TestCase):
         self.assertEqual(resolved("dev", ("tiers", "junior")).label, "claude/or/small:medium")
         self.assertEqual(resolved("reviewer", ("review", "final")).label, "claude/or/big:xhigh")
         self.assertEqual(resolved("dev", ("tiers", "expert")).model_id, "vendor/big")
+        self.assertIsNone(resolved("lead").price)
+        data["prices"] = {"or/big": {"input": 1.0, "output": 2.0}}
+        self.assertEqual(resolved("lead").price, {"input": 1.0, "output": 2.0})  # a seat carries its price
+        self.assertIsNone(resolved("dev", ("tiers", "junior")).price)
         # the tiers and review seats moved too, not only the judgment and pattern entries
         self.assertEqual({t["provider"] for t in config.section(data, "tiers").values()}, {"or"})
 

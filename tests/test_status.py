@@ -505,6 +505,31 @@ class RunIndexTest(unittest.TestCase):
         self.assertIn("- Lite run: every seat one effort lower, judgment review from gate p 0.7, at most 2 plan "
                       "critiques, no final review for 3 dev cards or fewer", (self.run_dir / "README.md").read_text())
 
+    def test_a_cost_the_engine_does_not_give_is_estimated_by_prices(self):
+        self.card("01-adr", "dev", "done")
+        self.card("01-adr-review", "reviewer", "done", result="Verdict: approve\n")
+        guessed = {"type": "result", "total_cost_usd": 0.22, "usage": {"input_tokens": 1_000_000, "output_tokens": 100_000},
+                   "modelUsage": {"ds": {"costBasis": "unknown"}}}
+        (self.run_dir / "logs" / "01-adr.log").write_text(
+            "# roster run dev .roster/runs/261012-feed/cards/01-adr.md · claude/deep/ds:medium (profile deepseek) · "
+            "2026-10-12T01:00:00Z\n" + json.dumps(guessed) + "\n# roster: done after 60s\n")
+        (self.run_dir / "logs" / "01-adr-review.log").write_text(
+            "# roster run reviewer .roster/runs/261012-feed/cards/01-adr-review.md · claude/max/opus:high (profile default) · "
+            "2026-10-12T01:05:00Z\n" + json.dumps({"type": "result", "total_cost_usd": 1.0}) + "\n# roster: done after 60s\n")
+        self.cfg.data["prices"] = {"deep/ds": {"input": 0.3, "output": 1.2}}
+        out = []
+        status.status(self.cfg, "261012-feed", out.append)
+        self.assertIn("~$0.42", next(line for line in out if line.strip().startswith("01-adr ")))
+        self.assertIn("· ~$1.42 ·", out[-1] if out[-1].startswith("total") else next(l for l in out if l.startswith("total")))
+        text = (self.run_dir / "README.md").read_text()
+        self.assertIn("| 1.0 min | ~$0.42 | [review: approve](cards/01-adr-review.md)", text)
+        self.assertIn("| 1.0 min | $1.00 |", text)  # the review's own cost stays exact
+        self.assertIn("- Spent: ~$1.42", text)
+        del self.cfg.data["prices"]
+        out = []
+        status.status(self.cfg, "261012-feed", out.append)
+        self.assertIn("$?", next(line for line in out if line.strip().startswith("01-adr ")))
+
     def test_runs_named_the_old_way_get_none(self):
         self.card("L-1", "lead", "done")
         self.card("A-1", "dev", "todo")

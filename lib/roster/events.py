@@ -180,15 +180,22 @@ def estimate(events: list[dict], prices: dict | None) -> None:
     `cache_read`, `cache_write`); it is marked `estimated`. Codex counts cached tokens inside its
     input, Claude Code apart from it."""
     for e in events:
-        tokens = e.get("tokens")
-        price = (prices or {}).get(f"{e.get('provider')}/{e.get('model')}")
-        if e.get("cost") is not None or not price or not isinstance(tokens, dict):
+        if e.get("cost") is not None:
             continue
-        fresh = (tokens.get("input") or 0) - (0 if e.get("engine") == "claude" else tokens.get("cache_read") or 0)
-        e["cost"] = (max(0, fresh) * price.get("input", 0) + (tokens.get("output") or 0) * price.get("output", 0)
-                     + (tokens.get("cache_read") or 0) * price.get("cache_read", 0)
-                     + (tokens.get("cache_write") or 0) * price.get("cache_write", 0)) / 1e6
-        e["estimated"] = True
+        e["cost"] = priced(e.get("engine"), e.get("provider"), e.get("model"), e.get("tokens"), prices)
+        if e["cost"] is not None:
+            e["estimated"] = True
+
+
+def priced(engine, provider, model, tokens, prices: dict | None) -> float | None:
+    """USD for `tokens` at the price `prices` gives `provider/model`, or None when it gives none."""
+    price = (prices or {}).get(f"{provider}/{model}")
+    if not price or not isinstance(tokens, dict) or not tokens:
+        return None
+    fresh = (tokens.get("input") or 0) - (0 if engine == "claude" else tokens.get("cache_read") or 0)
+    return (max(0, fresh) * price.get("input", 0) + (tokens.get("output") or 0) * price.get("output", 0)
+            + (tokens.get("cache_read") or 0) * price.get("cache_read", 0)
+            + (tokens.get("cache_write") or 0) * price.get("cache_write", 0)) / 1e6
 
 
 def stats(project: Path | None = None, since: str | None = None, out=print, by: str | None = None,

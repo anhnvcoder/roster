@@ -43,6 +43,7 @@ class Resolved:
     skipped: list[str] = field(default_factory=list)
     sandbox: bool = True
     max_budget_usd: float | None = None
+    price: dict | None = None  # `prices` of provider/model: an estimate for an engine that gives no cost
 
     @property
     def label(self) -> str:
@@ -382,7 +383,8 @@ def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags
             skipped.append(f"{name}: {exc}")
             continue
         usable.append(Resolved(role, profile, engine, provider, cfg, model, model_id, entry.get("effort"),
-                               sandbox=sandbox, max_budget_usd=cfg.get("max_budget_usd")))
+                               sandbox=sandbox, max_budget_usd=cfg.get("max_budget_usd"),
+                               price=(data.get("prices") or {}).get(f"{provider}/{model}")))
     if not usable:
         raise ConfigError(f"no usable model for role '{role}': {'; '.join(skipped)}; "
                           f"pass --model to choose one")

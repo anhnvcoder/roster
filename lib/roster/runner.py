@@ -153,6 +153,7 @@ class Output:
     tokens: dict = field(default_factory=dict)
     model_seen: str | None = None
     windows: dict = field(default_factory=dict)  # claude, codex: subscription windows (quota.py)
+    estimate: float | None = None  # from `prices`, when the engine gives no cost
 
 
 @dataclass
@@ -171,7 +172,9 @@ class Outcome:
 
     @property
     def cost(self) -> str:
-        return f"${self.output.cost_usd:.2f}" if self.output.cost_usd is not None else "?"
+        if self.output.cost_usd is not None:
+            return f"${self.output.cost_usd:.2f}"
+        return f"~${self.output.estimate:.2f}" if self.output.estimate is not None else "?"
 
     def line(self) -> str:
         j = self.job
@@ -1671,6 +1674,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         owns_note += " · HEAD MOVED"
     output = read_output(r.engine, paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace"),
                          paths.last_message)
+    if output.cost_usd is None and r.price:
+        output.estimate = events.priced(r.engine, r.provider, r.model, output.tokens, {f"{r.provider}/{r.model}": r.price})
     # a model does not know the time; the card gets the real one. A run that stopped blocked on a
     # question, and a finished card run again before any review asked for changes was wrong in
     # nothing: neither is a fix round, so neither counts towards the limit.
@@ -1695,7 +1700,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
             log.write(f"# roster: quota {r.engine} {json.dumps(used)}\n")
     # what this run took, on the card a person opens (the run's README adds up every run)
     card.set_fields(job.card_path, {"last_run": f"{duration(seconds)} · " + quota.spent_text(
-        output.cost_usd, {r.engine: {k: used[k] for k in ("5h", "week") if k in used}} if used else {})})
+        output.cost_usd if output.cost_usd is not None else output.estimate,
+        {r.engine: {k: used[k] for k in ("5h", "week") if k in used}} if used else {}, output.cost_usd is None)})
     if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
         events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
                       model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,

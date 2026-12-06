@@ -106,9 +106,10 @@ guard of the `claude` engine: the write sandbox, the git deny list, the hooks. I
   whose vendor has no Anthropic-format API: `"base_url": "https://openrouter.ai/api"`, `"key_env":
   "OPENROUTER_API_KEY"`, models by their OpenRouter id (`deepseek/deepseek-v4-pro`).
 - **Cost:** Claude Code prices only models it knows. For any other it guesses (about 45 times the list price
-  in a trial with DeepSeek V4.1 Flash) and marks the guess; roster drops it, shows `$?` with the tokens, and
-  `roster stats` and a run's `budget` estimate the cost from `prices` (USD per million tokens of `input`,
-  `output`, `cache_read`, `cache_write`; copy them from the vendor's price page). The figures above are
+  in a trial with DeepSeek V4.1 Flash) and marks the guess. roster drops the guess and prices the tokens by
+  `prices` (USD per million tokens of `input`, `output`, `cache_read`, `cache_write`; copy them from the
+  vendor's price page): `roster status`, the card's `last_run` and the run's README show it as `~$…`, and
+  `roster stats` and a run's `budget` count it. A model with no price shows `$?` with its tokens. The figures above are
   DeepSeek's peak rates of 2026-12; off-peak is half, so the estimate is an upper bound. Do not set
   `max_budget_usd` on such a provider: Claude Code would stop the worker on its guessed cost.
 - Claude Code is tuned for Claude models; another model may call tools less well. Try one small card first

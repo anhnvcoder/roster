@@ -138,10 +138,11 @@ def percent(pct: int) -> str:
     return f"−{pct}%" if pct else "<1%"
 
 
-def spent_text(cost: float | None, used: dict) -> str:
+def spent_text(cost: float | None, used: dict, estimated: bool = False) -> str:
     """`$0.46 · claude week <1%`, `agy 5h −4% week −1%`, or `—`, from a cost and
-    {engine: {"5h": 4, "week": 1}}: money where the engine reports it, quota where it does."""
-    parts = [f"${cost:.2f}"] if cost is not None else []
+    {engine: {"5h": 4, "week": 1}}: money where the engine reports it, quota where it does.
+    `~$0.01` when some of the cost is estimated from `prices`."""
+    parts = [f"{'~' if estimated else ''}${cost:.2f}"] if cost is not None else []
     parts += [f"{engine} " + " ".join(f"{w} {percent(q[w])}" for w in ("5h", "week") if w in q)
               for engine, q in sorted(used.items())]
     return " · ".join(parts) or "—"

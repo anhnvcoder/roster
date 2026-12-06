@@ -15,7 +15,7 @@ from pathlib import Path
 
 import json
 
-from . import active, card, config, quota, runner
+from . import active, card, config, events, quota, runner
 from .config import Config, ConfigError
 from .review import unreviewed
 
@@ -38,13 +38,14 @@ def run_dir_of(cfg: Config, run: str | None) -> Path:
     return found[-1]
 
 
-def facts(run_dir: Path, path: Path) -> dict:
+def facts(run_dir: Path, path: Path, prices: dict | None = None) -> dict:
     """What the card and its log say: who worked it (the last fallback step), how many runs, the
-    minutes and the cost over all of them."""
+    minutes and the cost over all of them; a run whose engine gave no cost is priced by `prices`
+    when they name its provider/model (`estimated`)."""
     meta, body = card.read(path)
     cid = str(meta.get("id") or path.stem)
     f = {"meta": meta, "body": body, "id": cid, "ran": False, "runs": 0, "label": "?", "minutes": 0.0, "cost": None,
-         "tokens": {}, "reply": "", "quota": {}}
+         "estimated": False, "tokens": {}, "reply": "", "quota": {}}
     log = run_dir / "logs" / f"{cid}.log"
     if not log.is_file():
         return f
@@ -67,8 +68,11 @@ def facts(run_dir: Path, path: Path) -> dict:
         last = run_dir / "logs" / f"{cid}.last.txt" if i == len(runs) - 1 else Path("/nonexistent")
         output = runner.read_output(f["label"].split("/")[0], chunk, last)
         f["reply"] = output.reply
-        if output.cost_usd is not None:
-            f["cost"] = (f["cost"] or 0) + output.cost_usd
+        engine, provider, model = (f["label"].split(":")[0].split("/") + ["", "", ""])[:3]
+        guess = None if output.cost_usd is not None else events.priced(engine, provider, model, output.tokens, prices)
+        if output.cost_usd is not None or guess is not None:
+            f["cost"] = (f["cost"] or 0) + (guess if guess is not None else output.cost_usd)
+            f["estimated"] = f["estimated"] or guess is not None
         for key, value in output.tokens.items():
             f["tokens"][key] = f["tokens"].get(key, 0) + value
         # what it spent of its subscription: the line roster wrote, else (a run from before that
@@ -119,8 +123,9 @@ def tokens_text(tokens: dict) -> str:
     return f"{_count(tokens.get('input', 0))} in{cached}, {_count(tokens.get('output', 0))} out"
 
 
-def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, float | None, dict]:
-    f = facts(run_dir, path)
+def card_line(run_dir: Path, path: Path, width: int = 16,
+              prices: dict | None = None) -> tuple[str, float, float | None, dict, bool]:
+    f = facts(run_dir, path, prices)
     meta, body = f["meta"], f["body"]
     head = f"{f['id']:{width}} {str(meta.get('role')):8} {str(meta.get('status')):7} attempts {meta.get('attempts', 0)}"
     outside = re.findall(r"^- \S+Z (.+)$", card.section(body, runner.OUTSIDE), re.M)
@@ -132,7 +137,7 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
         if changed:
             outside.append(f"owns changed since written: {changed[0]}"
                            + (f" (+{len(changed) - 1})" if len(changed) > 1 else ""))
-        return " · ".join([head, *(outside or ["not run"])]), 0.0, None, {}
+        return " · ".join([head, *(outside or ["not run"])]), 0.0, None, {}, False
     if f["runs"] > 1:
         head += f" ({f['runs']} runs)"
     parts = [head, f["label"], *outside]
@@ -143,7 +148,7 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
     if meta.get("role") == "tester" and runner.gate_of(body):
         parts.append(f"gate {runner.gate_of(body)}")
     parts.append(f"{f['minutes']:.1f} min")
-    parts.append(f"${f['cost']:.2f}" if f["cost"] is not None else "$?")
+    parts.append(f"{'~' if f['estimated'] else ''}${f['cost']:.2f}" if f["cost"] is not None else "$?")
     if f["quota"]:
         parts.append(spent_text(None, f["quota"]))
     unpriced = f["tokens"] if f["cost"] is None else {}
@@ -173,7 +178,7 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
                  else said.group(1) if said else listed[0] if listed else "")
         if first:
             parts.append(f"blocker: {first[:90]}")
-    return " · ".join(parts), f["minutes"], f["cost"], unpriced
+    return " · ".join(parts), f["minutes"], f["cost"], unpriced, f["estimated"]
 
 
 def status(cfg: Config, run: str | None = None, out=print) -> int:
@@ -187,19 +192,21 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else "")
         + (" · lite" if runner.lite(cfg.data, run_dir / "cards" / "x.md") else ""))
     minutes = cost = 0.0
+    estimated = False
     counts: dict[str, int] = {}
     tokens: dict[str, int] = {}
     width = max([16, *(len(p.stem) for p in cards)])
     for path in cards:
-        line, m, c, t = card_line(run_dir, path, width)
+        line, m, c, t, e = card_line(run_dir, path, width, cfg.data.get("prices"))
         out(f"  {line}")
         minutes += m
         cost += c or 0
+        estimated = estimated or e
         for key, value in t.items():
             tokens[key] = tokens.get(key, 0) + value
         status_ = str(card.read(path)[0].get("status"))
         counts[status_] = counts.get(status_, 0) + 1
-    out(f"total {minutes:.1f} min of worker time · ${cost:.2f} · "
+    out(f"total {minutes:.1f} min of worker time · {'~' if estimated else ''}${cost:.2f} · "
         + ", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
         + (f" · unpriced: {tokens_text(tokens)}" if tokens else ""))
     left, earlier = open_p2(run_dir, cards)
@@ -326,7 +333,7 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
     reviews = {p for p in cards if runner.role_of(p) in runner.REVIEW_ROLES}
     title = run_dir.name
     rows, minutes, cost, used = [], {"work": 0.0, "review": 0.0}, 0.0, {}
-    found = {path: facts(run_dir, path) for path in cards}
+    found = {path: facts(run_dir, path, cfg.data.get("prices")) for path in cards}
     for path in cards:
         f = found[path]
         minutes["review" if path in reviews else "work"] += f["minutes"]
@@ -345,18 +352,19 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
         review = "<br>".join(f"[{r.stem[len(path.stem) + 1:]}: {verdict(r)}](cards/{r.name})"
                              + (f" by {who(found[r]['label'])}" if found[r]["ran"] else "") for r in mine) or "—"
         r_cost = [found[r]["cost"] for r in mine if found[r]["cost"] is not None]
+        r_est = any(found[r]["estimated"] for r in mine)
         r_used: dict = {}
         for r in mine:
             add_quota(r_used, found[r]["quota"])
         r_minutes = sum(found[r]["minutes"] for r in mine)
         status_ = str(meta.get("status")) + (f" ({f['runs']} runs)" if f["runs"] > 1 else "")
         rows.append(f"| [{path.stem}](cards/{path.name}) | {meta.get('role')} | {status_} | "
-                    f"{who(f['label']) if f['ran'] else '—'} | {f['minutes']:.1f} min | {spent_text(f['cost'], f['quota'])} | "
-                    f"{review} | " + (f"{r_minutes:.1f} min | {spent_text(sum(r_cost) if r_cost else None, r_used)} |"
+                    f"{who(f['label']) if f['ran'] else '—'} | {f['minutes']:.1f} min | {spent_text(f['cost'], f['quota'], f['estimated'])} | "
+                    f"{review} | " + (f"{r_minutes:.1f} min | {spent_text(sum(r_cost) if r_cost else None, r_used, r_est)} |"
                                       if mine else "— | — |"))
     lines = [f"# {title}", "", "<!-- written by roster from the cards and logs; do not edit -->", "",
              f"- Work: {minutes['work']:.1f} min · review: {minutes['review']:.1f} min (worker time, every run)",
-             f"- Spent: {spent_text(cost, used)}",
+             f"- Spent: {spent_text(cost, used, any(f['estimated'] for f in found.values()))}",
              *([f"- Lite run: every seat one effort lower, judgment review from gate p "
                 f"{(cfg.data.get('gate') or {}).get('lite_threshold', 0.7)}, at most {runner.LITE_CRITIQUE_ROUNDS} plan "
                 f"critiques, no final review for {runner.LITE_SMALL_RUN} dev cards or fewer"]
@@ -366,7 +374,7 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
              "on an API key; on a plan such as claude-sub it measures size, the plan is charged in quota), and the share of a subscription's 5-hour "
              "and weekly windows where it reports them (agy, a claude or codex plan): `<1%` is under one "
              "percent; the share is an upper bound when other workers or sessions spent from the same plan "
-             "meanwhile. Worked by: model, effort (provider).", "",
+             "meanwhile. `~$` is estimated from tokens by `prices` (an engine that gives no cost). Worked by: model, effort (provider).", "",
              "| Card | Role | Status | Worked by | Time | Spent | Reviews | Review time | Review spent |",
              "|---|---|---|---|---|---|---|---|---|", *rows]
     skipped = unreviewed(cfg.data, run_dir / "cards")

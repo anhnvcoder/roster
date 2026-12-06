@@ -1730,6 +1730,14 @@ class SessionCostTest(unittest.TestCase):
         self.assertAlmostEqual(runner.read_output("claude", json.dumps(listed), Path("/nonexistent")).cost_usd, 0.19)
 
 
+class OutcomeCostTest(unittest.TestCase):
+    def test_an_estimate_shows_with_a_tilde_and_never_hides_an_engines_own_cost(self):
+        outcome = lambda output: runner.Outcome(None, None, "done", 0, "", "", 1.0, output)
+        self.assertEqual(outcome(runner.Output(cost_usd=0.5, estimate=0.01)).cost, "$0.50")
+        self.assertEqual(outcome(runner.Output(estimate=0.0136)).cost, "~$0.01")
+        self.assertEqual(outcome(runner.Output()).cost, "?")
+
+
 class ReplyTest(unittest.TestCase):
     def test_check_reply(self):
         ok = "STATUS: done — x\nFILES: a\nOPEN: none"
