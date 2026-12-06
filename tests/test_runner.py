@@ -2054,7 +2054,7 @@ class CodexCallsTest(unittest.TestCase):
                          for t in ("item.started", "item.completed"))
 
     def test_what_a_codex_worker_read_is_not_a_command_it_ran(self):
-        read = self.log("/bin/zsh -lc 'cat docs/adr/0024.md'", "- Revert (`d934ae2`, `git revert` bản lỗi)")
+        read = self.log("/bin/zsh -lc 'cat docs/adr/0024.md'", "- Revert (`d934ae2`, `git revert` of the bad release)")
         self.assertFalse(runner.moved_by_worker(Path("/p"), Path("/p"), runner.codex_calls(read), named=False))
         ran = self.log("/bin/zsh -lc 'git commit -qam x'")
         self.assertTrue(runner.moved_by_worker(Path("/p"), Path("/p"), runner.codex_calls(ran), named=False))

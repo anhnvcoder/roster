@@ -1,36 +1,37 @@
 # Jev
 
-Jev (`typesafe/jev-1.13`, ghim bản `typesafe/jev-1.13-20260917`) không viết chữ: nó chỉ trả lời câu
-hỏi có kiểu (có/không, chọn một) kèm xác suất, qua Decisions API của OpenRouter. Khoảng 1 giây và vài
-phần nghìn xu mỗi lần.
+Jev (`typesafe/jev-1.13`, pinned as `typesafe/jev-1.13-20260917`) does not write text: it only answers
+typed questions (yes/no, pick one) with a probability, through OpenRouter's Decisions API. About 1 second and a
+few thousandths of a cent per call.
 
-## roster dùng Jev ở đâu
+## Where roster uses Jev
 
-| Việc | Gửi gì | Hỏi gì |
+| Task | Sends | Asks |
 |---|---|---|
-| **Xếp hạng card** (dev, tester) trước khi chạy | toàn bộ nội dung card | chọn junior/mid/senior/staff theo mô tả trong `staffing.choices`; hỏi 2 lần trong cùng lần gọi với thứ tự đảo, vì Jev nghiêng về phương án đứng đầu; khác nhau thì lấy hạng cao hơn |
-| **Gate** (card dev vừa xong) | diff các file card đó sở hữu, cắt ở 60k ký tự | 9 câu có/không: `auth`, `infra`, `schema`, `money`, `deletion`, `facts`, `privacy`, `secrets`, `untrusted` (chạy chương trình ngoài trên dữ liệu người dùng, parse file họ upload); lấy xác suất cao nhất |
-| **Chấm eval** (`roster eval`) | Result và Blockers của card review | mỗi lỗi cài sẵn một câu |
+| **Tiering a card** (dev, tester) before it runs | the whole card | pick junior/mid/senior/staff by the descriptions in `staffing.choices`; asks twice in the same call with the order reversed, because Jev leans toward the option listed first; if they differ, takes the higher tier |
+| **Gate** (a dev card that just finished) | the diff of the files that card owns, cut at 60k characters | 9 yes/no questions: `auth`, `infra`, `schema`, `money`, `deletion`, `facts`, `privacy`, `secrets`, `untrusted` (runs an outside program on user data, parses files they upload); takes the highest probability |
+| **Eval scoring** (`roster eval`) | the review card's Result and Blockers | one question per planted bug |
 
 ## Gate
 
-- Từ 0.5 trở lên là review judgment; trong khoảng 0.35–0.65 cũng tính judgment.
-- Gate chỉ nâng được mức review, không hạ dòng `review:` mà lead đã ghi.
-- Card ghi lại `review`, `review_p` và `review_on` (rủi ro bật cao nhất).
-- Project tự thêm hoặc bỏ câu hỏi trong `.roster.json`:
+- 0.5 or above is a judgment review; anything in the 0.35–0.65 range also counts as judgment.
+- The gate can only raise the review level, never lower the `review:` line the lead wrote.
+- The card records `review`, `review_p` and `review_on` (the highest risk that fired).
+- A project adds or removes questions itself in `.roster.json`:
 
 ```json
 "gate": {"questions": {"contract": "Does this change remove, rename, or change the type … ?", "facts": null}}
 ```
 
-## Khi không có Jev, và dữ liệu gửi đi
+## Without Jev, and the data sent out
 
-- Không có `OPENROUTER_API_KEY`, hoặc project không cho `openrouter-decisions`: roster bỏ qua Jev.
-  Card chạy ở ghế mặc định của vai, mức review theo dòng `review:` trong card.
-- Jev trả lỗi (hết credit, endpoint từ chối): roster vẫn chạy, ghi `no Jev: <lỗi>` vào dòng staffing
-  của card, và hạng, mức review đi theo luật như khi không có Jev. `roster doctor` hỏi Jev một câu thật
-  (vài phần nghìn cent) nên báo `✗` ngay, không chỉ xem model có trong danh sách.
-- Không gửi file ngoài `owns`, không gửi biến môi trường.
-- Gate không lọc nội dung diff: file chứa secret mà card sửa sẽ đi cùng diff.
+- No `OPENROUTER_API_KEY`, or the project does not allow `openrouter-decisions`: roster skips Jev.
+  Cards run on the role's default seat, and the review level follows the `review:` line in the card.
+- Jev returns an error (out of credit, the endpoint refuses): roster still runs, writes `no Jev: <error>` into the
+  card's staffing line, and the tier and review level follow the rules as when there is no Jev. `roster doctor`
+  asks Jev one real question (a few thousandths of a cent), so it reports `✗` right away rather than only
+  checking that the model is listed.
+- No files outside `owns` are sent, and no environment variables.
+- The gate does not filter the diff's content: a file holding a secret that the card edits goes with the diff.
 
-Hỏi trực tiếp: `git diff | roster ask jev "Does this diff touch authentication?"` (in `answer: yes 0.97`).
+Ask it directly: `git diff | roster ask jev "Does this diff touch authentication?"` (prints `answer: yes 0.97`).

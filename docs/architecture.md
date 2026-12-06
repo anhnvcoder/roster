@@ -1,76 +1,79 @@
-# Kiến trúc
+# Architecture
 
-roster là một CLI Python không phụ thuộc gói ngoài (`bin/roster` → `lib/roster/`). Mỗi lệnh đọc cấu
-hình, làm một việc trên một card hay một run, rồi thoát. Không có tiến trình nền, không có
-database: trạng thái nằm trong file card và trong sổ sự kiện của máy.
+roster is a Python CLI with no outside packages (`bin/roster` → `lib/roster/`). Each command reads the
+configuration, does one thing on one card or one run, then exits. There is no background process and no
+database: the state lives in the card files and in the machine's event log.
 
-Ba nguyên tắc quyết định cách các phần ghép với nhau:
+Three principles decide how the parts fit together:
 
-1. **Card là kết quả.** Ngữ cảnh giữa các bước đi qua file card (`.roster/runs/<run>/cards/*.md`),
-   mỗi worker là một phiên mới. Câu trả lời của worker được kiểm nhưng không được tin; roster đọc card
-   và cây git.
-2. **Code trước, model sau.** Cái gì quyết được không cần model thì roster tự quyết trước khi tốn một
-   lượt model: thứ tự plan, phạm vi `owns`, giới hạn số, check của project, thư mục bằng chứng. Model
-   chỉ làm phần cần phán đoán (chia việc, viết code, review). Lý do: [ADR-0001](adr/0001-code-checks-before-model-review.md).
-3. **Mọi lượt chạy vào một sổ.** `events.jsonl` của máy ghi từng lượt worker, gate, `accept`, `fixed`;
-   `stats`, `lessons`, `retro` và ngân sách run đọc từ đó.
+1. **The card is the result.** Context between steps goes through the card file (`.roster/runs/<run>/cards/*.md`),
+   and each worker is a new session. A worker's answer is checked but not trusted; roster reads the card
+   and the git tree.
+2. **Code first, model second.** What can be decided without a model roster decides itself before spending a
+   model turn: plan order, `owns` scope, numeric limits, project checks, the evidence folder. The model
+   only does the part that needs judgment (splitting the work, writing code, review). Why:
+   [ADR-0001](adr/0001-code-checks-before-model-review.md).
+3. **Every run goes into one log.** The machine's `events.jsonl` records each worker turn, gate, `accept`,
+   `fixed`; `stats`, `lessons`, `retro` and the run budget read from it.
 
-## Ở mỗi bước, cái gì do code quyết, cái gì do model?
+## At each step, what does code decide and what does the model decide?
 
 ```mermaid
 flowchart LR
-    plan["lead viết plan<br/><i>model</i>"] --> pcheck["kiểm plan<br/>after · owns · DoD · Definitions<br/><b>code</b>"]
+    plan["lead writes the plan<br/><i>model</i>"] --> pcheck["plan check<br/>after · owns · DoD · Definitions<br/><b>code</b>"]
     pcheck --> critique["critique plan<br/><i>model</i>"]
     critique --> dev["card dev<br/><i>model</i>"]
-    dev --> after["sau lượt chạy<br/>owns · HEAD · limits · checks · evidence<br/><b>code</b>"]
+    dev --> after["after the run<br/>owns · HEAD · limits · checks · evidence<br/><b>code</b>"]
     after -- "finding" --> dev
-    after --> gate["gate chọn mức review<br/><i>Jev</i>"]
-    gate --> review["review card, review cuối<br/><i>model</i>"]
+    after --> gate["gate picks the review level<br/><i>Jev</i>"]
+    gate --> review["card review, final review<br/><i>model</i>"]
     review --> learn["stats · lessons · retro<br/><b>code</b>"]
 ```
 
-Đây là luồng khái niệm, không phải thứ tự gọi hàm. Các ô **code** là `runner.plan_problems`,
-`runner._work` (kiểm `owns`, HEAD) với `limits` và `checks`, rồi `events` và `lessons`. Một
-finding của bước "sau lượt chạy" quay về đúng worker đó một lần trước review, không tính là vòng sửa.
+This is the conceptual flow, not the order of function calls. The **code** boxes are `runner.plan_problems`,
+`runner._work` (checks `owns`, HEAD) with `limits` and `checks`, then `events` and `lessons`. A
+finding of the "after the run" step goes back to that same worker once before review, and does not count as a
+fix round.
 
-## Các module
+## Modules
 
-| Module | Việc | Đọc / ghi |
+| Module | What it does | Reads / writes |
 |---|---|---|
-| `cli` | phân lệnh, in lỗi cấu hình | — |
-| `config` | trộn `roster.json` < `.roster.json` < `run.json`, chọn engine, model, ghế cho một vai | file cấu hình |
-| `card` | đọc, ghi frontmatter và section của card | card |
-| `runner` | chạy một vai trên một card: dựng prompt, khởi worker, kiểm sau khi chạy (owns, HEAD, section bị xoá), vòng limits và check, ghi sổ; kiểm plan (`plan_problems`) | card, log, cây git, sổ |
-| `limits` | đếm phần card thêm vào so với `limits` của project (comment, độ dài dòng, file) | cây git |
-| `checks` | chạy `checks` của project trên từng repo card đổi; kiểm script và thư mục bằng chứng | cây git, `evidence/` |
-| `engines` | dựng lệnh cho claude, codex, agy, pi, http | — |
-| `staffing`, `gate`, `judge` | hỏi Jev: hạng của card, mức review của một diff, chấm eval | HTTP |
-| `review` | viết card review, critique, review cuối; chạy reviewer song song hoặc chéo họ model | card |
-| `active` | khoá chạy song song: hai card có `owns` chồng nhau không chạy cùng lúc; tài nguyên `uses` | `.roster/active/` |
-| `status`, `watch` | trạng thái một run, tiến độ trong lúc chạy, P2 còn lại, `followup` | card, log |
-| `events` | sổ sự kiện, `stats`, lý do blocked, ước lượng chi phí | `events.jsonl` |
-| `lessons` | `lessons` và `retro`: loại lỗi quay lại qua nhiều run | card review, sổ |
-| `drafts` | `draft` (lead từ file ticket), `explore` (tester dùng như người dùng) | card mới |
-| `doctor`, `project` | kiểm máy và cấu hình; `init`, `build`, `remove` trong project | cấu hình, `.claude/agents/` |
-| `evals`, `http_call` | eval từng vai; gọi HTTP một lần (`roster ask`) | `evals/` |
+| `cli` | dispatches commands, prints config errors | — |
+| `config` | merges `roster.json` < `.roster.json` < `run.json`, picks the engine, model and seat for a role | config files |
+| `card` | reads and writes a card's frontmatter and sections | card |
+| `runner` | runs one role on one card: builds the prompt, starts the worker, checks after the run (owns, HEAD, deleted sections), the limits and checks loop, writes the log; checks the plan (`plan_problems`) | card, log, git tree, event log |
+| `limits` | counts what the card added against the project's `limits` (comments, line length, files) | git tree |
+| `checks` | runs the project's `checks` on each repo the card changed; checks the script and the evidence folder | git tree, `evidence/` |
+| `engines` | builds the command for claude, codex, agy, pi, http | — |
+| `staffing`, `gate`, `judge` | ask Jev: a card's tier, the review level of a diff, eval scoring | HTTP |
+| `review` | writes the review card, critique, final review; runs reviewers in parallel or across model families | card |
+| `active` | the parallel-run lock: two cards whose `owns` overlap do not run at the same time; `uses` resources | `.roster/active/` |
+| `status`, `watch` | a run's status, progress while it runs, P2 left, `followup` | card, log |
+| `events` | the event log, `stats`, blocked reasons, cost estimates | `events.jsonl` |
+| `lessons` | `lessons` and `retro`: kinds of bug that come back across runs | review cards, event log |
+| `drafts` | `draft` (lead from a ticket file), `explore` (tester uses it as a user would) | new cards |
+| `doctor`, `project` | checks the machine and the config; `init`, `build`, `remove` in a project | config, `.claude/agents/` |
+| `evals`, `http_call` | each role's eval; one HTTP call (`roster ask`) | `evals/` |
 
-`runner` lớn nhất (khoảng 2.200 dòng) vì mọi kiểm sau lượt chạy cần cùng một ảnh chụp trước và sau
-của các repo. Phần nào tách được mà không phải truyền ảnh chụp qua lại thì đã nằm ở `limits`, `checks`,
-`active`.
+`runner` is the largest (about 2,200 lines) because every after-run check needs the same before and after
+snapshot of the repos. What could be split out without passing the snapshot back and forth is already in
+`limits`, `checks`, `active`.
 
-## Dữ liệu
+## Data
 
-| Ở đâu | Chứa gì | Ai ghi |
+| Where | What it holds | Who writes it |
 |---|---|---|
-| `roster.json` (repo này) và `~/.config/roster/roster.json` | provider, model, ghế, profile, câu hỏi gate | người dùng |
-| `.roster.json` (gốc project) | provider được dùng, `shared`, `resources`, `limits`, `checks`, `plan_rules`, `feature_map` | người dùng |
-| `.roster/runs/<yymmdd>-<slug>/` | `cards/` (kết quả), `logs/` (output worker), `prompts/`, `evidence/<card>/`, `run.json` | roster, worker, phiên chính |
-| `.roster/active/` | card nào đang chạy, sở hữu gì | `active` |
-| `$XDG_STATE_HOME/roster/events.jsonl` | mọi lượt chạy của mọi project trên máy | `events` |
+| `roster.json` (this repo) and `~/.config/roster/roster.json` | providers, models, seats, profiles, gate questions | the user |
+| `.roster.json` (project root) | allowed providers, `shared`, `resources`, `limits`, `checks`, `plan_rules`, `feature_map` | the user |
+| `.roster/runs/<yymmdd>-<slug>/` | `cards/` (results), `logs/` (worker output), `prompts/`, `evidence/<card>/`, `run.json` | roster, workers, main session |
+| `.roster/active/` | which cards are running, what they own | `active` |
+| `$XDG_STATE_HOME/roster/events.jsonl` | every run of every project on the machine | `events` |
 
-`.roster/` bị gitignore trong project; sổ sự kiện nằm ngoài project nên xoá worktree không mất lịch sử.
+`.roster/` is gitignored in the project; the event log lives outside the project, so deleting a worktree does
+not lose the history.
 
-## Quyết định
+## Decisions
 
-Các quyết định có thể bị hỏi lại "sao lại thế này" nằm ở [docs/adr/](adr/README.md). Lịch sử trước
-khi có ADR (chọn ghế, Jev, review chéo, lean) ghi trong commit message và các tài liệu theo chủ đề.
+Decisions someone may later ask "why is it like this" about are in [docs/adr/](adr/README.md). The history
+before there were ADRs (choosing seats, Jev, cross review, lean) is in the commit messages and the topic docs.

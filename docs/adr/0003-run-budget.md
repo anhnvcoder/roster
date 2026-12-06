@@ -1,21 +1,22 @@
-# 0003. Mỗi run có thể có trần chi phí và giờ worker
+# 0003. Each run can have a cap on cost and worker hours
 
-- Trạng thái: Chấp nhận
-- Ngày: 2026-11-26
+- Status: Accepted
+- Date: 2026-11-26
 
-## Bối cảnh
+## Context
 
-Một số run tiêu nhiều hơn dự kiến mà không ai dừng lại hỏi: một run hạ tầng qua 10 vòng critique,
-`gitops-split` 19 lượt critique. Trần số vòng sửa (2) chặn từng card, không chặn cả run.
+Some runs spent more than expected and no one stopped to ask: one infrastructure run went through 10
+critique rounds, `gitops-split` had 19 critique turns. The cap on fix rounds (2) stops each card, not
+the whole run.
 
-## Quyết định
+## Decision
 
-`run.json` có thể khai `budget: {"usd": N, "hours": H}`. Trước mỗi lượt worker của run, roster cộng
-chi phí và giờ của run trong sổ sự kiện; đã tới trần thì từ chối và bảo phiên chính hỏi người dùng:
-nâng trần hay dừng run.
+`run.json` can declare `budget: {"usd": N, "hours": H}`. Before each worker turn of the run, roster
+adds up the run's cost and hours in the event log; once the cap is reached it refuses and tells the
+main session to ask the user: raise the cap or stop the run.
 
-## Hệ quả
+## Consequences
 
-- Lượt không có giá (Codex trên gói thuê bao) chỉ cộng vào giờ; muốn tính tiền thì khai `prices` trong
-  `roster.json`.
-- Không khai `budget` thì không có trần, như trước.
+- Turns without a price (Codex on a subscription plan) only add to hours; to count money, declare
+  `prices` in `roster.json`.
+- Without `budget` there is no cap, as before.

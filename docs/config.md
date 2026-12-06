@@ -1,106 +1,109 @@
-# Cấu hình
+# Configuration
 
-Thứ tự trộn: `roster.json` (chung) < `.roster.json` gần nhất từ thư mục hiện tại trở lên < `run.json`
-của run < cờ dòng lệnh. Dict trộn theo từng khoá; giá trị khác (chuỗi, danh sách) thì lớp sau thay.
+Merge order: `roster.json` (shared) < the nearest `.roster.json` from the current folder upward < the run's
+`run.json` < command-line flags. Dicts merge key by key; for other values (strings, lists) the later layer
+replaces.
 
-## Mẫu
+## Examples
 
-Một repo, chỉ dùng gói Claude và cho Jev đọc card, diff :
+One repo, using only the Claude plan and letting Jev read cards and diffs:
 
 ```json
 {"allow_providers": ["claude-sub", "openrouter-decisions"]}
 ```
 
-Thư mục nhiều repo, công cụ bị sandbox chặn, một runtime dùng chung giữa các worktree và các file mà
-phiên khác cũng sửa:
+A folder of several repos, tools the sandbox blocks, a runtime shared between worktrees and files that other
+sessions also change:
 
 ```json
 {
   "allow_providers": ["claude-sub", "openrouter-decisions"],
   "sandbox": false,
-  "resources": {"dev-runtime": "cluster k3d, stack compose và các port cố định của dự án"},
+  "resources": {"dev-runtime": "the k3d cluster, the compose stack and the project's fixed ports"},
   "shared": ["backend/.env", "frontend/*.tsbuildinfo", "frontend/next-env.d.ts"]
 }
 ```
 
-`run.json` của một run (đặt cạnh `cards/`, phiên chính ghi khi bạn nói): review chéo, review trên key
-trả phí, chỉ review riêng card security:
+A run's `run.json` (next to `cards/`, written by the main session when you say so): cross review, review on a
+paid key, only security cards reviewed on their own:
 
 ```json
 {"cross": true, "review": "claude-api", "card_reviews": "security"}
 ```
 
-## `roster.json` (chung)
+## `roster.json` (shared)
 
-| Khoá | Ý nghĩa |
+| Key | Meaning |
 |---|---|
-| `profile` | profile mặc định (hoặc danh sách theo thứ tự ưu tiên) |
-| `roles` | vai → lớp `judgment` hoặc `pattern` |
-| `providers` | đường vào: `api` (`anthropic`, `openai`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → id thật) |
-| `gate` | model và `questions` của gate, `threshold` |
-| `staffing` | model, `roles` được xếp hạng, `question`, `choices` (mô tả từng hạng), `floor` theo tag, `review_floor` theo dòng `review:` của card |
-| `review.borderline` | khoảng xác suất được tính là judgment |
-| `model_guards` | giữ một model khỏi vai hoặc tag, `instead` là ai ngồi thay |
-| `profiles` | mỗi profile: `judgment`, `pattern`, `overrides` (theo vai), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
+| `profile` | default profile (or a list in order of preference) |
+| `roles` | role → class `judgment` or `pattern` |
+| `providers` | ways in: `api` (`anthropic`, `openai`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → real id) |
+| `gate` | the gate's model and `questions`, `threshold` |
+| `staffing` | model, the `roles` that get a tier, `question`, `choices` (a description of each tier), `floor` by tag, `review_floor` by the card's `review:` line |
+| `review.borderline` | the probability range counted as judgment |
+| `model_guards` | keeps a model off a role or tag; `instead` is who sits in its place |
+| `profiles` | each profile: `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
 
-## `.roster.json` (của project)
+## `.roster.json` (the project's)
 
-Thường chỉ có:
+Usually holds only:
 
-| Khoá | Khi nào |
+| Key | When |
 |---|---|
-| `allow_providers` | luôn có: provider nào dữ liệu được đi tới ([bật cho project](../README.md#bật-cho-một-project)) |
-| `sandbox: false` | công cụ của project bị sandbox chặn |
-| `profile` | muốn ghim một profile |
-| `profiles` | profile riêng (ví dụ một profile để việc tay chân chạy qua gateway) |
-| `gate`, `staffing` | câu hỏi gate riêng, mô tả hạng riêng |
-| `review_profile` | mọi review của project trên một profile (ví dụ `claude-api`) |
-| `shared` | đường dẫn mà phiên khác hay bạn cũng sửa, xoá, commit, amend trong lúc card chạy (ví dụ mọi folder không phải code như `plans/`, `docs/`, `infra/`, ghi chép của mọi ticket). Ở đó thay đổi ngoài `owns` và HEAD đổi chỉ tính cho worker khi chính lệnh của nó nhắc tới, và `roster status` không coi là sửa sau run |
-| `resources` | tài nguyên dùng chung (dưới) |
-| `prices` | `{"codex-sub/sol": {"input": 1.25, "output": 10, "cache_read": 0.125}}` (USD mỗi triệu token; số ở đây chỉ là ví dụ, điền giá thật của gói bạn dùng): `roster stats` tính chi phí ước lượng từ token cho lượt mà engine không báo giá (Codex), ghi `~$… from tokens`; để trống thì các lượt đó vẫn là `unpriced` |
-| `plan_rules` | `[{"pattern": "\\bgo test\\b", "why": "Go checks run through make"}]`: dòng Definition of Done khớp `pattern` là finding của critique plan (lệnh project cấm gọi thẳng) |
-| `feature_map` | đường tới tài liệu bản đồ tính năng của project (`docs/feature-map.md`): mỗi tính năng có gì, người dùng tới đó bằng đường nào, cái gì chứng minh nó chạy. Lead, tester và reviewer được trỏ tới nó để dùng chung một bộ từ; `roster explore` đi theo nó |
-| `checks` | lệnh kiểm của project roster chạy sau mỗi card dev, trước review ([dưới](#check-của-project)) |
-| `limits` | giới hạn số của project (dòng mỗi khối comment, ký tự mỗi dòng comment, dòng mỗi file): roster đếm trên phần card dev vừa thêm, trước review ([dưới](#giới-hạn-của-project)) |
+| `allow_providers` | always: which providers the data may go to ([enable for a project](../README.md#turn-it-on-for-a-project)) |
+| `sandbox: false` | the project's tools are blocked by the sandbox |
+| `profile` | to pin a profile |
+| `profiles` | the project's own profiles (for example one that sends routine work through a gateway) |
+| `gate`, `staffing` | the project's own gate questions, its own tier descriptions |
+| `review_profile` | every review of the project on one profile (for example `claude-api`) |
+| `shared` | paths that other sessions or you also change, delete, commit, amend while a card runs (for example every non-code folder such as `plans/`, `docs/`, `infra/`, every ticket's notes). There, changes outside `owns` and a moved HEAD count against the worker only when its own commands mention them, and `roster status` does not treat them as edits after the run |
+| `resources` | shared resources (below) |
+| `prices` | `{"codex-sub/sol": {"input": 1.25, "output": 10, "cache_read": 0.125}}` (USD per million tokens; these numbers are only an example, fill in the real prices of the plan you use): `roster stats` estimates cost from tokens for runs whose engine reports no price (Codex), written `~$… from tokens`; left empty, those runs stay `unpriced` |
+| `plan_rules` | `[{"pattern": "\\bgo test\\b", "why": "Go checks run through make"}]`: a Definition of Done line that matches `pattern` is a plan critique finding (a command the project forbids calling directly) |
+| `feature_map` | path to the project's feature map document (`docs/feature-map.md`): what each feature has, how a user gets there, what proves it works. The lead, tester and reviewer are pointed to it so they share one vocabulary; `roster explore` follows it |
+| `checks` | the project's check commands roster runs after each dev card, before review ([below](#project-checks)) |
+| `limits` | the project's numeric limits (lines per comment block, characters per comment line, lines per file): roster counts them on what the dev card just added, before review ([below](#project-limits)) |
 
-`roster init` không ghim profile, nên project đi theo `roster.json` chung. Không chép bảng mặc định vào đây, nếu không project sẽ không nhận được thay đổi của `roster.json` sau này.
+`roster init` does not pin a profile, so the project follows the shared `roster.json`. Do not copy the default
+tables here, or the project will not get later changes to `roster.json`.
 
-## `run.json` (của một run)
+## `run.json` (a run's)
 
-| Khoá | Ý nghĩa |
+| Key | Meaning |
 |---|---|
-| `profile` | profile (hoặc danh sách) cho mọi card của run |
-| `review` | profile cho mọi review của run (plan, card, final) |
-| `cross` | review chéo từ họ model khác ([review](review.md#review-chéo)) |
-| `card_reviews` | `security` hoặc `none`: dồn review từng card cho review cuối ([review](review.md#ít-thời-gian-hay-quota)) |
-| `p2` | `"followup"`: P2 còn lại sau review được gom bằng `roster followup` thành một card dev và phiên chính chạy luôn, không hỏi lại bạn; không có khoá này thì bạn quyết từng P2 |
-| `budget` | `{"usd": 60, "hours": 12}`: khi sổ sự kiện cho thấy run đã tiêu tới mức này (tiền theo giá engine báo, giờ của mọi worker), roster không chạy thêm worker nào của run và bảo hỏi bạn: nâng mức hay dừng run |
+| `profile` | profile (or list) for every card of the run |
+| `review` | profile for every review of the run (plan, card, final) |
+| `cross` | cross review from another model family ([review](review.md#cross-review)) |
+| `card_reviews` | `security` or `none`: moves per-card reviews into the final review ([review](review.md#short-on-time-or-quota)) |
+| `p2` | `"followup"`: the P2s left after review are gathered by `roster followup` into one dev card and the main session runs it right away, without asking you again; without this key you decide each P2 |
+| `budget` | `{"usd": 60, "hours": 12}`: when the event ledger shows the run has spent this much (money at the prices the engine reports, hours of all workers), roster runs no more workers for the run and says to ask you: raise the limit or stop the run |
 
-## Tài nguyên dùng chung
+## Shared resources
 
-`owns` chỉ chặn hai card cùng project sửa một file. Cluster k3d, stack compose, port cố định hay một
-lần build nặng thì nằm ngoài project: hai worktree của một repo hay hai project khác nhau vẫn có thể
-giẫm lên nhau.
+`owns` only stops two cards of the same project from changing one file. A k3d cluster, a compose stack, a
+fixed port or a heavy build are outside the project: two worktrees of one repo or two different projects can
+still step on each other.
 
-- Khai trong `.roster.json`, mỗi tên kèm một dòng mô tả:
+- Declare them in `.roster.json`, each name with a one-line description:
 
   ```json
-  "resources": {"k3d-dev": "cluster k3d dev và registry của nó", "compose": "stack compose của repo"}
+  "resources": {"k3d-dev": "the dev k3d cluster and its registry", "compose": "the repository's compose stack"}
   ```
 
-- Card dùng tài nguyên nào thì ghi `uses: [k3d-dev]`. Lead được roster đưa danh sách này và tự ghi;
-  card review thừa hưởng `uses` của card dev. Tên phải có trong `resources`, gõ sai là exit 2.
-- Trong lúc card chạy, roster giữ các tên đó trong sổ chung của cả máy (`~/.local/state/roster/uses/`)
-  và từ chối (exit 2, nêu card đang giữ) mọi card khác ở bất kỳ project hay worktree nào cần cùng tên.
-- Hai worktree dùng chung tên tài nguyên khi `.roster.json` của chúng khai báo giống nhau.
-- **Port cố định không cần khai:** `uses: [port:3002]` hợp lệ ở mọi dự án mà không cần có trong
-  `resources`, nên hai dự án cùng cần một port sẽ tự chạy lần lượt. Lead tự ghi cho card mở server
-  trên port cố định.
+- A card that uses a resource writes `uses: [k3d-dev]`. roster gives the lead this list and the lead writes it
+  itself; a review card inherits the dev card's `uses`. The name must be in `resources`; a typo is exit 2.
+- While a card runs, roster holds those names in a machine-wide ledger (`~/.local/state/roster/uses/`) and
+  refuses (exit 2, naming the card holding it) any other card in any project or worktree that needs the same
+  name.
+- Two worktrees share a resource name when their `.roster.json` declare it the same way.
+- **Fixed ports need no declaration:** `uses: [port:3002]` is valid in every project without being in
+  `resources`, so two projects that need the same port run one after the other on their own. The lead writes
+  it itself for a card that opens a server on a fixed port.
 
-## Giới hạn của project
+## Project limits
 
-Worker được dặn đếm vẫn hay ước lượng, rồi review đánh trượt card vì thừa một dòng, tốn một vòng sửa.
-Project khai giới hạn trong `.roster.json` thì roster tự đếm:
+Workers told to count still tend to estimate, then the review fails the card for one extra line, costing a fix
+round. When the project declares its limits in `.roster.json`, roster counts them itself:
 
 ```json
 "limits": {
@@ -113,32 +116,39 @@ Project khai giới hạn trong `.roster.json` thì roster tự đếm:
 }
 ```
 
-- Comment là dòng chỉ có comment (`#`, `//`, `--` tuỳ đuôi file); trong Markdown chỉ tính comment
-  nằm trong khối code có ngôn ngữ (```` ```sh ````, ```` ```go ````...), ngoài khối `#` là heading.
-  `comment_skip`: directive của công cụ, không tính là comment. `comment_doc`: khối là doc comment
-  của ngôn ngữ (dòng đầu khớp `first`, hoặc dòng code ngay sau khớp `next`) thì không giới hạn.
-  File sinh (có dòng `// Code generated ... DO NOT EDIT.`) không đo: đo file nguồn của nó.
-- Glob so với đường từ gốc project, kể cả worktree (`.worktrees/backend-r6/docs/adr/...`), và `*` khớp cả
-  `/`: viết `*docs/adr/0*.md` thì bắt cả bản trong worktree.
-- `line_chars` `{glob: n}`: dòng card thêm dài quá `n` ký tự (bọc văn bản); trong Markdown bỏ qua dòng bảng và
-  dòng trong khối code. Bắt cả kiểu nối dòng để lách `file_lines`. Dòng card chỉ chạm vào (thay một
-  dòng cũ vốn đã vượt, dài thêm không quá nửa `n`) không tính: bọc nó có thể đẩy file quá `file_lines`.
-- Trần của `file_lines` là một số, hoặc `{"lines": 150, "counted": "^#{2,4} [0-9]+\\.", "at": 10, "then": 200}`:
-  file có từ `at` dòng khớp `counted` trở lên (ADR có 10 mục § đánh số) được `then` dòng, còn lại `lines`.
-- Chỉ tính phần card thêm: dòng comment nó thêm quá dài (cả dòng code có comment đuôi ` # `/` // `
-  làm dòng vượt `comment_chars`), khối comment chứa dòng nó thêm quá số dòng,
-  file nó làm dài thêm mà vượt trần. Vi phạm có sẵn từ trước không tính.
-- Card dev xong mà vượt: roster ghi danh sách vào mục `## Over the project's limits` của card và cho
-  đúng worker đó chạy thêm một lần chỉ để sửa các dòng ấy. Lần này không tính là vòng sửa. Còn vượt
-  sau lần đó thì để review xử lý (dòng kết quả ghi `still over limits`).
-- Không cần `limits`, roster vẫn bắt file card thêm mới bắt đầu bằng `#!` mà mode 644 (công cụ ghi file
-  của worker không đặt bit chạy, README gọi `scripts/x.sh` thì hỏng ở mọi clone mới): vào cùng danh
-  sách, worker `chmod +x` (hoặc bỏ dòng `#!` nếu file chỉ để source).
+- A comment is a line that holds only a comment (`#`, `//`, `--` depending on the file extension); in Markdown
+  only comments inside a code block with a language count (```` ```sh ````, ```` ```go ````...); outside a
+  block `#` is a heading. `comment_skip`: tool directives, not counted as comments. `comment_doc`: a block
+  that is the language's doc comment (its first line matches `first`, or the code line right after matches
+  `next`) has no limit. Generated files (with a `// Code generated ... DO NOT EDIT.` line) are not measured:
+  their source file is.
+- Globs are matched against the path from the project root, worktrees included
+  (`.worktrees/backend-r6/docs/adr/...`), and `*` also matches `/`: writing `*docs/adr/0*.md` catches the copy
+  in a worktree too.
+- `line_chars` `{glob: n}`: a line the card added is longer than `n` characters (wrap the text); in Markdown,
+  table lines and lines inside code blocks are skipped. It also catches joining lines to get around
+  `file_lines`. A line the card only touches (replacing an old line that was already over, growing by no more
+  than half of `n`) does not count: wrapping it could push the file over `file_lines`.
+- The `file_lines` ceiling is a number, or
+  `{"lines": 150, "counted": "^#{2,4} [0-9]+\\.", "at": 10, "then": 200}`: a file with `at` or more lines
+  matching `counted` (an ADR with 10 numbered § sections) gets `then` lines, otherwise `lines`.
+- Only what the card added counts: a comment line it added that is too long (including a code line whose
+  trailing ` # `/` // ` comment makes the line exceed `comment_chars`), a comment block holding a line it
+  added that has too many lines, a file it made longer that exceeds its ceiling. Violations that were already
+  there do not count.
+- A dev card that finishes over the limits: roster writes the list into the card's
+  `## Over the project's limits` section and lets the same worker run once more only to fix those lines. This
+  run does not count as a fix round. Anything still over after that is left to the review (the result line
+  says `still over limits`).
+- Even without `limits`, roster catches a new file the card added that starts with `#!` but has mode 644 (the
+  worker's file-writing tool does not set the executable bit, and a README that calls `scripts/x.sh` breaks in
+  every fresh clone): it goes on the same list, and the worker runs `chmod +x` (or drops the `#!` line if the
+  file is only sourced).
 
-## Check của project
+## Project checks
 
-Một dòng trong Definition of Done là văn xuôi: worker có thể bỏ qua. Check mà project khai trong
-`.roster.json` thì roster tự chạy sau mỗi card dev, trước review, cùng lượt với `limits`:
+A line in the Definition of Done is prose: a worker can skip it. Checks the project declares in `.roster.json`
+roster runs itself after each dev card, before review, in the same pass as `limits`:
 
 ```json
 "checks": [
@@ -147,18 +157,19 @@ Một dòng trong Definition of Done là văn xuôi: worker có thể bỏ qua. 
 ]
 ```
 
-- `run` là lệnh shell, chạy ở gốc project, một lần cho mỗi repo card đã đổi. `{repo}`: repo đó tính
-  từ gốc; `{base}`: cây (tree) của repo trước khi card chạy; `{paths}`: các đường `owns` của card trong
-  repo đó (đã quote, tính từ repo).
-- `paths` (không bắt buộc): glob tính từ gốc; check chỉ chạy khi card đổi file khớp.
-- Exit khác 0 là một finding, kèm 25 dòng cuối output. Finding vào mục `## Over the project's limits`
-  cùng các dòng vượt `limits`, đúng worker đó sửa một lần (không tính vòng sửa), roster chạy lại
-  check; còn fail thì để review (`still failing checks`).
-- Card sở hữu `evidence/<card>/` của run mà để trống khi xong cũng là finding: lead giao thư mục đó
-  cho card cần bằng chứng hơn một lệnh qua (chạy trên database, màn hình, race, script kiểm), và
-  reviewer đọc nó trước diff.
-- Không cần `checks`, roster vẫn kiểm script shell card ghi vào `evidence/<card>/` của run: thiếu
-  `set -e` và `pipefail` ở 30 dòng đầu thì là finding, vì bước hỏng (hay bước nằm trong ống như
-  `cmd | grep -v x`) vẫn kết thúc thành công và check không thể fail.
-- Thêm check khi cùng một lỗi phải sửa lần thứ hai (`roster lessons` gom các lỗi lặp lại).
-
+- `run` is a shell command, run at the project root, once for each repo the card changed. `{repo}`: that repo,
+  relative to the root; `{base}`: the repo's tree before the card ran; `{paths}`: the card's `owns` paths in
+  that repo (quoted, relative to the repo).
+- `paths` (optional): globs relative to the root; the check runs only when the card changes a matching file.
+- A non-zero exit is a finding, with the last 25 lines of output. Findings go into the
+  `## Over the project's limits` section with the lines over `limits`, the same worker fixes them once (not
+  counted as a fix round), and roster runs the check again; if it still fails, it is left to the review
+  (`still failing checks`).
+- A card that owns the run's `evidence/<card>/` and leaves it empty when done is also a finding: the lead
+  gives that folder to a card that needs evidence beyond a single command (runs against a database, screens,
+  races, check scripts), and the reviewer reads it before the diff.
+- Even without `checks`, roster checks the shell scripts a card writes into the run's `evidence/<card>/`:
+  missing `set -e` and `pipefail` in the first 30 lines is a finding, because a failing step (or a step inside
+  a pipe such as `cmd | grep -v x`) still ends in success and the check cannot fail.
+- Add a check when the same mistake has to be fixed a second time (`roster lessons` gathers repeated
+  mistakes).

@@ -1,29 +1,29 @@
-# 0002. Finding có loại; lỗi lặp lại qua nhiều run được gom thành bài học
+# 0002. Findings have a kind; mistakes repeated across runs are grouped into lessons
 
-- Trạng thái: Chấp nhận
-- Ngày: 2026-11-26
+- Status: Accepted
+- Date: 2026-11-26
 
-## Bối cảnh
+## Context
 
-Muốn biết lỗi nào nên thành check (ADR-0001) thì phải biết lỗi nào lặp lại. Sổ sự kiện chỉ đếm số
-P0/P1/P2; finding nằm rải trong card review của từng run. Lần đầu làm việc này phải cho hai agent đọc
-tay khoảng 1.400 finding.
+To know which mistakes should become checks (ADR-0001), you must know which mistakes repeat. The event
+log only counts P0/P1/P2; findings are scattered across the review cards of each run. The first time
+this was done, two agents had to read about 1,400 findings by hand.
 
-## Quyết định
+## Decision
 
-- Reviewer và advisor ghi loại sau mức: `P1 [concurrency] path:line — …`, chọn trong danh sách đóng
-  (`security`, `data`, `concurrency`, `query`, `contract`, `logic`, `errors`, `test`, `docs`, `style`,
-  `scope`, `ops`, và `plan-order`, `plan-dod`, `plan-card`, `plan-spec` cho plan). Sổ ghi số finding theo
-  loại.
-- `roster lessons` đọc mọi card review của project cộng các lần phiên chính sửa tay; finding cũ chưa có
-  loại thì đoán từ chữ. Loại có P0, P1 hay sửa tay ở từ hai run trở lên là một bài học, kèm ví dụ và cách
-  thường chặn bằng code.
-- `roster retro <run>` nhìn lại một run và nêu loại lỗi đã gặp ở run trước; phiên chính đề xuất check
-  thay vì thêm luật.
+- Reviewers and advisors write the kind after the level: `P1 [concurrency] path:line — …`, chosen from
+  a closed list (`security`, `data`, `concurrency`, `query`, `contract`, `logic`, `errors`, `test`,
+  `docs`, `style`, `scope`, `ops`, and `plan-order`, `plan-dod`, `plan-card`, `plan-spec` for plans).
+  The log records the number of findings by kind.
+- `roster lessons` reads every review card of the project plus the main session's hand fixes; old
+  findings without a kind get one guessed from their text. A kind with P0, P1 or hand fixes in two or
+  more runs is a lesson, with examples and the usual way to stop it with code.
+- `roster retro <run>` looks back at one run and names the kinds of mistakes already seen in earlier
+  runs; the main session proposes checks instead of adding rules.
 
-## Hệ quả
+## Consequences
 
-- Danh sách loại là đóng để đếm được; loại lạ được đếm là `other`. Thêm loại phải sửa `events.LABELS`,
-  hai file vai và bảng cách chặn trong `lessons`.
-- Đoán loại từ chữ thô (từ khoá Anh và Việt): đủ để thấy xu hướng trên dữ liệu cũ, không đủ để quyết định
-  từng finding; dữ liệu mới có loại do reviewer ghi.
+- The list of kinds is closed so it can be counted; an unknown kind is counted as `other`. Adding a
+  kind means editing `events.LABELS`, the two role files and the table of fixes in `lessons`.
+- Guessing the kind from raw text (English and Vietnamese keywords) is enough to see trends in old
+  data, not enough to decide each finding; new data has the kind the reviewer wrote.

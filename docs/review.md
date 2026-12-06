@@ -1,145 +1,154 @@
 # Review
 
-Có ba loại: phản biện kế hoạch (advisor), review từng card (reviewer), review cuối run (reviewer
-trên ghế `final`).
+There are three kinds: the plan critique (advisor), the per-card review (reviewer), and the end-of-run
+review (a reviewer on the `final` seat).
 
-## Phản biện kế hoạch
+## Plan critique
 
-`roster review <lead card>` chạy advisor trên ghế `plan` của profile đang dùng, viết `<id>.review.md`.
+`roster review <lead card>` runs the advisor on the `plan` seat of the profile in use and writes `<id>.review.md`.
 
-- **Bắt buộc bằng code:** kế hoạch cần phản biện (≥ 3 card, hoặc có card judgment / security; kế hoạch
-  nhỏ tối đa 2 card pattern thì không cần) thì `roster run dev` từ chối (exit 2) cho tới khi có
+- **Enforced in code:** when a plan needs a critique (≥ 3 cards, or a judgment / security card; a small
+  plan of at most 2 pattern cards needs none), `roster run dev` refuses (exit 2) until there is an
   advisor `done`.
-- Card judgment / security thêm vào sau khi advisor đã phản biện cũng bị từ chối cho tới khi một vòng
-  advisor mới đọc nó. `roster review <lead>` chạy lại thì liệt kê plan hiện tại và đánh dấu card mới
-  thêm hoặc đã đổi; vòng không có gì đổi thì chỉ kiểm lại các P0/P1 còn mở.
-  Card thêm sau khi run đã có final review (card vá theo finding) thì không cần: review judgment
-  của chính nó thay phần đó.
-- **Định nghĩa dùng chung:** công thức số liệu, ánh xạ field ↔ cột, hợp đồng giữa các card được lead
-  ghi một lần ở mục `## Definitions` của card lead; card khác trỏ tới, không chép lại. Advisor đối
-  chiếu mọi card với mục đó trong cùng một vòng và nêu hết chỗ lệch một lượt (định nghĩa chép ở nhiều card làm critique lặp
-  nhiều lượt, mỗi lượt lộ một chỗ lệch mới).
-  - roster tự nhắc mọi card dev, tester và review của run đọc mục này, kể cả card phiên chính viết
-    thêm sau review cuối. Vì thế luật rút ra từ một P0/P1 (ví dụ cách khôi phục dữ liệu test) được
-    phiên chính ghi vào đây, để card sau không mắc lại.
-- **Đối chiếu code và tình huống lỗi:** advisor đọc code đằng sau từng khẳng định của plan (field
-  chứa gì, ai gọi hàm, query đếm dòng nào), tìm mọi chỗ đọc thứ card đổi mà không card nào sở hữu,
-  kiểm chỗ ghi hai kho không chung transaction hay hai request cùng sửa một bản ghi (bước sau lỗi
-  hay request kia chen giữa thì còn lại gì), và với thay đổi ship nhiều bước thì kiểm mục
-  `## Rollout` của card lead: một thứ tự mà CI mọi repo đều qua, cách lùi từng bước.
-- `--skip-plan-review` chỉ dùng khi bạn bảo bỏ bước này. Nó không bỏ qua câu hỏi `Q<n>` còn chưa trả lời
-  của lead ([card](cards.md)): trả lời trước rồi mới critique.
-- **Thêm ý kiến:** `--also <profile>` (lặp được) thêm advisor ngồi ghế `plan` của profile đó, ví dụ
-  `--also codex-sub` là Astra high.
-  - Các advisor chạy song song trong cùng một lệnh, mỗi người một card `<id>.review-<profile>.md` và
-    không đọc kết luận của nhau.
-  - Phiên chính sửa phát hiện P0/P1 của mọi advisor và đưa bạn xem từng kết luận; nếu chạy lại lead,
-    roster chép phát hiện của mọi advisor đòi sửa vào card lead.
-  - Provider của profile thêm phải nằm trong `allow_providers`, nếu không roster từ chối trước khi chạy
-    advisor nào.
+- A judgment / security card added after the advisor's critique is also refused until a new advisor
+  round reads it. Running `roster review <lead>` again lists the current plan and marks the cards
+  added or changed; a round with nothing changed only rechecks the open P0/P1.
+  A card added after the run already has a final review (a card that fixes a finding) does not need
+  this: its own judgment review takes that part.
+- **Shared definitions:** metric formulas, field ↔ column mappings and contracts between cards are
+  written by the lead once, in the `## Definitions` section of the lead card; other cards point there and
+  do not copy them. The advisor checks every card against that section in one round and names every
+  mismatch at once (a definition copied into several cards makes the critique repeat over many rounds,
+  each round showing one new mismatch).
+  - roster reminds every dev, tester and review card of the run to read this section, including cards
+    the main session writes after the final review. So a rule drawn from a P0/P1 (for example, how to
+    restore test data) is written here by the main session, so later cards do not repeat the mistake.
+- **Check against the code and the failure cases:** the advisor reads the code behind each claim of the
+  plan (what a field holds, who calls a function, which rows a query counts), finds every place that
+  reads what a card changes but no card owns, checks writes to two stores without a shared transaction
+  and two requests editing the same record (what is left if a later step fails or the other request
+  cuts in), and for a change shipped in several steps checks the lead card's `## Rollout` section: an
+  order in which CI passes in every repo, and how to roll back each step.
+- Use `--skip-plan-review` only when you say to skip this step. It does not skip the lead's unanswered
+  `Q<n>` questions ([card](cards.md)): answer them first, then critique.
+- **More opinions:** `--also <profile>` (repeatable) adds an advisor on that profile's `plan` seat, for
+  example `--also codex-sub` is Astra high.
+  - The advisors run in parallel in the same command, each with its own card `<id>.review-<profile>.md`,
+    and do not read each other's conclusions.
+  - The main session fixes the P0/P1 findings of every advisor and shows you each conclusion; if the
+    lead runs again, roster copies the findings of every advisor that asks for changes into the lead card.
+  - The added profile's provider must be in `allow_providers`; otherwise roster refuses before running
+    any advisor.
 
-## Review từng card
+## Per-card review
 
-`roster review <dev card>` viết `<id>.review.md` cạnh card (chỉ được sửa chính nó) rồi chạy trên ghế:
+`roster review <dev card>` writes `<id>.review.md` next to the card (it may edit only that file) and runs on
+the seat:
 
-- card gắn `security`, hoặc gate xếp `judgment` vì rủi ro bảo mật (`auth`, `privacy`, `secrets`,
-  `untrusted`) → ghế `security` (Opus xhigh);
-- còn lại → mức cao hơn giữa gate và dòng `review:` trong card; không có cả hai thì `judgment`;
-- `review: none` thì bỏ qua, trừ khi gate hay `--level` đòi.
+- a card tagged `security`, or one the gate rates `judgment` for a security risk (`auth`, `privacy`,
+  `secrets`, `untrusted`) → the `security` seat (Opus xhigh);
+- otherwise → the higher of the gate and the card's `review:` line; with neither, `judgment`;
+- `review: none` skips it, unless the gate or `--level` asks for one.
 
-Reviewer làm gì:
+What the reviewer does:
 
-- Soi 6 mặt: đúng đắn, bảo mật (kể cả dữ liệu cá nhân), dữ liệu, performance, phạm vi, test sẽ chập
-  chờn (phụ thuộc thời gian hay trạng thái dùng chung).
-- P0/P1 phải có đường xảy ra thật (input hay sự kiện mà card, project hay cách dùng bình thường tạo
-  ra); lỗi chỉ input gượng ép mới gây ra là P2.
-- Phát hiện mà card ghi bạn hay phiên chính đã chốt (hạ mức, nhận, dời sang card sau) thì không nêu lại
-  ở mức cao hơn.
-- Review lần sau của cùng card chuyển kết quả cũ, kèm `## Blockers / Questions` của lần đó, xuống
-  `## Previous review` và nói từng phát hiện cũ đã sửa chưa.
+- Checks 6 aspects: correctness, security (including personal data), data, performance, scope, and flaky
+  tests (ones that depend on time or shared state).
+- A P0/P1 must have a real path to happen (an input or event that the card, the project or normal use
+  produces); a bug only a contrived input causes is a P2.
+- A finding the card says you or the main session already settled (lowered, accepted, moved to a later
+  card) is not raised again at a higher level.
+- A later review of the same card moves the old result, with that round's `## Blockers / Questions`,
+  down to `## Previous review` and says whether each old finding is fixed.
 
-Quy định cho phiên chính:
+Rules for the main session:
 
-- Review mọi card dev đã xong trước khi commit, kể cả card tài liệu. `roster status` liệt kê card
-  chưa có review.
-- Card dừng `blocked` vì Blockers (câu hỏi, đường dẫn ngoài `owns`) thì trả lời và chạy lại trước khi
-  review; roster từ chối review nó như vậy. Card chờ CI thì đã làm xong và được review.
-- Như `run`, `review` nhận `--profile`, `--engine`, `--provider`, `--model`, `--effort` cho riêng lệnh đó.
+- Review every finished dev card before committing, documentation cards included. `roster status` lists
+  cards without a review.
+- A card stopped `blocked` on Blockers (questions, paths outside `owns`) is answered and run again before
+  review; roster refuses to review it as it is. A card waiting on CI is done and gets reviewed.
+- Like `run`, `review` takes `--profile`, `--engine`, `--provider`, `--model`, `--effort` for that command only.
 
-## Review chéo
+## Cross review
 
-- **Theo một card:** `--also <profile>` thêm reviewer ngồi ghế cùng mức của profile đó
-  (`--also codex-sub` với card `security` là Sol xhigh).
-  - Chạy lần lượt (chạy cùng lúc thì hai lượt test đụng nhau ở DB test và Redis dùng chung), card
-    riêng `<id>.review-<profile>.md`.
-  - Card qua khi mọi reviewer `approve`; vòng sửa nhận phát hiện của mọi reviewer đòi sửa.
-- **Theo run** (chỉ khi bạn bảo; mặc định mỗi review một người soát, phiên chính không hỏi): `"cross": true` trong `run.json` thì có
-  thêm một người soát thuộc họ model khác, chạy sau người soát chính (bảng `review.cross.profiles`):
-  - plan → advisor họ khác với lead (lead Claude → Astra);
-  - card judgment / security → reviewer họ khác với người viết card (Claude viết → Codex soát, và
-    ngược lại);
-  - final review → reviewer họ khác với reviewer final chính;
-  - card pattern thì không, để dành quota.
-- Thiếu họ kia (project không cho, chưa đăng nhập, hết quota): roster bỏ qua với một dòng ghi chú,
-  review chính quyết định. `--no-cross` tắt cho một lần.
-- Chưa bật mặc định: chờ eval cho thấy reviewer codex bắt được lỗi mà Claude bỏ sót.
+- **Per card:** `--also <profile>` adds a reviewer on that profile's seat of the same level
+  (`--also codex-sub` on a `security` card is Sol xhigh).
+  - They run one after another (run at the same time, the two test runs collide in the shared test DB
+    and Redis), each with its own card `<id>.review-<profile>.md`.
+  - The card passes when every reviewer says `approve`; the fix round gets the findings of every
+    reviewer that asks for changes.
+- **Per run** (only when you say so; by default each review has one reviewer, and the main session does not ask): with `"cross": true` in `run.json`
+  there is one more reviewer from another model family, running after the main reviewer (table `review.cross.profiles`):
+  - plan → an advisor from a different family than the lead (Claude lead → Astra);
+  - judgment / security card → a reviewer from a different family than the card's writer (Claude wrote
+    it → Codex reviews, and the other way round);
+  - final review → a reviewer from a different family than the main final reviewer;
+  - pattern cards do not get one, to save quota.
+- When the other family is missing (the project does not allow it, not logged in, out of quota): roster
+  skips it with a note line, and the main review decides. `--no-cross` turns it off for one command.
+- Not on by default yet: waiting for an eval to show the codex reviewer catches bugs Claude misses.
 
-## Review cuối run
+## End-of-run review
 
-Review từng card chỉ so card đó với chính nó, nên lỗi nằm giữa các card không ai thấy: tên biến,
-topic, mã lỗi lệch nhau; code lệch ADR; luồng đi qua nhiều card; việc không card nào nắm.
+A per-card review compares the card only with itself, so bugs between cards go unseen: variable names,
+topics or error codes that do not match; code that drifts from an ADR; a flow that crosses many cards;
+work no card holds.
 
-- **Khi nào:** mọi card sửa code đã approve (trước card kiểm cuối nếu plan có). roster từ chối chạy khi
-  còn card dev chưa có review, trừ card lead ghi `review: none`.
-- **Lệnh:** `roster review <lead card> --final` chạy một reviewer trên ghế `final` (Opus xhigh), đọc cả
-  diff của run cùng Goal của lead, các ADR và Result từng card, viết `<id>.final-review.md`.
-- **Hai lượt:**
-  1. Tự soi trước mà chưa đọc review của từng card, để không bị neo (phiên chính tự bỏ những gì đã biết).
-  2. Đọc các review và vòng sửa để kiểm: mỗi lỗi đã sửa có được sửa ở mọi chỗ cùng dạng, kể cả card
-     khác; mỗi finding chưa sửa (thường là P2) có đúng mức không (lỗ hổng bảo mật bị xếp P2 thì nêu lại
-     với đúng mức).
-- Chỉ chạy kiểm tra để xác nhận một nghi vấn, không chạy lại toàn bộ.
-- **Sửa sau review cuối:** P0/P1 phải sửa trong vòng bổ sung duy nhất của run.
-  - Một card, hoặc khi việc sửa trải nhiều vùng thì vài card có `owns` không chồng nhau (`90a-…`,
-    `90b-…`): một dev và một review ôm hai chục việc không liên quan thì làm việc nào cũng kém.
-  - Các card đó chỉ chạy song song khi không card nào build, dựng hay kiểm thứ card khác đang sửa;
-    còn lại xếp thứ tự bằng `after:`.
-  - Card bổ sung được review như thường; review cuối không chạy lại cho chúng.
-- **Run gộp theo phần** (PR-A rồi PR-B): mỗi mốc merge có một review cuối. Lần sau đánh dấu các card
-  xong từ lần trước và giữ kết luận cũ. Sửa nhỏ của phiên chính (`roster fixed`) sau review cuối không
-  đòi review cuối mới; card kiểm cuối đọc nó.
-- Run chỉ một card, hoặc kế hoạch nhỏ (tối đa 2 card pattern), không cần review cuối, trừ khi
-  `card_reviews` được bật. `roster status` nhắc khi run đã xong mà chưa có. `--also` cũng dùng được ở đây.
+- **When:** every card that changes code is approved (before the final check card, if the plan has
+  one). roster refuses to run while a dev card still has no review, unless the lead card says `review: none`.
+- **Command:** `roster review <lead card> --final` runs one reviewer on the `final` seat (Opus xhigh). It
+  reads the whole diff of the run with the lead's Goal, the ADRs and each card's Result, and writes
+  `<id>.final-review.md`.
+- **Two passes:**
+  1. It checks on its own first, without reading the per-card reviews, so it is not anchored (the main
+     session leaves out what it already knows).
+  2. It reads the reviews and fix rounds to check: was each fixed bug fixed everywhere it has the same
+     shape, other cards included; is each unfixed finding (usually a P2) at the right level (a security
+     hole rated P2 is raised again at the right level).
+- It runs checks only to confirm a suspicion, not the whole suite again.
+- **Fixes after the final review:** P0/P1 must be fixed in the run's single extra round.
+  - One card, or when the fixes span several areas, a few cards whose `owns` do not overlap (`90a-…`,
+    `90b-…`): one dev and one review holding twenty unrelated jobs do each job poorly.
+  - Those cards run in parallel only when no card builds, sets up or checks what another card is
+    editing; the rest are ordered with `after:`.
+  - The extra cards are reviewed as usual; the final review does not run again for them.
+- **Runs merged in parts** (PR-A then PR-B): each merge point has a final review. The later one marks the
+  cards finished last time and keeps the old conclusions. A small fix by the main session (`roster
+  fixed`) after the final review does not need a new final review; the final check card reads it.
+- A run of one card, or a small plan (at most 2 pattern cards), needs no final review, unless
+  `card_reviews` is on. `roster status` reminds you when the run is done without one. `--also` works here too.
 
-## Ít thời gian hay quota
+## Short on time or quota
 
-`"card_reviews"` trong `run.json` bỏ review từng card, dồn cho review cuối. Phiên chính chỉ bật khi
-bạn bảo.
+`"card_reviews"` in `run.json` drops the per-card reviews and leaves them to the final review. The main
+session turns it on only when you say so.
 
-| `run.json` | Review riêng từng card | Review cuối |
+| `run.json` | Separate review per card | Final review |
 |---|---|---|
-| (không ghi) | mọi card | soát chỗ giữa các card |
-| `"card_reviews": "security"` | chỉ card tag `security` | đọc kỹ từng card còn lại như reviewer riêng của nó, rồi soát cả run |
-| `"card_reviews": "none"` | không card nào | đọc kỹ mọi card, rồi soát cả run |
+| (not set) | every card | checks between the cards |
+| `"card_reviews": "security"` | only cards tagged `security` | reads each other card closely as its own reviewer would, then checks the whole run |
+| `"card_reviews": "none"` | no card | reads every card closely, then checks the whole run |
 
-- Khi bật, run nào cũng phải có review cuối, dù nhỏ.
-- Phiên chính vẫn tự chạy `roster review <card>` được nếu muốn soát riêng một card.
-- Đánh đổi: lỗi lộ muộn hơn (card sau đã xây lên trên nó), và một reviewer phải đọc diff của cả run.
+- When it is on, every run must have a final review, however small.
+- The main session can still run `roster review <card>` itself to check one card on its own.
+- The trade-off: bugs show up later (later cards are already built on top), and one reviewer has to read
+  the diff of the whole run.
 
-## Loại finding và `roster lessons`
+## Finding labels and `roster lessons`
 
-Mỗi finding ghi loại ngay sau mức: `P1 [concurrency] path:line — …`. Danh sách đóng ở
+Each finding writes its label right after the level: `P1 [concurrency] path:line — …`. The closed list is in
 `roles/reviewer.md` (`security`, `data`, `concurrency`, `query`, `contract`, `logic`, `errors`, `test`,
-`docs`, `style`, `scope`, `ops`) và `roles/advisor.md` (thêm `plan-order`, `plan-dod`, `plan-card`,
-`plan-spec`). Sổ sự kiện ghi số finding theo loại (`labels`).
+`docs`, `style`, `scope`, `ops`) and `roles/advisor.md` (adds `plan-order`, `plan-dod`, `plan-card`,
+`plan-spec`). The event log records the number of findings per label (`labels`).
 
-`roster lessons` đọc finding của mọi card review, critique và review cuối trong `.roster/runs/` của
-project, cộng các lần phiên chính sửa tay (`roster fixed`). Finding cũ chưa có loại thì đoán từ chữ.
-Loại có P0, P1 hay sửa tay ở từ hai run trở lên là một bài học: lệnh in ví dụ và cách thường chặn nó
-bằng code. Từ đó: thêm `checks` cho project, một lint, hay một hook (luật "Code over prose").
+`roster lessons` reads the findings of every card review, critique and final review in the project's
+`.roster/runs/`, plus the main session's manual fixes (`roster fixed`). An old finding without a label
+gets one guessed from its words. A label with a P0, P1 or manual fix in two or more runs is a lesson:
+the command prints examples and the usual way to block it in code. From there: add `checks` to the
+project, a lint, or a hook (the "Code over prose" rule).
 
-`roster retro <run>` làm việc đó cho một run: loại lỗi P0, P1 hay sửa tay của run cũng có ở run trước
-thì in kèm một finding của run này và một của run trước, để người đọc xem có đúng là một lỗi lặp lại
-không. Finding không chữ nào chỉ ra loại (nằm ở `logic` vì thiếu loại khác) và lần sửa tay một P2 không
-tính là lặp lại. Cách chặn in theo loại chỉ là gợi ý; hai finding chỉ chung loại thì không có gì để đề
-xuất.
+`roster retro <run>` does the same for one run: when a P0, P1 or manual-fix label of the run also shows
+up in an earlier run, it prints one finding from this run and one from the earlier run, so the reader
+can see whether it is really the same bug repeating. A finding whose words point to no label (it sits in
+`logic` for lack of another) and a manual fix of a P2 do not count as a repeat. The ways to block are
+printed per label and are only suggestions; two findings that share only a label give nothing to propose.

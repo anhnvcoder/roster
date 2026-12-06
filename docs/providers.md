@@ -1,25 +1,25 @@
-# Providers, profiles và model mới
+# Providers, profiles and new models
 
-- **Provider** là đường vào: một lần đăng nhập hoặc một key.
-- **Profile** là cách xếp người cho mọi ghế qua một đường vào; profile cùng tên với provider của nó.
+- A **provider** is a way in: one login or one key.
+- A **profile** is how every seat is staffed through one way in; a profile has the same name as its provider.
 
-| Provider / profile | Đường vào | Ghi chú |
+| Provider / profile | Way in | Notes |
 |---|---|---|
-| `claude-sub` | đăng nhập gói Claude của `claude` | mặc định |
-| `claude-api` | key Anthropic trả phí trong `ANTHROPIC_PAID_KEY` | chỉ khi bạn bảo; không dùng `ANTHROPIC_API_KEY` vì `claude -p` sẽ ưu tiên nó thay gói |
-| `codex-sub` | đăng nhập ChatGPT của `codex` | roster từ chối nếu codex đang đăng nhập bằng API key, vì sẽ tính tiền key đó |
-| `openrouter` | key OpenRouter, model rẻ chạy qua `pi` | `pi` không có sandbox |
-| `openrouter-decisions` | cùng key OpenRouter, API decisions | chỉ dùng cho Jev |
-| `agy` (profile `agy`) | Antigravity CLI (`agy -p`), login của bạn | engine `agy`: roster tự chạy CLI chính chủ, không cần dán (điều khoản Antigravity §6 cho phép gọi CLI nguyên bản, headless, từ harness khác; cấm lấy token ra dùng hay biến nó thành proxy model). Profile `agy`: lead, advisor, mọi ghế review là Gemini 4 Neon high; dev/tester không hạng: judgment Neon high, pattern Hydrogen high; hạng junior Hydrogen medium, mid Hydrogen high, senior, staff và expert Neon high. Không dự phòng giữa các model Gemini: chúng dùng chung một quota. Carbon (`carbon`, chỉ tới high) tốn quota gấp khoảng 3 lần Neon cùng mức, chỉ dùng khi chỉ định. Neon, Carbon cần gói AI Pro trở lên; Free, AI Plus chỉ có Hydrogen; Argon và Gemini Flash chỉ còn ở Enterprise. Không dùng Opus/Sonnet trong agy: quota Claude của gói agy hết sau vài phút chạy agent (hai card Opus song song hết trong ~75 giây); cần Claude thì chạy qua `claude-sub`. Model `neon`, `hydrogen`, `carbon` (`agy models` liệt kê id, roster truyền effort bằng `--effort`); effort chỉ low/medium/high (xhigh/max chạy high). Không có chi phí trong output, chỉ token; roster ghi % quota 5 giờ và tuần mỗi lượt tốn ([thống kê](eval.md#sổ-sự-kiện-và-roster-stats)). Hết quota thì card dừng ở `doing` và Blockers ghi giờ mỗi cửa sổ hồi đầy (theo `agy usage`; cửa sổ tính từ lần dùng đầu sau khi đầy). roster chạy agy với `--output-format stream-json`: mỗi bước (lệnh, file đọc hay ghi) vào log ngay khi xảy ra, `roster watch` hiện bước đang làm, và kiểm `owns`/HEAD đọc đúng lệnh agy đã chạy. agy đọc `AGENTS.md` (không đọc `CLAUDE.md`, roster nhắc trong prompt) và hook `~/.gemini/config/hooks.json` (nơi đặt guard của bạn nếu có). `sandbox` bật thì thêm `--sandbox` (chỉ hạn chế terminal) |
+| `claude-sub` | the Claude plan login of `claude` | default |
+| `claude-api` | paid Anthropic key in `ANTHROPIC_PAID_KEY` | only when you say so; not `ANTHROPIC_API_KEY`, because `claude -p` would prefer it over the plan |
+| `codex-sub` | the ChatGPT login of `codex` | roster refuses if codex is logged in with an API key, because that key would be billed |
+| `openrouter` | OpenRouter key, cheap models run through `pi` | `pi` has no sandbox |
+| `openrouter-decisions` | the same OpenRouter key, decisions API | only for Jev |
+| `agy` (profile `agy`) | Antigravity CLI (`agy -p`), your login | engine `agy`: roster runs the official CLI itself, no pasting needed (Antigravity terms §6 allow calling the original CLI, headless, from another harness; they forbid taking the token out to use it or turning it into a model proxy). Profile `agy`: lead, advisor and every review seat are Gemini 4 Neon high; dev/tester without a tier: judgment Neon high, pattern Hydrogen high; tier junior Hydrogen medium, mid Hydrogen high, senior, staff and expert Neon high. No fallback between Gemini models: they share one quota. Carbon (`carbon`, up to high only) uses about 3 times the quota of Neon at the same level; use it only when named. Neon and Carbon need the AI Pro plan or higher; Free and AI Plus have only Hydrogen; Argon and Gemini Flash remain only in Enterprise. Do not use Opus/Sonnet in agy: the agy plan's Claude quota runs out after a few minutes of agent work (two Opus cards in parallel ran out in ~75 seconds); for Claude, run through `claude-sub`. Models `neon`, `hydrogen`, `carbon` (`agy models` lists the ids, roster passes effort with `--effort`); effort is only low/medium/high (xhigh/max run high). No cost in the output, only tokens; roster records the % of the 5-hour and weekly quota each run uses ([stats](eval.md#the-event-log-and-roster-stats)). When the quota runs out the card stops at `doing` and Blockers records when each window refills (from `agy usage`; a window counts from the first use after it refills). roster runs agy with `--output-format stream-json`: each step (a command, a file read or written) goes into the log as it happens, `roster watch` shows the current step, and the `owns`/HEAD check reads exactly the commands agy ran. agy reads `AGENTS.md` (not `CLAUDE.md`; roster reminds it in the prompt) and the hooks in `~/.gemini/config/hooks.json` (where your guards go, if any). With `sandbox` on, `--sandbox` is added (it only restricts the terminal) |
 
-Profile thêm: `fable` (như `claude-sub` nhưng lead dùng Fable), `ext` (dev dùng DeepSeek).
+More profiles: `fable` (like `claude-sub` but the lead uses Fable), `ext` (dev uses DeepSeek).
 
-## Config riêng của máy
+## Machine-only config
 
-Provider chỉ máy bạn dùng (một gateway của công ty, một key riêng) không nên nằm trong `roster.json`
-của repo. Khai nó trong `~/.config/roster/roster.json` (hoặc `$XDG_CONFIG_HOME/roster/roster.json`):
-roster trộn file này ngay sau `roster.json`, trước `.roster.json` của project. Ví dụ một gateway có
-cả Claude lẫn codex:
+A provider only your machine uses (a company gateway, a personal key) should not live in the repo's
+`roster.json`. Declare it in `~/.config/roster/roster.json` (or `$XDG_CONFIG_HOME/roster/roster.json`): roster
+merges this file right after `roster.json`, before the project's `.roster.json`. For example a gateway with
+both Claude and codex:
 
 ```json
 {
@@ -35,44 +35,46 @@ cả Claude lẫn codex:
 }
 ```
 
-Project nào được dùng thì thêm `gw-claude` vào `allow_providers` của nó.
+A project allowed to use it adds `gw-claude` to its `allow_providers`.
 
-## Profile dự phòng
+## Fallback profiles
 
-`"profile"` có thể là danh sách theo thứ tự ưu tiên, ví dụ `["claude-sub", "openrouter"]`:
+`"profile"` can be a list in order of preference, for example `["claude-sub", "openrouter"]`:
 
-- khi gói đầu không làm được, cùng vai và cùng ghế chạy ở profile sau, xếp theo cách của profile đó;
-- profile dự phòng mà project không cho phép thì bị bỏ qua;
-- `--profile` và `run.json` thay cả danh sách.
+- when the first plan cannot do the work, the same role and the same seat run on the next profile, staffed
+  that profile's way;
+- a fallback profile the project does not allow is skipped;
+- `--profile` and `run.json` replace the whole list.
 
-## Key
+## Keys
 
-- Key không bao giờ ghi vào file: provider chỉ nêu tên biến môi trường (`key_env`), và chỉ tiến trình
-  worker nhận giá trị.
-- Với `claude-sub`, roster gỡ `ANTHROPIC_API_KEY/AUTH_TOKEN/BASE_URL` khỏi worker.
+- Keys are never written to a file: a provider only names the environment variable (`key_env`), and only the
+  worker process gets the value.
+- With `claude-sub`, roster removes `ANTHROPIC_API_KEY/AUTH_TOKEN/BASE_URL` from the worker.
 
-## Engine
+## Engines
 
-| Engine | Chạy | Dùng với |
+| Engine | Runs | Used with |
 |---|---|---|
-| `claude` | `claude -p` | `claude-sub`, hoặc provider có `api: anthropic` |
-| `codex` | `codex exec` | provider có `api: openai` và `codex_provider` (`openai` có sẵn, hoặc khai trong `~/.codex/config.toml`) |
-| `pi` | `pi -p` | provider có `pi_provider` |
-| `http` | một lần gọi API | provider có `base_url` và `key_env`; chỉ cho `roster ask`, `run` chỉ in thử |
+| `claude` | `claude -p` | `claude-sub`, or a provider with `api: anthropic` |
+| `codex` | `codex exec` | a provider with `api: openai` and `codex_provider` (`openai` built in, or declared in `~/.codex/config.toml`) |
+| `pi` | `pi -p` | a provider with `pi_provider` |
+| `http` | one API call | a provider with `base_url` and `key_env`; only for `roster ask`, `run` only prints a dry run |
 
-## Khi có model mới
+## When a new model comes out
 
-Ví dụ Fable 5.5 hay Opus 6 ra mắt. Ghế chỉ tham chiếu alias (`fable`, `opus`), nên:
+For example Fable 5.5 or Opus 6 is released. Seats refer only to aliases (`fable`, `opus`), so:
 
-1. Sửa id trong `models` của các provider dùng nó (`claude-sub`, `claude-api`, và provider riêng của máy nếu có), ví
-   dụ `"fable": "claude-fable-5-5"`. Muốn giữ cả hai thì thêm alias mới (`"fable55": …`).
-2. `roster doctor --live`: provider có phục vụ id đó không, gọi thử được không.
-3. `roster eval <role> --model <alias>` so với model đang ngồi ghế; `roster eval gate` nếu đổi Jev.
-4. Đọc hướng dẫn của hãng rồi quyết định ghế. Ví dụ Fable mới mạnh hơn hẳn Opus thì có thể dời
-   `staff` hoặc `lead` sang Fable; xem lại `model_guards` nếu bộ lọc của model mới thay đổi.
-5. Model mà engine không báo giá (Codex): thêm giá thật vào `prices` của `roster.json` nếu muốn
-   `stats` và `budget` của run tính được tiền ([cấu hình](config.md)).
-6. Commit; `roster doctor` in lại bảng ghế.
+1. Change the id in `models` of the providers that use it (`claude-sub`, `claude-api`, and the machine's own
+   provider if any), for example `"fable": "claude-fable-5-5"`. To keep both, add a new alias
+   (`"fable55": …`).
+2. `roster doctor --live`: does the provider serve that id, does a test call work.
+3. `roster eval <role> --model <alias>` against the model in the seat now; `roster eval gate` if Jev changes.
+4. Read the vendor's guidance, then decide the seats. For example if the new Fable is clearly stronger than
+   Opus, `staff` or `lead` can move to Fable; review `model_guards` if the new model's filters changed.
+5. A model whose engine reports no price (Codex): add the real price to `prices` in `roster.json` if you want
+   the run's `stats` and `budget` to count money ([config](config.md)).
+6. Commit; `roster doctor` prints the seat table again.
 
-Model đang ghim id cụ thể (`claude-opus-5-5`, `gpt-6.2-sol`, …) chứ không dùng tên tự cập nhật, để
-model không đổi ngầm và kết quả eval còn so sánh được.
+Models are pinned to a specific id (`claude-opus-5-5`, `gpt-6.2-sol`, …), not a self-updating name, so that
+the model does not change silently and eval results stay comparable.

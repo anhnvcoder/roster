@@ -1,120 +1,129 @@
 # Card
 
-Mẫu ở `templates/card.md`.
+The template is at `templates/card.md`.
 
-## Đặt tên
+## Naming
 
-- `id` là tên card và trùng tên file, đặt theo phase: `<NN>-<slug>`.
-  - NN đếm theo hàng chục theo thứ tự chạy (`10`, `20`, …) để chèn được card sau này (`25-`).
-  - Các card cùng bước chạy song song thêm chữ cái (`30a-`, `30b-`).
-  - Slug nói card làm gì: `00-plan`, `10-adr`, `30a-gateway-ratelimit`, `80-final-check`, `90-followup`.
-  - Số nói card chạy trước hay sau lần kiểm cuối:
+- `id` is the card's name and matches the file name, named by phase: `<NN>-<slug>`.
+  - NN counts in tens in run order (`10`, `20`, …) so a card can be inserted later (`25-`).
+  - Cards of the same step that run in parallel add a letter (`30a-`, `30b-`).
+  - The slug says what the card does: `00-plan`, `10-adr`, `30a-gateway-ratelimit`, `80-final-check`,
+    `90-followup`.
+  - The number says whether the card runs before or after the final check:
 
-    | Số | Card |
+    | Number | Card |
     |---|---|
-    | `00` | plan của lead |
-    | `01`–`79` | việc chính, theo thứ tự chạy; card thêm lúc 80 chưa chạy cũng chèn vào đây (`65-`, `75a-`) |
-    | `80` | final check, luôn là bước cuối của việc chính |
-    | `81`–`89` | không dùng |
-    | `90`, `91` | follow-up của review: `90-p2-followup` gom P2, `91-final-fixes` sửa P0/P1 của final review |
-    | `92`+ | việc thêm sau khi 80 đã chạy; 80 chạy lại dạng recheck sau đó |
+    | `00` | the lead's plan |
+    | `01`–`79` | the main work, in run order; a card added while 80 has not run yet also goes here (`65-`, `75a-`) |
+    | `80` | final check, always the last step of the main work |
+    | `81`–`89` | not used |
+    | `90`, `91` | review follow-ups: `90-p2-followup` gathers the P2s, `91-final-fixes` fixes the final review's P0/P1 |
+    | `92`+ | work added after 80 has run; 80 then runs again as a recheck |
 
-    `roster run` cảnh báo (không chặn) card số 8x, và card dưới 80 viết thêm khi 80 đã chạy xong.
-- Card review là `<id>.review.md`, review cuối là `00-plan.final-review.md`. Dấu `.` xếp sau tên card,
-  nên review luôn nằm ngay dưới card của nó.
-- Run cũ dùng kiểu `L-1`, `A-1` hay `<id>-review.md` vẫn chạy bình thường và giữ cách đặt tên đó.
-  roster nhận card review bằng `role:` (reviewer, advisor), không bằng tên.
+    `roster run` warns (does not block) on a card numbered 8x, and on a card below 80 written after 80 has
+    finished.
+- A card's review is `<id>.review.md`, the final review is `00-plan.final-review.md`. The `.` sorts after the
+  card name, so a review always sits right below its card.
+- Old runs that use `L-1`, `A-1` or `<id>-review.md` still run as usual and keep that naming. roster
+  recognizes a review card by `role:` (reviewer, advisor), not by its name.
 
-## File của một run
+## Files of a run
 
-Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
+Every file of a card in `.roster/runs/<run>/` carries the same id:
 
-| File | Nội dung |
+| File | Contents |
 |---|---|
-| `cards/<id>.md` | card |
-| `cards/<id>.review.md` | card review hoặc phản biện của nó |
-| `prompts/<id>.md` | prompt vai + luật chung đã ghép, gửi cho worker |
-| `logs/<id>.log` | mọi lần chạy, nối vào nhau |
-| `evidence/<id>/` | bằng chứng của card khi lead giao thư mục này trong `owns`: lệnh đã chạy và output, ảnh, script kiểm; reviewer đọc nó trước diff |
-| `run.json` | cấu hình riêng của run ([cấu hình](config.md)) |
-| `README.md` | do roster viết lại sau mỗi `run`/`review`/`status`: tổng giờ làm và giờ review, tổng tiền và % quota gói; rồi mọi card theo thứ tự kèm link, trạng thái, ai làm (model, effort, provider), thời gian và tốn gì (tiền, % quota 5 giờ/tuần), từng review kèm ai review, thời gian và tốn gì của review, và lời nhắc (thiếu review cuối, card chưa review, file bị sửa ngoài card). Không sửa tay |
+| `cards/<id>.md` | the card |
+| `cards/<id>.review.md` | the card's review or critique |
+| `prompts/<id>.md` | the role prompt + shared rules, joined, sent to the worker |
+| `logs/<id>.log` | every run, appended |
+| `evidence/<id>/` | the card's evidence when the lead gives this folder in `owns`: commands run and their output, screenshots, check scripts; the reviewer reads it before the diff |
+| `run.json` | the run's own config ([config](config.md)) |
+| `README.md` | rewritten by roster after each `run`/`review`/`status`: total work hours and review hours, total cost and % of plan quota; then every card in order with a link, status, who did it (model, effort, provider), time and cost (money, % of the 5-hour/weekly quota), each review with who reviewed, the review's time and cost, and reminders (missing final review, unreviewed card, files changed outside a card). Do not edit by hand |
 
-## Frontmatter và các mục
+## Frontmatter and sections
 
-| Trường | Ai ghi | Nghĩa | Ví dụ |
+| Field | Written by | Meaning | Example |
 |---|---|---|---|
-| `id`, `role` | lead | tên card (trùng tên file), vai: `lead`, `dev`, `tester`, `reviewer`, `advisor`, `human` | `30-db-schema`, `dev` |
+| `id`, `role` | lead | card name (matches the file name), role: `lead`, `dev`, `tester`, `reviewer`, `advisor`, `human` | `30-db-schema`, `dev` |
 | `status` | lead `todo`; worker, roster | `todo`, `doing`, `done`, `blocked`, `failed` | `done` |
-| `updated` | worker, roster | lần đổi cuối, UTC | `2026-12-05T19:48:36Z` |
-| `attempts` | lead `0`; roster | số lượt chạy (lượt sửa sau review cũng tính) | `2` |
-| `owns` | lead | đường dẫn card được sửa | `src/app/`, `tests/` |
-| `tags` | lead, tuỳ chọn | `security` cho card về xác thực, phân quyền, lỗ hổng | `[security]` |
-| `uses` | lead, tuỳ chọn | tài nguyên dùng chung card giữ ([cấu hình](config.md#tài-nguyên-dùng-chung)) | `[k3d-dev, port:3002]` |
-| `sandbox` | lead, tuỳ chọn | `false`: tắt sandbox cho card này (server lắng nghe port, trình duyệt, cài package) | `false` |
-| `tier` | lead, tuỳ chọn | ghim hạng, lượt sửa không nâng | `senior` |
-| `worker` | roster | ai chạy lượt gần nhất: `engine/provider/model:effort` | `agy/agy/neon:high` |
-| `last_run` | roster | lượt gần nhất mất bao lâu, tốn gì (tiền, % quota gói) | `5m33s · agy 5h −5% week −1%` |
-| `staffing` | roster | vì sao ngồi ghế đó (hạng, nâng hạng ở lượt sửa, sandbox tắt) | `escalated senior → staff (fix round 1)` |
-| `tier_used` | roster | hạng đã chạy | `staff` |
-| `base_tree`, `head_tree` | roster | ảnh cây thư mục trước lượt đầu và sau lượt mới nhất: diff riêng của card | id git tree |
-| `review`, `review_p`, `review_on` | roster (gate) | loại review gate chọn, xác suất cần review, vì sao | `judgment`, `0.99`, `schema` |
+| `updated` | worker, roster | last change, UTC | `2026-12-05T19:48:36Z` |
+| `attempts` | lead `0`; roster | number of runs (fix rounds after a review count too) | `2` |
+| `owns` | lead | paths the card may change | `src/app/`, `tests/` |
+| `tags` | lead, optional | `security` for a card about authentication, authorization, vulnerabilities | `[security]` |
+| `uses` | lead, optional | shared resources the card holds ([config](config.md#shared-resources)) | `[k3d-dev, port:3002]` |
+| `sandbox` | lead, optional | `false`: turns the sandbox off for this card (a server listening on a port, a browser, installing packages) | `false` |
+| `tier` | lead, optional | pins the tier; fix rounds do not raise it | `senior` |
+| `worker` | roster | who ran the latest run: `engine/provider/model:effort` | `agy/agy/neon:high` |
+| `last_run` | roster | how long the latest run took and what it cost (money, % of plan quota) | `5m33s · agy 5h −5% week −1%` |
+| `staffing` | roster | why that seat (tier, raised tier in a fix round, sandbox off) | `escalated senior → staff (fix round 1)` |
+| `tier_used` | roster | the tier that ran | `staff` |
+| `base_tree`, `head_tree` | roster | snapshot of the tree before the first run and after the latest one: the card's own diff | git tree id |
+| `review`, `review_p`, `review_on` | roster (gate) | the review type the gate chose, the probability a review is needed, why | `judgment`, `0.99`, `schema` |
 
-Template [templates/card.md](../templates/card.md) có sẵn các trường lead ghi; các trường tuỳ chọn và trường của
-roster nằm trong comment của frontmatter (xem ở bản thô, bảng render của GitHub không hiện comment).
-- Các mục: Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions.
-- Kết quả đọc từ Result và Blockers của card, không đọc từ câu trả lời của worker.
-- `role: human`: bước chỉ bạn làm được (tài khoản, key, lệnh chạm cloud). roster không chạy nó; phiên
-  chính giao các bước cho bạn và đánh `done` khi bạn báo.
-- Card tester `done` khi đã tính xong gate, PASS hay FAIL; `roster status` hiện `gate FAIL`, và
-  `roster run` trả exit 1 khi FAIL.
-- Chạy lại card tester đã `done` (ví dụ final check sau khi có card sửa code mới): roster ghi vào card
-  mục `## Recheck — changed since the last check` liệt kê các card dev xong sau lúc lần kiểm trước bắt đầu (kể cả card xong trong lúc nó chạy). Tester
-  chỉ chạy lại những gì các card đó chạm tới cùng các kiểm rẻ trên toàn bộ thay đổi (typecheck, phạm vi
-  file), phần còn lại giữ kết quả lần trước.
+The template [templates/card.md](../templates/card.md) has the fields the lead writes; the optional fields and
+roster's fields are in the frontmatter's comment (see the raw file; GitHub's rendered table does not show
+comments).
+- Sections: Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions.
+- The result is read from the card's Result and Blockers, not from the worker's reply.
+- `role: human`: a step only you can do (accounts, keys, commands that touch the cloud). roster does not run
+  it; the main session hands you the steps and marks it `done` when you report back.
+- A tester card is `done` once the gate is worked out, PASS or FAIL; `roster status` shows `gate FAIL`, and
+  `roster run` exits 1 on FAIL.
+- Running a `done` tester card again (for example a final check after a new code-fix card): roster writes to
+  the card a `## Recheck — changed since the last check` section listing the dev cards finished after the last
+  check started (including cards finished while it ran). The tester reruns only what those cards touched plus
+  the cheap checks over the whole change (typecheck, file scope), and keeps the last result for the rest.
 
-## roster tự lo những gì code làm được
+## What roster does itself when code can
 
-- **Trạng thái:** ghi `status`, `attempts`, `updated`, và `worker` (ai chạy card: `engine/provider/model:effort`, là ghế đã trả lời nếu có fallback) và `last_run` (lượt vừa chạy tốn gì, đọc được không cần lệnh: `3m48s · $0.46 · claude week <1%` hay `9m12s · agy 5h −4% week −1%`); card mà worker bỏ dở thì đánh `failed`. Worker
-  xoá hay cắt cụt mục có sẵn trong card (thường do script ghi Result khớp nhầm chỗ Goal trích tên
-  heading) thì roster đặt lại mục đó từ card lúc lượt chạy bắt đầu, kèm dòng `roster: put back …`; chỉ
-  khi mất hẳn `## Result` thì card `failed`.
-- **Diff riêng của card:**
-  - Card dev chụp cây thư mục làm việc trước lần chạy đầu và sau lần chạy mới nhất (`base_tree`,
-    `head_tree`), dựng bằng index tạm, không đụng index thật hay HEAD.
-  - Gate và reviewer dùng `git diff <base_tree> <head_tree> -- <owns>`, nên card sau không bị tính cả
-    thay đổi card trước để lại ở cùng đường dẫn.
-  - Ở thư mục chứa nhiều repo, mỗi repo mà `owns` nằm trong có một cặp, ghi dạng `<repo>=<tree id>`.
-- **Giới hạn vòng:** lần chạy đầu cộng tối đa 2 vòng sửa; lần thứ 4 bị từ chối (exit 3). Card lead
-  cũng vậy: critique vẫn `revise` sau 2 vòng lead sửa thì `roster run lead` bị từ chối, phiên chính
-  hỏi bạn (tách plan, chấp nhận phát hiện, hay bỏ critique). Không tính:
-  - lần chạy dừng `blocked` để hỏi (lần sau giữ nguyên hạng);
-  - lần chạy làm xong việc rồi dừng chỉ để chờ CI (`STATUS: blocked — waiting on …`): tính như
-    `done`, chạy lại để đọc kết quả CI thì không tính;
-  - chạy lại card đã `done` khi chưa review nào đòi sửa (kiểm lại, nhận câu trả lời cho câu hỏi của nó,
-    card tester kiểm lại sau Gate FAIL).
-- **Câu hỏi của lead:** quyết định nào là của bạn thì lead ghi thành dòng `- Q<n>: … — recommended: …`
-  trong Blockers / Questions của card lead; đáp án làm đổi bộ card thì lead chưa viết card dev mà dừng
-  `blocked`. Phiên chính hỏi bạn từng vòng rồi ghi `- A<n>: …` bên dưới. Còn `Q<n>` chưa có `A<n>` thì
-  `roster run` từ chối mọi card dev và tester của run (exit 2), kể cả khi có `--skip-plan-review`
-  ([ADR 0004](adr/0004-lead-questions-hold-the-plan.md)).
-- **Kiểm plan trước critique:** thứ tự `after:` (hai card chồng `owns`, final check, vòng lặp) và chữ
-  của từng card (thiếu Goal/DoD, DoD grep cả `git diff`, `plan_rules` của project, chép lại
-  `## Definitions`) vào card critique thành finding ([workers](workers.md)).
-- **Kiểm sau lượt chạy của card dev:** `limits`, `checks` của project, script và thư mục bằng chứng;
-  lỗi ghi vào `## Over the project's limits`, đúng worker sửa một lần, không tính vòng sửa.
-- **Vòng sửa:** review mới nhất yêu cầu sửa thì roster chép phát hiện vào card thành mục
-  `## Fix round N — review findings` rồi nâng một hạng.
-  - Card `done` kèm câu hỏi mà câu trả lời thêm việc: phiên chính ghi câu trả lời vào card và chạy lại
-    trước khi review, không nhờ reviewer đòi phần đó (sẽ thành vòng sửa, nâng hạng).
-- **Việc làm ngoài roster:** `roster done <card> "…"` ghi vào `## Done outside roster` (khi nào, ở
-  PR/commit nào, đã kiểm gì; `--review` thêm dòng `- review: …`) và đặt `done`, không đổi `attempts`.
-  Card đã `done` nhờ chính lần chạy của nó thì bị từ chối (sửa nhỏ sau đó là `roster fixed`).
-- **Card chưa chạy mà đường dẫn đã đổi:** commit sau `updated` của card chạm `owns` (ở HEAD, hoặc ở
-  `origin/HEAD`/`main`/`master` mà checkout của card chưa có) và file trong `owns` sửa chưa commit sau
-  thời điểm đó: `roster status` hiện `owns changed since written`; lần chạy đầu ghi chúng vào mục
-  `## Changed since this card was written` để worker đối chiếu Goal, làm phần còn thiếu hoặc dừng
-  `blocked`.
-- **Log và chi phí:** mọi lần chạy ghi nối vào `logs/<id>.log`; `roster status` cộng thời gian và chi
-  phí của tất cả, `roster stats` đọc sổ sự kiện chung của máy; `roster retro <run>` nhìn lại một run,
-  `roster followup <run>` gom P2 còn lại thành một card (card đó mang `sandbox: false` và `uses` của
-  các card dev sở hữu file nó sửa, vì check của chúng cũng là check của nó).
+- **Status:** writes `status`, `attempts`, `updated`, and `worker` (who ran the card:
+  `engine/provider/model:effort`, the seat that answered if there was a fallback) and `last_run` (what the run
+  just cost, readable without a command: `3m48s · $0.46 · claude week <1%` or `9m12s · agy 5h −4% week −1%`);
+  a card the worker abandoned is marked `failed`. If a worker deletes or truncates an existing section of the
+  card (usually a script writing Result matched the wrong place, where Goal quotes the heading name), roster
+  restores that section from the card as it was when the run started, with a `roster: put back …` line; only
+  when `## Result` is gone entirely is the card `failed`.
+- **The card's own diff:**
+  - A dev card snapshots the working tree before the first run and after the latest run (`base_tree`,
+    `head_tree`), built with a temporary index, without touching the real index or HEAD.
+  - The gate and the reviewer use `git diff <base_tree> <head_tree> -- <owns>`, so a later card is not charged
+    with changes an earlier card left at the same path.
+  - In a folder holding several repos, each repo that `owns` falls in has a pair, written as
+    `<repo>=<tree id>`.
+- **Round limit:** the first run plus at most 2 fix rounds; the 4th is refused (exit 3). A lead card is the
+  same: if the critique is still `revise` after 2 lead fix rounds, `roster run lead` is refused, and the main
+  session asks you (split the plan, accept the findings, or drop the critique). Not counted:
+  - a run that stops `blocked` to ask (the next run keeps the same tier);
+  - a run that finishes the work and stops only to wait for CI (`STATUS: blocked — waiting on …`): counts as
+    `done`, and running again to read the CI result does not count;
+  - running a `done` card again when no review has asked for fixes (rechecking, taking the answer to its
+    question, a tester card rechecking after Gate FAIL).
+- **The lead's questions:** a decision that is yours the lead writes as a `- Q<n>: … — recommended: …` line in
+  the lead card's Blockers / Questions; if an answer would change the set of cards, the lead does not write
+  dev cards yet but stops `blocked`. The main session asks you round by round and writes `- A<n>: …` below.
+  While a `Q<n>` has no `A<n>`, `roster run` refuses every dev and tester card of the run (exit 2), even with
+  `--skip-plan-review` ([ADR 0004](adr/0004-lead-questions-hold-the-plan.md)).
+- **Plan check before the critique:** the `after:` order (two cards with overlapping `owns`, the final check,
+  cycles) and the wording of each card (missing Goal/DoD, a DoD that greps the whole `git diff`, the project's
+  `plan_rules`, restating `## Definitions`) go into the critique card as findings ([workers](workers.md)).
+- **Checks after a dev card's run:** `limits`, the project's `checks`, scripts and the evidence folder;
+  failures are written to `## Over the project's limits`, the same worker fixes them once, not counted as a
+  fix round.
+- **Fix round:** when the latest review asks for fixes, roster copies the findings into the card as a
+  `## Fix round N — review findings` section and raises the tier by one.
+  - A `done` card with a question whose answer adds work: the main session writes the answer into the card and
+    runs it again before the review, instead of having the reviewer ask for that part (that would become a fix
+    round and raise the tier).
+- **Work done outside roster:** `roster done <card> "…"` writes to `## Done outside roster` (when, in which
+  PR/commit, what was checked; `--review` adds a `- review: …` line) and sets `done`, without changing
+  `attempts`. A card already `done` through its own run is refused (a small fix after that is `roster fixed`).
+- **A card not yet run whose paths have changed:** commits after the card's `updated` that touch `owns` (at
+  HEAD, or at `origin/HEAD`/`main`/`master` that the card's checkout does not have yet) and uncommitted
+  changes to files in `owns` after that time: `roster status` shows `owns changed since written`; the first
+  run writes them into a `## Changed since this card was written` section so the worker checks them against
+  the Goal, does what is still missing or stops `blocked`.
+- **Logs and cost:** every run is appended to `logs/<id>.log`; `roster status` adds up the time and cost of
+  all of them, `roster stats` reads the machine's shared event ledger; `roster retro <run>` looks back on a
+  run, `roster followup <run>` gathers the remaining P2s into one card (that card carries `sandbox: false` and
+  the `uses` of the dev cards that own the files it changes, since their checks are its checks too).

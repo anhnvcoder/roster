@@ -1,131 +1,140 @@
-# Worker và chạy song song
+# Workers and running in parallel
 
-## Chạy song song
+## Running in parallel
 
-Mỗi `roster run` / `roster review` là một tiến trình, nên phiên chính chạy được nhiều lệnh nền cùng
-lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của nó nằm trong `.roster/active/`.
+Each `roster run` / `roster review` is one process, so the main session can run several background
+commands at once, like calling subagents (at most 3). While it runs, the card and its `owns` sit in
+`.roster/active/`.
 
-- Card có `owns` trùng card đang chạy (hoặc chính nó đang chạy) bị từ chối trước khi bắt đầu (exit 2,
-  "not started").
-- Một dòng `- ` của `owns` chứa nhiều đường dẫn (cách nhau bằng dấu cách) bị từ chối trước khi bắt đầu
-  (exit 2): mỗi đường dẫn một dòng `- `, không thì card không sở hữu đường dẫn nào và fail ở bước kiểm `owns`.
-- Khi kiểm `owns`, thay đổi nằm trong `owns` của card chạy cùng lúc được tính là của card đó.
-- Thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt, trừ khi worker (claude, codex hay agy,
-  đọc từ luồng output của nó) của một card chạy cùng lúc đã gọi tool sửa đúng file đó còn worker của card này không nhắc tới: khi đó
-  chỉ card kia bị bắt ("changed by a card alongside, not by this worker").
-- Card dùng chung thứ ngoài file (database, port, dev server, render nặng) phải được lead xếp nối nhau
-  bằng `after:` trong danh sách Result của card lead (card không có trường `after:`), hoặc khai qua
-  `uses` ([cấu hình](config.md#tài-nguyên-dùng-chung)).
-- Card chạy khi card trong `after:` của nó (dòng Result của lead) chưa `done`: roster vẫn chạy nhưng in
-  `# warning: ... runs after ...` (main session có thể cố ý chạy sớm khi card kia blocked ở câu hỏi
-  không đụng tới card này). Card `<n>-final-check` bắt đầu khi một card dev của run đang chạy (card sửa
-  viết thêm sau plan không có dòng Result nên `after:` không giữ được) cũng in `# warning:`: thay đổi
-  của card kia không nằm trong cái final check thấy.
-- Hai card chỉ được sửa chung một file (ví dụ `go.mod`) khi chạy nối nhau. roster tự kiểm thứ tự này
-  trong danh sách Result của lead, không cần model: hai card có `owns` chồng nhau mà không có đường
-  `after:` nối chúng, hoặc card `<n>-final-check` không chạy sau mọi card dev, được đưa vào card
-  critique của plan thành P1 và in `# warning:` khi một trong hai card chạy. Card viết thêm sau plan
-  (follow-up, fix) không có dòng trong Result nên không bị kiểm. Cùng lượt đó roster kiểm chữ của từng
-  card: thiếu `## Goal` hay `## Definition of Done`, DoD grep cả `git diff` mà không lọc `^+`, dòng DoD
-  khớp `plan_rules` của project, và card chép lại dòng trong `## Definitions` của lead. Cùng lượt, roster đối chiếu `owns` với cây file: card sửa một file mà không nhận test của chính
-  file đó (`x.test.ts`, `test_x.py`, `x_test.go`…, cùng ngôn ngữ, cùng khu vực trong cây) mà không card
-  nào nhận, hay nhận một file không tồn tại trong khi repo có file cùng tên ở chỗ khác (sai thư mục).
-- File sinh ra trong lúc chạy (cache, log, coverage) phải nằm trong `.gitignore`.
+- A card whose `owns` overlaps a running card (or that is itself running) is refused before it starts
+  (exit 2, "not started").
+- A `- ` line of `owns` holding several paths (separated by spaces) is refused before it starts
+  (exit 2): one `- ` line per path, otherwise the card owns no path and fails the `owns` check.
+- In the `owns` check, a change inside the `owns` of a card running at the same time counts as that
+  card's.
+- A change outside the `owns` of every card is caught on every running card, unless the worker (claude, codex or agy,
+  read from its output stream) of a card running at the same time called an edit tool on that very file and this card's worker never mentioned it: then
+  only the other card is caught ("changed by a card alongside, not by this worker").
+- Cards that share something other than files (a database, a port, a dev server, a heavy render) must be
+  put in sequence by the lead with `after:` in the lead card's Result list (cards have no `after:` field),
+  or declared through `uses` ([config](config.md#shared-resources)).
+- A card run while a card in its `after:` (the lead's Result line) is not yet `done`: roster still runs it
+  but prints `# warning: ... runs after ...` (the main session may run it early on purpose when the other
+  card is blocked on a question that does not touch this one). A `<n>-final-check` card that starts while
+  a dev card of the run is running (a fix card written after the plan has no Result line, so `after:`
+  cannot hold it) also prints `# warning:`: the other card's changes are not in what the final check sees.
+- Two cards may edit the same file (for example `go.mod`) only when they run one after the other. roster
+  checks this order itself in the lead's Result list, without a model: two cards whose `owns` overlap
+  with no `after:` path linking them, or a `<n>-final-check` card that does not run after every dev card,
+  go into the plan's critique card as a P1 and print `# warning:` when either card runs. Cards written
+  after the plan (follow-up, fix) have no line in Result, so they are not checked. In the same pass
+  roster checks the text of each card: a missing `## Goal` or `## Definition of Done`, a DoD that greps
+  the whole `git diff` without filtering `^+`, a DoD line matching the project's `plan_rules`, and a card
+  that copies a line of the lead's `## Definitions`. In the same pass, roster checks `owns` against the
+  file tree: a card that edits a file without taking that file's own test (`x.test.ts`, `test_x.py`,
+  `x_test.go`…, same language, same area of the tree) when no card takes it, or that takes a file that
+  does not exist while the repo has a file of the same name elsewhere (wrong folder).
+- Files produced during the run (cache, logs, coverage) must be in `.gitignore`.
 
-## Worker được làm gì
+## What workers may do
 
 ### claude
 
-- `bypassPermissions` (không có người duyệt), nhưng luôn bị chặn:
+- `bypassPermissions` (no one to approve), but always blocked:
   - `git commit/push/reset/rebase`;
-  - mọi lệnh đụng index hay working tree (`git add/stash/checkout/switch/restore/rm/clean`);
+  - every command that touches the index or working tree (`git add/stash/checkout/switch/restore/rm/clean`);
   - `pkill`/`killall`.
-- Chạy trong sandbox của Claude Code, trừ khi project, profile, vai hoặc card ghi `sandbox: false`:
-  - lệnh shell chỉ ghi được trong project và thư mục tạm, vẫn tới được database trên localhost;
-  - sandbox chỉ áp cho lệnh shell, không áp cho công cụ sửa file;
-  - toolchain cần ghi cache ngoài project hoặc kiểm chứng chỉ TLS của macOS thì không chạy được (Go báo
-    `operation not permitted` ở `~/Library/Caches/go-build` và lỗi x509 khi tải module, thử ngày
-    2026-10-11): project kiểu đó đặt `"sandbox": false` trong `.roster.json`;
-  - card mở server lắng nghe port, chạy trình duyệt (Playwright) hay bundler build cũng cần
-    `sandbox: false` trên card; card review của nó cũng chạy ngoài sandbox để chạy lại được các
-    check đó (reviewer vẫn không sở hữu đường dẫn nào).
+- Runs in Claude Code's sandbox, unless the project, profile, role or card says `sandbox: false`:
+  - shell commands can write only inside the project and the temp folder, and still reach databases on localhost;
+  - the sandbox applies only to shell commands, not to the file edit tools;
+  - toolchains that need to write a cache outside the project or check TLS certificates through macOS do
+    not work (Go reports `operation not permitted` on `~/Library/Caches/go-build` and an x509 error when
+    downloading modules, tried on 2026-10-11): such a project sets `"sandbox": false` in `.roster.json`;
+  - a card that starts a server listening on a port, runs a browser (Playwright) or a bundler build also
+    needs `sandbox: false` on the card; its review card also runs outside the sandbox so it can rerun
+    those checks (the reviewer still owns no path).
 
-### codex và pi
+### codex and pi
 
-- **codex:** không có danh sách chặn, luật ghi trong prompt. Với sandbox thì `-s workspace-write` có
-  mạng; không thì theo `~/.codex/config.toml`. Codex chỉ tự nạp `AGENTS.md`: project chỉ có
-  `CLAUDE.md` thì prompt của worker codex có thêm một dòng bảo đọc `CLAUDE.md` trước khi làm. Luật
-  chung của bạn tới codex qua `~/.codex/AGENTS.md`.
-- **pi:** không có sandbox; `doctor` và `--dry-run` có cảnh báo.
+- **codex:** no block list; the rules are in the prompt. With the sandbox, `-s workspace-write` has
+  network; without it, `~/.codex/config.toml` decides. Codex loads only `AGENTS.md` on its own: when a
+  project has only `CLAUDE.md`, the codex worker's prompt gets one extra line telling it to read
+  `CLAUDE.md` before working. Your global rules reach codex through `~/.codex/AGENTS.md`.
+- **pi:** no sandbox; `doctor` and `--dry-run` warn about it.
 
-## roster kiểm gì sau mỗi lần chạy (mọi engine)
+## What roster checks after each run (every engine)
 
-- **File sửa ngoài `owns`** (kể cả file bị ignore như `.env`) → card `failed`, với các ngoại lệ:
-  - file bị ignore mà công cụ build ghi lại (`*.tsbuildinfo`, `.terraform.lock.hcl` của module, cache)
-    chỉ được ghi chú, không fail; riêng file dotenv (`.env*`) vẫn fail, trừ khi card là lead, advisor
-    hay reviewer (chỉ ghi card; card nó viết hay nhắc `.env`): khi đó ghi chú để phiên chính xem ai sửa;
-  - đường dẫn trong `shared` của `.roster.json` (phiên khác hay bạn cũng sửa) chỉ tính cho worker khi
-    chính lệnh của nó nhắc tới.
-  - reviewer và advisor chỉ đọc: file đổi trong lúc chúng chạy chỉ tính cho chúng khi lệnh của chúng
-    nhắc tới file đó; còn lại ghi `changed meanwhile, not by this read-only worker`.
-  - file nằm trong thư mục bị ignore lúc card bắt đầu, ghi từ trước lúc đó, giờ hiện ra vì luật ignore
-    đổi (card sửa `.gitignore`) thì không tính là đổi.
-- **Card bị worker cắt mất mục** (script ghi Result từ chỗ đầu tiên gặp chữ `## Result`, mà Goal
-  hay Read first có trích): roster đặt lại các mục bị mất hay bị cắt cụt từ card lúc lượt chạy bắt
-  đầu, giữ Result và Blockers của worker, ghi dòng `roster: put back …`; chỉ fail khi mất hẳn Result.
-- **HEAD bị đổi** bởi một lệnh git commit/reset/rebase/checkout/… của worker → card `failed`.
-  - HEAD đổi mà worker không chạy lệnh nào như vậy (phiên chính commit card khác trong lúc card chạy)
-    thì ghi `HEAD moved meanwhile, not by this worker`, card không fail.
-  - Lệnh git chạy ở thư mục ngoài repo (bản clone trong `/tmp`) hay `git checkout` không kèm tên nhánh
-    thì không tính.
-- **Thư mục chứa nhiều repo cạnh nhau** thì kiểm từng repo. Ở đó các ticket và phiên khác làm song
-  song, nên ở repo mà card không sở hữu đường dẫn nào:
-  - file đổi chỉ tính cho worker khi chính lệnh hoặc lần sửa của worker nhắc tới nó (với claude chỉ đọc
-    input của tool, không đọc output; lệnh chỉ đọc như Read/Grep, `cat`, `stat`, `git diff`, `sed`
-    không `-i` không tính; lệnh chạy sau lần sửa cuối của file cũng không tính), còn lại ghi
-    `changed meanwhile … not by this worker`;
-  - HEAD đổi chỉ tính khi lệnh của worker vừa đổi history vừa nhắc tới repo đó;
-  - worktree bị xoá trong lúc card chạy thì ghi `removed meanwhile`; chỉ fail khi đó là repo card sở
-    hữu đường dẫn hoặc lệnh của worker xoá nó.
-- **Commit của người khác vào chính file card sở hữu** (bạn `pull`, phiên chính commit) trong lúc card
-  chạy: card không fail, nhưng diff của card (base_tree → head_tree) lẫn thay đổi đó. roster ghi mục
-  `## Upstream changes` vào card (repo, hai HEAD, các file) và dặn reviewer bỏ phần đó ra. Trước khi
-  chạy, `roster run` cảnh báo khi repo đang dở merge/rebase/cherry-pick hoặc thua upstream (theo lần
-  fetch gần nhất). Quy định cho phiên chính: chỉ `pull`/`merge`/`rebase` giữa các card.
-- **Giới hạn, check của project, bằng chứng** (card dev `done`): phần card thêm vượt `limits`, một
-  `checks` của project fail, dòng card thêm có id card của run hay chữ roster (trừ thư mục `.roster/`
-  trong danh sách ignore; không kiểm ở chính repo roster), script trong `evidence/<card>/` không dừng
-  ở lỗi đầu tiên, hay thư mục bằng chứng card sở hữu còn trống → roster ghi danh sách vào mục `## Over the project's limits` và cho
-  đúng worker đó chạy thêm một lần chỉ để sửa (không tính vòng sửa); còn lại thì để review
-  ([cấu hình](config.md#check-của-project), [ADR-0001](adr/0001-code-checks-before-model-review.md)).
-- **Báo nhầm:** phiên chính xác nhận không phải lỗi của worker (bạn tự sửa file đó, một phiên khác) thì
-  `roster accept <card> "<lý do>"` trả card về trạng thái worker đã báo; lần dừng `blocked` khi đó không
-  tính là vòng sửa.
+- **Files edited outside `owns`** (ignored files such as `.env` included) → card `failed`, with these exceptions:
+  - ignored files that build tools rewrite (`*.tsbuildinfo`, a module's `.terraform.lock.hcl`, caches)
+    get only a note, not a failure; dotenv files (`.env*`) still fail, unless the card is a lead, advisor
+    or reviewer (which only writes cards; the card it writes or mentions `.env`): then it gets a note so
+    the main session can see who edited it;
+  - paths in `shared` of `.roster.json` (that another session or you also edit) count against the worker
+    only when its own command mentions them.
+  - reviewers and advisors only read: a file changed while they run counts against them only when their
+    command mentions that file; otherwise it is logged as `changed meanwhile, not by this read-only worker`.
+  - a file inside a folder that was ignored when the card started, written before that, that now shows
+    up because the ignore rules changed (the card edits `.gitignore`) does not count as changed.
+- **A card whose sections the worker cut off** (a script writes Result from the first place it finds the
+  text `## Result`, while Goal or Read first quotes it): roster puts back the lost or truncated sections
+  from the card as it was when the run started, keeps the worker's Result and Blockers, and writes a
+  `roster: put back …` line; it fails only when Result is lost entirely.
+- **HEAD changed** by a worker's git commit/reset/rebase/checkout/… command → card `failed`.
+  - HEAD changed without the worker running such a command (the main session commits another card while
+    this card runs) is logged as `HEAD moved meanwhile, not by this worker`, and the card does not fail.
+  - A git command run in a folder outside the repo (a clone in `/tmp`) or a `git checkout` without a
+    branch name does not count.
+- **A folder holding several repos side by side** is checked repo by repo. Other tickets and sessions work
+  there in parallel, so in a repo where the card owns no path:
+  - a changed file counts against the worker only when the worker's own command or edit mentions it (for
+    claude only the tool input is read, not the output; read-only commands such as Read/Grep, `cat`,
+    `stat`, `git diff`, `sed` without `-i` do not count; a command run after the file's last edit does not
+    count either), otherwise it is logged as `changed meanwhile … not by this worker`;
+  - a HEAD change counts only when the worker's command both changes history and mentions that repo;
+  - a worktree removed while the card runs is logged as `removed meanwhile`; it fails only when the card
+    owns paths in that repo or the worker's command removed it.
+- **Someone else's commit to a file the card owns** (you `pull`, the main session commits) while the card
+  runs: the card does not fail, but the card's diff (base_tree → head_tree) mixes in that change. roster
+  writes a `## Upstream changes` section into the card (the repo, the two HEADs, the files) and tells the
+  reviewer to leave that part out. Before running, `roster run` warns when the repo is in the middle of a
+  merge/rebase/cherry-pick or behind upstream (as of the last fetch). Rule for the main session: only
+  `pull`/`merge`/`rebase` between cards.
+- **Limits, project checks, evidence** (a dev card `done`): the card's additions exceed `limits`, a
+  project `checks` entry fails, a line the card adds holds a card id of the run or the word roster (except
+  the `.roster/` folder in the ignore list; not checked in the roster repo itself), a script in
+  `evidence/<card>/` does not stop at the first error, or an evidence folder the card owns is still empty
+  → roster writes the list into a `## Over the project's limits` section and has that same worker run once
+  more only to fix it (not counted as a fix round); everything else is left to review
+  ([config](config.md#project-checks), [ADR-0001](adr/0001-code-checks-before-model-review.md)).
+- **False alarm:** when the main session confirms it is not the worker's fault (you edited that file
+  yourself, another session), `roster accept <card> "<reason>"` returns the card to the status the worker
+  reported; the `blocked` stop in that case does not count as a fix round.
 
-## Khi lần chạy không trọn
+## When a run does not finish
 
-- **Bị dừng từ bên ngoài** (giết tiến trình, máy treo) hoặc engine không làm được (phiên đăng nhập hết
-  hạn, hết quota, API lỗi, phiên claude, codex hay agy bị cắt giữa chừng: luồng output dừng mà không có dòng kết quả,
-  dù mã thoát là 0; sau khi đã thử hết fallback): card còn `doing`, `roster status` ghi
-  "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa. Máy mất
-  mạng (`offline`: không tới được API) thì dừng ngay, không thử fallback, vì model nào cũng cần cùng
-  mạng đó.
-- **Worker không chịu thoát:** card đã xong mà tiến trình còn chạy quá 2 phút (thường do một lệnh con
-  treo) thì roster dừng nó cùng mọi thứ nó khởi động; tóm tắt ghi `stopped`. Ctrl-C cũng dừng worker.
-- **Mac không ngủ giữa chừng:** trên macOS, roster giữ máy thức (`caffeinate -i -s`; `-s` chỉ có tác
-  dụng khi cắm sạc) trong lúc worker chạy. Gập máy thì vẫn ngủ. Máy chạy pin hay bật Low Power Mode thì
-  `roster run`/`review` in `# warning: this Mac is …` trước khi chạy: build, diễn tập, số đo chậm vài
-  lần và có thể fail chỉ vì thế.
+- **Stopped from outside** (process killed, machine hung) or the engine could not work (login session
+  expired, out of quota, API error, a claude, codex or agy session cut off mid-way: the output stream stops without a result line,
+  even with exit code 0; after every fallback was tried): the card stays `doing`, and `roster status` says
+  "not running: its last run was cut off". Running it again keeps its rank and does not count as a fix
+  round. When the machine loses network (`offline`: the API cannot be reached) it stops at once without
+  trying fallbacks, since every model needs that same network.
+- **A worker that will not exit:** when the card is done but the process still runs after 2 minutes
+  (usually a hung child command), roster stops it and everything it started; the summary says `stopped`.
+  Ctrl-C also stops the worker.
+- **The Mac does not sleep mid-run:** on macOS, roster keeps the machine awake (`caffeinate -i -s`; `-s`
+  only works on mains power) while a worker runs. Closing the lid still sleeps it. When the machine runs on
+  battery or has Low Power Mode on, `roster run`/`review` prints `# warning: this Mac is …` before running:
+  builds, rehearsals and measurements run several times slower and may fail for that reason alone.
 
-## Ranh giới
+## Boundaries
 
-- **Worker không gọi worker:** worker đọc `CLAUDE.md`/`CLAUDE.local.md` (codex: `AGENTS.override.md`)
-  của project. Worker claude không nạp `session.md` dù `CLAUDE.local.md` import nó (roster truyền
-  `claudeMdExcludes`); codex chỉ thấy một dòng trỏ tới nó. roster đánh dấu tiến trình worker
-  (`ROSTER_WORKER`) và từ chối `roster run`/`review` gọi từ bên trong; đầu `session.md` cũng dặn worker
-  bỏ qua file đó.
-- **Luật của project thắng:** worker coi CLAUDE.md, AGENTS.md và các file luật chúng trỏ tới là chỉ thị
-  cao hơn prompt vai, và dừng `blocked` nếu card đòi điều luật cấm.
-- **Ngân sách:** provider có thể đặt `max_budget_usd` cho một lượt; hiện không đặt, vì cắt ngang lúc
-  đang chạy tốn hơn là tiết kiệm. Trần cho cả run là `budget` trong `run.json`: roster kiểm trước mỗi
-  lượt, không cắt lượt đang chạy ([ADR-0003](adr/0003-run-budget.md)).
+- **Workers do not call workers:** a worker reads the project's `CLAUDE.md`/`CLAUDE.local.md` (codex:
+  `AGENTS.override.md`). A claude worker does not load `session.md` even when `CLAUDE.local.md` imports it
+  (roster passes `claudeMdExcludes`); codex sees only one line pointing to it. roster marks worker
+  processes (`ROSTER_WORKER`) and refuses `roster run`/`review` called from inside one; the top of
+  `session.md` also tells workers to skip that file.
+- **The project's rules win:** a worker treats CLAUDE.md, AGENTS.md and the rule files they point to as
+  instructions above the role prompt, and stops `blocked` if the card asks for something the rules forbid.
+- **Budget:** a provider can set `max_budget_usd` for one turn; it is not set now, because cutting off a
+  turn mid-run costs more than it saves. The cap for a whole run is `budget` in `run.json`: roster checks
+  it before each turn and does not cut a running turn ([ADR-0003](adr/0003-run-budget.md)).

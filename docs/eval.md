@@ -1,48 +1,55 @@
-# Eval và thống kê
+# Eval and statistics
 
 ## Eval
 
-- `evals/<role>/<case>/`: repo `seed/`, `card.md` và `grade.py` mà worker không thấy.
-  - Mỗi lượt chạy trên bản sao mới của seed, qua đúng runner như `run`, không dự phòng, nên điểm thuộc
-    về model được gọi.
-  - So sánh: `roster eval reviewer --model fable --trials 3` rồi `--model opus`.
-- `evals/gate/` và `evals/staffing/`: diff và card có nhãn để đo Jev. Project thêm ca thật của mình
-  bằng `roster label` (lưu card như lúc chưa làm, vào `.roster/evals/` của project).
-- Ca có `judge.json` được Jev chấm theo từng lỗi cài sẵn; `roster eval judge` đo chính Jev.
-- Kết quả lưu ở `evals/<…>/results/<ngày>-<model>.json`. Lượt eval không ghi vào sổ sự kiện.
+- `evals/<role>/<case>/`: a `seed/` repo, `card.md` and a `grade.py` the worker does not see.
+  - Each run works on a fresh copy of the seed, through the same runner as `run`, with no fallback, so the score
+    belongs to the model that was called.
+  - Comparing: `roster eval reviewer --model fable --trials 3`, then `--model opus`.
+- `evals/gate/` and `evals/staffing/`: labeled diffs and cards to measure Jev. A project adds its own real cases
+  with `roster label` (it saves the card as it was before the work, into the project's `.roster/evals/`).
+- A case with a `judge.json` is scored by Jev bug by planted bug; `roster eval judge` measures Jev itself.
+- Results are saved in `evals/<…>/results/<date>-<model>.json`. Eval runs are not written to the event log.
 
-## Sổ sự kiện và `roster stats`
+## The event log and `roster stats`
 
-- Mỗi lần chạy card, review, critique, final review, mỗi kết quả gate, mỗi `accept`/`fixed`/`done` được ghi một
-  dòng JSON vào `~/.local/state/roster/events.jsonl`, chung cho mọi dự án trên máy. Sổ còn lại khi
-  `.roster/` của dự án mất.
-- `roster stats [--project <root>] [--since YYYY-MM-DD]`: giờ và chi phí theo dự án, theo vai và ghế,
-  review bắt được gì theo loại, gate p so với kết quả review, card dev/tester theo ghế đầu tiên (mỗi
-  profile) và bao nhiêu phải quay lại sửa, số lần roster báo và phiên chính tự sửa.
-- Lượt `blocked` ghi lý do (`why`, dòng STATUS của worker); `roster stats` gom theo loại (chờ việc
-  ngoài, câu hỏi, quyền truy cập, môi trường, phụ thuộc card khác) để biết nên sửa prompt lead hay
-  bổ sung tài nguyên. Chi phí ước lượng từ token: `prices` ([cấu hình](config.md)).
-- `roster lessons` và `roster retro <run>` đọc finding của các card review (theo loại) cộng lần phiên
-  chính sửa tay, để biết lỗi nào lặp lại và nên thành check ([review](review.md#loại-finding-và-roster-lessons)).
-- `roster stats --by run` / `--by week` (cùng `--project`, `--since`): mỗi run hay mỗi tuần một dòng: số card,
-  lượt chạy, giờ, chi phí, % quota agy, và tỉ lệ card được approve ngay review đầu (thước đo chất lượng lần làm đầu).
-- agy không cho chi phí: roster đọc `agy usage` trước và sau mỗi lượt agy, ghi % cửa sổ 5 giờ và tuần đã
-  tốn (`quota` trong sổ, cuối dòng kết quả `agy 5h −3% week −1%`). Quota là của tài khoản: lượt nào có
-  agy khác chạy cùng lúc (card khác, phiên agy của bạn) bị đánh `(shared)`, con số là cận trên; cửa sổ
-  hồi giữa chừng thì không ghi. `roster stats` có bảng "agy quota" theo vai và ghế: trung bình chỉ tính
-  lượt chạy một mình.
-- Claude (gói `claude-sub`) cũng vậy, không gọi thêm gì: roster đọc `rate_limit_event` mà chính Claude Code in
-  trong stream-json của worker (cửa sổ `five_hour`, `seven_day`: % đã dùng và giờ hồi), lấy lần đầu và lần
-  cuối của lượt. Lần đầu đến sau câu trả lời đầu nên phần đó không tính; Claude Code chỉ nêu cửa sổ nó
-  thấy đáng nêu (thường chỉ `seven_day`), và phiên chính cùng gói nên lượt Claude hầu như luôn `(shared)`.
-  Hết quota thì Blockers ghi giờ cửa sổ hồi (`claude left: week 0% full at Thu 10/12 15:00`).
-- Codex (gói ChatGPT) không in hạn mức trong `--json`, nhưng ghi vào file session của chính nó
-  (`$CODEX_HOME/sessions/**/rollout-*-<thread>.jsonl`, sự kiện `token_count`): roster đọc file đó sau lượt
-  chạy, nhận cửa sổ theo `window_minutes` (300 là 5h, 10080 là tuần; gói chỉ có hạn tuần thì chỉ có cột tuần,
-  gói không giới hạn thì không có gì), ghi `quota` và giờ hồi như Claude.
-- So cách mô tả ghế: profile nào có `staffing.choices` riêng thì Jev đọc mô
-  tả đó. `roster eval staffing --profile <p>` chấm nó trên các card có nhãn; chạy thật bằng `run.json`
-  = profile đó rồi so cột "needed a fix round" với `claude-sub` trong `roster stats`. Đo bằng số card
-  phải sửa sau review, không bằng tỉ lệ `done` (worker báo xong chưa phải là đúng).
-- `roster stats --import`: thêm lịch sử có từ trước sổ, đọc từ log và card của dự án đang đứng (verdict
-  review chỉ biết được 2 vòng gần nhất).
+- Each card run, review, critique, final review, each gate result, each `accept`/`fixed`/`done` is written as one
+  JSON line into `~/.local/state/roster/events.jsonl`, shared by every project on the machine. The log stays
+  when the project's `.roster/` is lost.
+- `roster stats [--project <root>] [--since YYYY-MM-DD]`: hours and cost by project, by role and seat,
+  what reviews caught by kind, gate p against the review result, dev/tester cards by first seat (per
+  profile) and how many had to come back for a fix, how many times roster reported and the main session fixed
+  it itself.
+- A `blocked` turn records its reason (`why`, the worker's STATUS line); `roster stats` groups them by kind
+  (waiting on outside work, a question, access, environment, depending on another card) to know whether to fix
+  the lead prompt or add resources. Cost is estimated from tokens: `prices` ([configuration](config.md)).
+- `roster lessons` and `roster retro <run>` read the findings of the review cards (by kind) plus the times the
+  main session fixed by hand, to know which bugs repeat and should become a check
+  ([review](review.md#finding-labels-and-roster-lessons)).
+- `roster stats --by run` / `--by week` (with `--project`, `--since`): one line per run or per week: cards,
+  turns, hours, cost, agy quota %, and the share of cards approved at the first review (the measure of
+  first-attempt quality).
+- agy gives no cost: roster reads `agy usage` before and after each agy turn, and records the % of the 5-hour and
+  weekly windows spent (`quota` in the log, at the end of the result line `agy 5h −3% week −1%`). The quota
+  belongs to the account: a turn while another agy ran at the same time (another card, your own agy session) is
+  marked `(shared)`, and its figure is an upper bound; when a window resets midway nothing is recorded.
+  `roster stats` has an "agy quota" table by role and seat: the average counts only turns that ran alone.
+- Claude (the `claude-sub` plan) works the same way, with no extra call: roster reads the `rate_limit_event`
+  that Claude Code itself prints in the worker's stream-json (windows `five_hour`, `seven_day`: % used and reset
+  time), and takes the first and last of the turn. The first one comes after the first answer, so that part is
+  not counted; Claude Code only reports the windows it sees fit to report (usually only `seven_day`), and the
+  main session is on the same plan, so Claude turns are almost always `(shared)`.
+  When the quota runs out, Blockers records the window's reset time
+  (`claude left: week 0% full at Thu 10/12 15:00`).
+- Codex (the ChatGPT plan) does not print its limits in `--json`, but writes them into its own session file
+  (`$CODEX_HOME/sessions/**/rollout-*-<thread>.jsonl`, `token_count` events): roster reads that file after the
+  turn, tells the windows apart by `window_minutes` (300 is 5h, 10080 is the week; a plan with only a weekly
+  limit has only the week column, an unlimited plan has nothing), and records `quota` and the reset time as
+  for Claude.
+- Comparing seat descriptions: a profile with its own `staffing.choices` has Jev read those
+  descriptions. `roster eval staffing --profile <p>` scores it on the labeled cards; run it for real with
+  `run.json` = that profile, then compare the "needed a fix round" column with `claude-sub` in `roster stats`.
+  Measure by the number of cards that needed a fix after review, not by the `done` rate (a worker reporting
+  done does not mean it is right).
+- `roster stats --import`: adds history from before the log, read from the logs and cards of the current
+  project (review verdicts are known only for the last 2 rounds).

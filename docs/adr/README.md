@@ -1,12 +1,12 @@
-# Quyết định kiến trúc (ADR)
+# Architecture decisions (ADR)
 
-Mỗi quyết định ai đó sau này sẽ hỏi "sao lại thế này" có một file `NNNN-<slug>.md`: Trạng thái, Ngày,
-Bối cảnh, Quyết định, Hệ quả. Không sửa phần Quyết định của một ADR đã chấp nhận: ADR mới thay nó, ADR
-cũ đổi trạng thái thành `Bị thay bởi NNNN`.
+Each decision that someone will later ask "why is it like this?" about has a file `NNNN-<slug>.md`:
+Status, Date, Context, Decision, Consequences. Do not edit the Decision part of an accepted ADR: a new
+ADR replaces it, and the old ADR's status changes to `Superseded by NNNN`.
 
-| Số | Quyết định | Trạng thái |
+| No. | Decision | Status |
 |---|---|---|
-| [0001](0001-code-checks-before-model-review.md) | Kiểm bằng code trước khi tốn một lượt model review | Chấp nhận |
-| [0002](0002-finding-kinds-and-lessons.md) | Finding có loại; lỗi lặp lại qua nhiều run được gom thành bài học | Chấp nhận |
-| [0003](0003-run-budget.md) | Mỗi run có thể có trần chi phí và giờ worker | Chấp nhận |
-| [0004](0004-lead-questions-hold-the-plan.md) | Câu hỏi của lead chưa được trả lời thì giữ mọi card của plan | Chấp nhận |
+| [0001](0001-code-checks-before-model-review.md) | Check with code before spending a model review round | Accepted |
+| [0002](0002-finding-kinds-and-lessons.md) | Findings have a kind; mistakes repeated across runs are grouped into lessons | Accepted |
+| [0003](0003-run-budget.md) | Each run can have a cap on cost and worker hours | Accepted |
+| [0004](0004-lead-questions-hold-the-plan.md) | Unanswered lead questions hold every card of the plan | Accepted |
