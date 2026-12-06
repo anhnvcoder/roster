@@ -2224,6 +2224,8 @@ class FallbackTest(RunnerBase):
         self.assertEqual(code, 1)
         self.assertRegex(card.section(card.read(self.card)[1], "## Blockers / Questions"),
                          r"rate limit or quota \(claude left: week 0% full at .*10/12 \d\d:\d\d\)")
+        self.assertEqual(self.meta()["status"], "doing")  # cut off, as for any engine: same seat, no fix round
+        self.assertIn("may hold this cut-off run's partial change", self.card.read_text())
 
     def test_what_a_claude_run_spent_of_its_subscription_is_read_from_its_output(self):
         from roster import quota
