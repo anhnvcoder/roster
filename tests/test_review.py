@@ -252,6 +252,7 @@ class ReviewCommandTest(RunnerBase):
         code, out, err = self.roster("review", str(self.card), "--another-round")
         self.assertEqual(code, 0, err)
         self.assertEqual(card.read(self.review_card)[0]["attempts"], "4")
+        self.assertIn("one more plan review after 3 rounds asking for changes (--another-round", self.card.read_text())
 
     def test_a_lite_run_waits_for_the_user_after_two_critique_rounds(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))

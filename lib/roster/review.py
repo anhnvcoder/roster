@@ -475,6 +475,9 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
                 f"{rounds} rounds or more{' (lite run)' if cfg.data.get('lite') else ''}; ask the user (split the plan, accept the findings, "
                 f"or one more round with --another-round)")
             return 3
+        if spent and another_round and not dry_run:  # on the plan a person reads: who asked, and when
+            card.add_blocker(dev_path, f"roster: {card.now_utc()} one more plan review after {rounds} rounds "
+                                       f"asking for changes (--another-round: the user's go-ahead)")
         seat = lambda c: ("review", "plan")
         workers = _workers(cfg, meta, "advisor", seat, override, also)
         write, target = (lambda name: plan_card(dev_path, meta, name)), _target(dev_path)
