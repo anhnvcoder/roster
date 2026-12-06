@@ -8,6 +8,18 @@ Mẫu ở `templates/card.md`.
   - NN đếm theo hàng chục theo thứ tự chạy (`10`, `20`, …) để chèn được card sau này (`25-`).
   - Các card cùng bước chạy song song thêm chữ cái (`30a-`, `30b-`).
   - Slug nói card làm gì: `00-plan`, `10-adr`, `30a-gateway-ratelimit`, `80-final-check`, `90-followup`.
+  - Số nói card chạy trước hay sau lần kiểm cuối:
+
+    | Số | Card |
+    |---|---|
+    | `00` | plan của lead |
+    | `01`–`79` | việc chính, theo thứ tự chạy; card thêm lúc 80 chưa chạy cũng chèn vào đây (`65-`, `75a-`) |
+    | `80` | final check, luôn là bước cuối của việc chính |
+    | `81`–`89` | không dùng |
+    | `90`, `91` | follow-up của review: `90-p2-followup` gom P2, `91-final-fixes` sửa P0/P1 của final review |
+    | `92`+ | việc thêm sau khi 80 đã chạy; 80 chạy lại dạng recheck sau đó |
+
+    `roster run` cảnh báo (không chặn) card số 8x, và card dưới 80 viết thêm khi 80 đã chạy xong.
 - Card review là `<id>.review.md`, review cuối là `00-plan.final-review.md`. Dấu `.` xếp sau tên card,
   nên review luôn nằm ngay dưới card của nó.
 - Run cũ dùng kiểu `L-1`, `A-1` hay `<id>-review.md` vẫn chạy bình thường và giữ cách đặt tên đó.

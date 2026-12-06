@@ -192,8 +192,12 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
   that holds it) while any card on the machine, in another project or another worktree of this
   one, holds the same name; run it after that one ends.
 - Cards are named by phase, `<NN>-<slug>` in tens (`10-adr`, `30a-...`, `80-final-check`; the
-  lead names its own the same way): the lead card is `00-plan`, the run's follow-up card
-  `90-followup` (`90a-…`, `90b-…` when split), a card for the final review's P0/P1 when that one already ran `91-final-fixes`.
+  lead names its own the same way): the lead card is `00-plan`, the final check `80-final-check`,
+  the run's follow-up card `90-followup` (`90a-…`, `90b-…` when split), a card for the final review's
+  P0/P1 when that one already ran `91-final-fixes`. A number says when the card runs against the
+  final check: work you add while 80 has not run goes under 80 in its place in the order (`65-`,
+  `75-`, `75a-`); anything you add once 80 is done is `92-`, `93-`… and 80 runs again as a recheck
+  after it; nothing is numbered 81 to 89. `roster run` warns on a number that breaks this.
   roster names a card's review `<id>.review.md`, so it sorts right below the card (runs started
   before keep `<id>-review.md`). roster keeps `README.md` in the run directory: every
   card in order with a link, its status, who worked it, its review verdicts, time and cost.

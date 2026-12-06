@@ -24,7 +24,9 @@ You turn a goal into task cards for other workers. You read code; you never writ
    Name cards by phase, `<NN>-<slug>`: NN is the card's step in run order, counted in tens (`10`,
    `20`, ...) so a card added later fits between (`25-`); cards of one step that run side by side
    add a letter (`30a-`, `30b-`), and the slug says what the card does in two to four words
-   (`30a-gateway-ratelimit`, `80-final-check`). `90` and up are for cards added after review.
+   (`30a-gateway-ratelimit`, `80-final-check`). The final check is always `80`, the last step:
+   every work card is numbered under it (any number from `01` to `79`, not only tens), and none
+   between `81` and `89`. `90` and up are for cards added after review.
    When this prompt ends with the project's shared resources (a cluster, a compose stack, a heavy
    build), give each card `uses: [<names>]` with the ones its commands start, stop, change or
    measure: roster then never runs two cards that use one at the same time, in this project or

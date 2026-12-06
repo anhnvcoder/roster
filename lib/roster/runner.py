@@ -415,6 +415,9 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     early = not_yet(card_path) if role in PLANNED_ROLES else None
     if early:
         out(f"# warning: {early}")
+    numbered = misnumbered(card_path) if role in PLANNED_ROLES else None
+    if numbered:
+        out(f"# warning: {numbered}")
     if role in PLANNED_ROLES:
         for problem in plan_problems(card_path.resolve().parent, pending=True, rules=cfg.data.get("plan_rules")):
             if re.search(rf"(?<![\w-]){re.escape(card_path.stem)}(?![\w-])", problem):
@@ -498,6 +501,27 @@ def plan_seen(critique: Path) -> dict | None:
 
 
 AFTER = re.compile(r"\bafter:\s*(.+?)(?:\s+—|$)")
+
+
+def misnumbered(card_path: Path) -> str | None:
+    """Why a card's number says the wrong thing about when it runs. 80 is the final check, the last
+    step of the work; a number under it is work the final check covers, 9x a follow-up (of a review,
+    or anything written after the final check ran), which the final check checks again. A warning
+    only: the card runs as it is."""
+    found = re.match(r"(\d{2})[a-z]?-", card_path.stem)
+    if not found or card_path.stem.endswith("-final-check"):
+        return None
+    n = int(found.group(1))
+    finals = [p for p in card_path.parent.glob("*-final-check.md")]
+    if 80 < n < 90:
+        return (f"{card_path.stem}: 8x reads as after the final check yet before its follow-ups; number "
+                f"work the final check has not seen yet under 80, a card written after it ran 9x")
+    done = [p.stem for p in finals if card.read(p)[0].get("status") == "done"]
+    if 0 < n < 80 and done and card.read(card_path)[0].get("status") == "todo" and attempts_of(
+            card.read(card_path)[0]) == 0:
+        return (f"{card_path.stem}: {', '.join(done)} already ran, so a card written now is a 9x "
+                f"follow-up (its run then checks it again); under 80 reads as checked")
+    return None
 
 
 def not_yet(card_path: Path) -> str | None:

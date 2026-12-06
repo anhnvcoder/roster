@@ -1156,6 +1156,24 @@ class PlanReviewTest(RunnerBase):
                          "what this check sees")
         self.assertIsNone(runner.not_yet(cards / "92-fix.md"))  # only a final check
 
+    def test_a_number_that_says_the_wrong_thing_about_the_final_check_is_warned(self):
+        cards = self.card.parent
+        final = cards / "80-final-check.md"
+        final.write_text("---\nid: 80-final-check\nrole: tester\nstatus: todo\nowns: []\n---\n")
+        def write(cid, status="todo", attempts=0):
+            path = cards / f"{cid}.md"
+            path.write_text(f"---\nid: {cid}\nrole: dev\nstatus: {status}\nattempts: {attempts}\nowns: []\n---\n")
+            return path
+        self.assertIn("8x reads as after the final check", runner.misnumbered(write("85-stg3-verify")))
+        self.assertIsNone(runner.misnumbered(write("75-stg3-verify")))  # work the check will see
+        self.assertIsNone(runner.misnumbered(write("90-p2-followup")))  # a review's follow-up, any time
+        self.assertIsNone(runner.misnumbered(final))
+        final.write_text(final.read_text().replace("status: todo", "status: done"))
+        self.assertIn("80-final-check already ran, so a card written now is a 9x",
+                      runner.misnumbered(write("78-late-step")))
+        self.assertIsNone(runner.misnumbered(write("60-done-step", "done", 1)))  # worked before the check
+        self.assertIsNone(runner.misnumbered(write("92-english-paths")))
+
     def test_cards_that_own_one_path_with_no_after_between_them_are_a_plan_problem(self):
         self.plan()
         from roster import review
