@@ -46,7 +46,8 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
         return "judgment", "review judgment (tag security)"
     found = []
     if meta.get("review") in LEVELS:
-        low, high = config.section(data, "review").get("borderline", [0.5, 0.5])
+        # a lite run takes the gate's verdict at its own threshold: no borderline band widens it
+        low, high = [1, 0] if data.get("lite") else config.section(data, "review").get("borderline", [0.5, 0.5])
         try:
             p = float(meta.get("review_p", ""))
         except ValueError:

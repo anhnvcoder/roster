@@ -1,16 +1,48 @@
 # Providers, profiles and new models
 
-- A **provider** is a way in: one login or one key.
-- A **profile** is how every seat is staffed through one way in; a profile has the same name as its provider.
+- A **provider** is a way in: one login or one key (`providers` in `roster.json`).
+- A **profile** says who sits in every seat ([seats](seats.md)): engine, provider, model and effort for the
+  lead, each review level and each dev tier. Each shipped plain profile has the same name as the provider
+  it uses; a mix (below) sits the parts of a run on different profiles.
 
-| Provider / profile | Way in | Notes |
+| Provider | Way in | Notes |
 |---|---|---|
-| `claude-sub` | the Claude plan login of `claude` | default |
+| `claude-sub` | the Claude plan login of `claude` | the default profile |
 | `claude-api` | paid Anthropic key in `ANTHROPIC_PAID_KEY` | only when you say so; not `ANTHROPIC_API_KEY`, because `claude -p` would prefer it over the plan |
 | `codex-sub` | the ChatGPT login of `codex` | roster refuses if codex is logged in with an API key, because that key would be billed |
+| `agy` | the Antigravity CLI (`agy`), your Google login | Gemini models; see [agy](#agy) |
 | `openrouter` (provider only) | OpenRouter key, cheap models run through `pi` | `pi` has no sandbox; no profile ships for it, a project can define one |
-| `openrouter-decisions` | the same OpenRouter key, decisions API | only for Jev |
-| `agy` (profile `agy`) | Antigravity CLI (`agy -p`), your login | engine `agy`: roster runs the official CLI itself, no pasting needed (Antigravity terms §6 allow calling the original CLI, headless, from another harness; they forbid taking the token out to use it or turning it into a model proxy). Profile `agy`: lead, advisor and every review seat are Gemini 4 Neon high; dev/tester without a tier: judgment Neon high, pattern Hydrogen high; tier junior Hydrogen medium, mid Hydrogen high, senior, staff and expert Neon high. No fallback between Gemini models: they share one quota. Carbon (`carbon`, up to high only) uses about 3 times the quota of Neon at the same level; use it only when named. Neon and Carbon need the AI Pro plan or higher; Free and AI Plus have only Hydrogen; Argon and Gemini Flash remain only in Enterprise. Do not use Opus/Sonnet in agy: the agy plan's Claude quota runs out after a few minutes of agent work (two Opus cards in parallel ran out in ~75 seconds); for Claude, run through `claude-sub`. Models `neon`, `hydrogen`, `carbon` (`agy models` lists the ids, roster passes effort with `--effort`); effort is only low/medium/high (xhigh/max run high). No cost in the output, only tokens; roster records the % of the 5-hour and weekly quota each run uses ([stats](eval.md#the-event-log-and-roster-stats)). When the quota runs out the card stops at `doing` and Blockers records when each window refills (from `agy usage`; a window counts from the first use after it refills). roster runs agy with `--output-format stream-json`: each step (a command, a file read or written) goes into the log as it happens, `roster watch` shows the current step, and the `owns`/HEAD check reads exactly the commands agy ran. agy reads `AGENTS.md` (not `CLAUDE.md`; roster reminds it in the prompt) and the hooks in `~/.gemini/config/hooks.json` (where your guards go, if any). With `sandbox` on, `--sandbox` is added (it only restricts the terminal) |
+| `openrouter-decisions` | the same OpenRouter key, decisions API | only for [Jev](jev.md) |
+
+Shipped profiles: `claude-sub`, `claude-api`, `codex-sub`, `agy`, and the mix `claude-agy`. Any of them can
+run lite (`"lite": true`: same models, one effort lower, fewer rounds; [lite](lite.md#lite-runs)).
+
+### agy
+
+roster runs the official Antigravity CLI itself (engine `agy`), so there is nothing to paste. The
+Antigravity terms (§6) allow calling the original CLI, headless, from another harness; they forbid taking
+its token out or turning it into a model proxy.
+
+- **Seats of profile `agy`:** lead, advisor and every review on Gemini 4 Neon high. Dev and tester: tier
+  `junior` Hydrogen medium, `mid` Hydrogen high, `senior`, `staff` and `expert` Neon high; without a tier,
+  judgment roles Neon high, pattern roles Hydrogen high.
+- **Models:** `neon`, `hydrogen`, `carbon` (`agy models` lists the ids). Carbon (up to high only) uses about
+  3 times the quota of Neon at the same effort; use it only when named. Neon and Carbon need the AI Pro plan
+  or higher; Free and AI Plus have only Hydrogen. Argon and Gemini Flash remain only in Enterprise.
+- **Effort:** only low, medium or high, passed with `--effort`; a seat asking for xhigh or max runs high.
+- **No fallback between Gemini models:** they share one quota. When the quota runs out the card stays
+  `doing` and its Blockers say when each window refills (from `agy usage`; a window counts from the first
+  use after it refills).
+- **No Claude models through agy:** the agy plan's Claude quota runs out within minutes of agent work. Run
+  Claude through `claude-sub`.
+- **Cost:** agy reports no cost, only tokens; roster records the share of the 5-hour and weekly quota each
+  run uses ([stats](eval.md#the-event-log-and-roster-stats)).
+- **Log:** roster runs agy with `--output-format stream-json`: each step (a command, a file read or
+  written) goes into the log as it happens, `roster watch` shows the current step, and the `owns`/HEAD
+  check reads exactly the commands agy ran.
+- **Rules and guards:** agy reads `AGENTS.md`, not `CLAUDE.md` (roster tells it in the prompt when a
+  project keeps its rules only in `CLAUDE.md`), and the hooks in `~/.gemini/config/hooks.json` (where your
+  guards go, if any). With `sandbox` on, roster adds `--sandbox`, which only restricts the terminal.
 
 ## Mixing profiles
 
@@ -30,8 +62,9 @@ One tier of the work can sit apart: `"tiers.expert": "claude-sub"` puts the hard
 `work` keeps the rest on agy.
 
 Write it in place of a profile name in `.roster.json` or a run's `run.json` (it is named after its parts,
-`codex-sub+agy+codex-sub`), or name it under `profiles` to reuse it. Each part names a plain profile and takes
-its models, efforts and fallbacks; `lite` lowers it like any profile. `roster doctor` shows every seat.
+`codex-sub+agy+codex-sub`), or name it under `profiles` to reuse it. Each part names a plain profile, not
+another mix, and takes its models, efforts and fallbacks; `lite` lowers it like any profile. `roster doctor`
+shows every seat.
 The shipped `claude-agy` is such a mix: `{"plan": "claude-sub", "work": "agy", "tiers.expert": "claude-sub",
 "review": "claude-sub"}`. Claude plans, reviews (the other model family than the code's) and takes the expert
 cards; agy does the volume: junior to staff dev and the tester.
@@ -61,7 +94,9 @@ both Claude and codex:
 }
 ```
 
-A project allowed to use it adds `gw-claude` to its `allow_providers`.
+A project allowed to use it adds `gw-claude` to its `allow_providers`. A `codex_provider` other than
+`openai` must also be declared in `~/.codex/config.toml` (`[model_providers.gw]`); roster does not edit that
+file.
 
 ## Fallback profiles
 
@@ -84,6 +119,7 @@ A project allowed to use it adds `gw-claude` to its `allow_providers`.
 |---|---|---|
 | `claude` | `claude -p` | `claude-sub`, or a provider with `api: anthropic` |
 | `codex` | `codex exec` | a provider with `api: openai` and `codex_provider` (`openai` built in, or declared in `~/.codex/config.toml`) |
+| `agy` | `agy -p` | a provider with `api: agy` |
 | `pi` | `pi -p` | a provider with `pi_provider` |
 | `http` | one API call | a provider with `base_url` and `key_env`; only for `roster ask`, `run` only prints a dry run |
 
@@ -98,8 +134,8 @@ For example Fable 5.5 or Opus 6 is released. Seats refer only to aliases (`fable
 3. `roster eval <role> --model <alias>` against the model in the seat now; `roster eval gate` if Jev changes.
 4. Read the vendor's guidance, then decide the seats. For example if the new Fable is clearly stronger than
    Opus, `staff` or `lead` can move to Fable; review `model_guards` if the new model's filters changed.
-5. A model whose engine reports no price (Codex): add the real price to `prices` in `roster.json` if you want
-   the run's `stats` and `budget` to count money ([config](config.md)).
+5. A model whose engine reports no price (Codex): add the real price to `prices` if you want the run's
+   `stats` and `budget` to count money ([config](config.md#rosterjson-the-projects)).
 6. Commit; `roster doctor` prints the seat table again.
 
 Models are pinned to a specific id (`claude-opus-5-5`, `gpt-6.2-sol`, …), not a self-updating name, so that

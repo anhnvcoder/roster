@@ -1,10 +1,14 @@
 # Workers and running in parallel
 
+A worker is one CLI process (`claude`, `codex`, `agy` or `pi`) that roster starts for one card, with the role's
+prompt and the card, and a clean context. It may change only the paths in the card's `owns`
+([card](cards.md#frontmatter-and-sections)).
+
 ## Running in parallel
 
 Each `roster run` / `roster review` is one process, so the main session can run several background
-commands at once, like calling subagents (at most 3). While it runs, the card and its `owns` sit in
-`.roster/active/`.
+commands at once, like calling subagents (the flow for the main session sets at most 3). While it runs, the
+card and its `owns` sit in `.roster/active/`.
 
 - A card whose `owns` overlaps a running card (or that is itself running) is refused before it starts
   (exit 2, "not started").
@@ -49,18 +53,25 @@ commands at once, like calling subagents (at most 3). While it runs, the card an
   - the sandbox applies only to shell commands, not to the file edit tools;
   - toolchains that need to write a cache outside the project or check TLS certificates through macOS do
     not work (Go reports `operation not permitted` on `~/Library/Caches/go-build` and an x509 error when
-    downloading modules, tried on 2026-10-11): such a project sets `"sandbox": false` in `.roster.json`;
+    downloading modules): such a project sets `"sandbox": false` in `.roster.json`;
   - a card that starts a server listening on a port, runs a browser (Playwright) or a bundler build also
     needs `sandbox: false` on the card; its review card also runs outside the sandbox so it can rerun
     those checks (the reviewer still owns no path).
 
-### codex and pi
+### codex, agy and pi
 
 - **codex:** no block list; the rules are in the prompt. With the sandbox, `-s workspace-write` has
   network; without it, `~/.codex/config.toml` decides. Codex loads only `AGENTS.md` on its own: when a
   project has only `CLAUDE.md`, the codex worker's prompt gets one extra line telling it to read
-  `CLAUDE.md` before working. Your global rules reach codex through `~/.codex/AGENTS.md`.
+  `CLAUDE.md` before working. Codex's own global rules (`~/.codex/AGENTS.md`) apply as usual.
+- **agy:** runs with `--dangerously-skip-permissions`; no block list, the rules are in the prompt. With the
+  sandbox it gets `--sandbox`, which restricts terminal commands only: agy has no write sandbox. It loads
+  `AGENTS.md`, never `CLAUDE.md`, so it gets the same extra line as codex. Its effort goes up to `high`; a
+  seat asking for more gets `high`.
 - **pi:** no sandbox; `doctor` and `--dry-run` warn about it.
+- A worker with no sandbox (any engine with `sandbox: false`, and agy or pi always) does not start while an
+  SSH tunnel or port-forward is listening on the machine: nothing else would stand between it and the
+  server behind the tunnel. Close the tunnel, then run the card again.
 
 ## What roster checks after each run (every engine)
 
@@ -99,13 +110,16 @@ commands at once, like calling subagents (at most 3). While it runs, the card an
   reviewer to leave that part out. Before running, `roster run` warns when the repo is in the middle of a
   merge/rebase/cherry-pick or behind upstream (as of the last fetch). Rule for the main session: only
   `pull`/`merge`/`rebase` between cards.
-- **Limits, project checks, evidence** (a dev card `done`): the card's additions exceed `limits`, a
+- **Limits, project checks, evidence** (a dev card `done`; the evidence folder is `evidence/<card>/`,
+  [card](cards.md#files-of-a-run)): the card's additions exceed `limits`, a
   project `checks` entry fails, a line the card adds holds a card id of the run or the word roster (except
   the `.roster/` folder in the ignore list; not checked in the roster repo itself), a script in
   `evidence/<card>/` does not stop at the first error, or an evidence folder the card owns is still empty
   → roster writes the list into a `## Over the project's limits` section and has that same worker run once
   more only to fix it (not counted as a fix round); everything else is left to review
-  ([config](config.md#project-checks), [ADR-0001](adr/0001-code-checks-before-model-review.md)).
+  ([config](config.md#project-checks), [ADR-0001](adr/0001-code-checks-before-model-review.md)). A fix
+  round is a rerun after a review asked for changes; the first run plus 2 fix rounds is the limit
+  ([card](cards.md#what-roster-does-itself-when-code-can)).
 - **False alarm:** when the main session confirms it is not the worker's fault (you edited that file
   yourself, another session), `roster accept <card> "<reason>"` returns the card to the status the worker
   reported; the `blocked` stop in that case does not count as a fix round.
@@ -128,13 +142,14 @@ commands at once, like calling subagents (at most 3). While it runs, the card an
 
 ## Boundaries
 
-- **Workers do not call workers:** a worker reads the project's `CLAUDE.md`/`CLAUDE.local.md` (codex:
-  `AGENTS.override.md`). A claude worker does not load `session.md` even when `CLAUDE.local.md` imports it
+- **Workers do not call workers:** a worker reads the project's rules: `CLAUDE.md`/`CLAUDE.local.md`
+  (claude), `AGENTS.md` or `AGENTS.override.md` (codex), `AGENTS.md` (agy). A claude worker does not load `session.md` even when `CLAUDE.local.md` imports it
   (roster passes `claudeMdExcludes`); codex sees only one line pointing to it. roster marks worker
   processes (`ROSTER_WORKER`) and refuses `roster run`/`review` called from inside one; the top of
   `session.md` also tells workers to skip that file.
 - **The project's rules win:** a worker treats CLAUDE.md, AGENTS.md and the rule files they point to as
   instructions above the role prompt, and stops `blocked` if the card asks for something the rules forbid.
-- **Budget:** a provider can set `max_budget_usd` for one turn; it is not set now, because cutting off a
-  turn mid-run costs more than it saves. The cap for a whole run is `budget` in `run.json`: roster checks
-  it before each turn and does not cut a running turn ([ADR-0003](adr/0003-run-budget.md)).
+- **Budget:** a provider can set `max_budget_usd` for one claude worker's run; the shipped `roster.json`
+  does not set it, because cutting off a worker mid-run costs more than it saves. The cap for a whole run is
+  `budget` in `run.json` (`{"usd": 60, "hours": 12}`): roster checks it before starting each worker and does
+  not cut a running one ([ADR-0003](adr/0003-run-budget.md)).

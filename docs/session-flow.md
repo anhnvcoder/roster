@@ -20,7 +20,7 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    question names (a few lines: edit them; which cards exist or what they own: run the lead again,
    as when it stopped `blocked` with only questions). roster refuses every dev and tester card of
    the run while a `Q<n>` has no `A<n>` (exit 2), and `--skip-plan-review` does not lift it.
-2. **Critique the plan** when it is worth it: three or more dev cards, or any card that needs a
+2. **Critique the plan** when it is worth it: three or more dev and tester cards, or any card that needs a
    judgment review or is tagged `security` (a small plan, at most two pattern cards, needs none). Run `roster review <lead card>`; the advisor writes
    its verdict (`approve` or `revise`) and findings into `<lead id>.review.md`. Fix what it finds
    before showing the plan, in the place the finding names: rewrite the Goal, Edge cases or
@@ -111,7 +111,8 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    for them. A review finds something
    small nearly every time, so chasing P2s never ends.
 7. **Final review.** Every run with a lead card gets one, except a run of one card or a small
-   plan (at most two pattern cards): their own reviews read all of it. Once every card that changes code is
+   plan (at most two pattern cards): their own reviews read all of it. A lite run of three dev
+   cards or fewer needs none either. Once every card that changes code is
    approved (before the plan's final check card, if it has one), run `roster review <lead card>
    --final`: a reviewer on the `final` seat reads the run's whole change for what falls between
    the cards (contracts between parts, code that departs from the decisions, flows that cross
@@ -241,7 +242,7 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   the plan: show the user the open P0/P1 and let them choose (split the plan into another run,
   accept the findings, or skip the critique). Do not fix the plan yourself to get another round.
   `roster review <lead card>` exits 3 the same way when the critique said `revise` in each of
-  its three rounds or more (you fixed the plan between them): show the user the open P0/P1 and
+  its three rounds or more (two in a lite run; you fixed the plan between them): show the user the open P0/P1 and
   let them choose; `--another-round` runs one more round only when the user said so.
 - `roster run` or `roster review` says `not started: a tunnel is open`: a worker with no sandbox (agy, pi, or
   a card with `sandbox: false`) waits while an ssh session or port-forward listens on a local port. Tell

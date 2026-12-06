@@ -35,8 +35,20 @@ One Claude session that does a large task from start to finish usually runs into
 - **Trackable:** `roster status` shows for each card who did it, how long it took, what it cost and what the
   review said; `roster watch` reports progress while it runs; `roster stats` gives statistics across all projects.
 
-**When to use it:** large work (a few cards or more) or risky work (money, auth, data, infrastructure). For small
-work, quick fixes or exploration, plain Claude Code is faster: roster is slower because it checks more carefully.
+## When to use roster
+
+roster is slow and thorough on purpose: even a one-card task pays for a plan, a critique of the plan
+(about $3.40 a round at API prices), the work and its review ($0.44 to $1.70). Use it where that care pays.
+
+| The work | Use |
+|---|---|
+| Several parts or about three files and more: a feature, a migration, a refactor across modules | roster |
+| Anything that touches auth, infrastructure or deployment, the database schema, money, deleting data, personal data, secrets, running or parsing what users send, or public factual claims (the risks the review gate asks about) | roster, even when small |
+| Small but in one of those risky areas (one line in the payment code) | roster with `"lite": true`, or make the change yourself and have it reviewed: `roster done` records it, then `roster review` |
+| Questions, reading code, a bug whose fix you already know, a config or wording change, a quick experiment | plain Claude Code (or Codex) |
+
+The main session uses roster only when you say so ("use roster for …"); for large or risky work it may
+suggest it in one line.
 
 ## Install
 

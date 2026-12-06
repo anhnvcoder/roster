@@ -8,7 +8,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
-from roster import card, cli, config, gate
+from roster import card, cli, config, gate, review
 from tests.test_runner import RunnerBase
 
 
@@ -73,8 +73,13 @@ class GateTest(RunnerBase):
     def test_a_lite_run_asks_more_of_the_gate_before_a_judgment_review(self):
         FakeDecisions.p = {"auth": 0.6, "money": 0.1}
         (self.card.parent.parent / "run.json").write_text('{"lite": true}')
+        self.write_settings(review={"borderline": [0.35, 0.65]})
         _, out, _ = self.run_card("done")
-        self.assertIn("review pattern (jev 0.60 auth)", out)
+        self.assertIn("review pattern (jev 0.60 auth)", out)  # not "borderline: reviewed as judgment"
+        self.assertNotIn("borderline", out)
+        meta, body = card.read(self.card)
+        self.assertEqual(review.level_of({"lite": True, "review": {"borderline": [0.35, 0.65]}}, meta, body)[0], "pattern")
+        self.assertEqual(review.level_of({"review": {"borderline": [0.35, 0.65]}}, meta, body)[0], "judgment")
 
     def test_a_risky_change_gets_a_judgment_review(self):
         FakeDecisions.p = {"auth": 0.97, "money": 0.1}

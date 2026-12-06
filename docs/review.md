@@ -3,18 +3,39 @@
 There are three kinds: the plan critique (advisor), the per-card review (reviewer), and the end-of-run
 review (a reviewer on the `final` seat).
 
+Terms used below:
+
+- **Seat:** one slot of the profile in use (engine, provider, model, effort). Reviews sit on the profile's
+  `review` seats: `plan`, `judgment`, `pattern`, `security`, `final` ([who sits in which seat](seats.md)). When
+  the profile is a mix, these seats come from its `review` part (the plan critique from its `plan` part)
+  ([mixing profiles](providers.md#mixing-profiles)).
+- **Judgment or pattern review:** the review level of a dev card. `judgment` sits on a strong model (Opus high
+  in `claude-sub`) for changes with real risk (auth, money, data, infrastructure); `pattern` sits on a cheaper
+  one (Sonnet high) for ordinary changes that follow the project's patterns. The level comes from the lead's
+  `review:` line and from the gate ([Jev](jev.md#gate)).
+- **Findings and severity:** each finding has a level. P0: a security hole, data loss or corruption, a crash
+  or outage on a normal path. P1: behavior differs from the spec or the card, or an edge case the card names
+  is wrong. P2: maintainability, naming, a missing test for a case nobody named. The verdict is
+  `changes-requested` (a review) or `revise` (a critique) when there is any P0 or P1, otherwise `approve`.
+  The full table is in `roles/reviewer.md` (for a plan, in `roles/advisor.md`).
+
 ## Plan critique
 
 `roster review <lead card>` runs the advisor on the `plan` seat of the profile in use and writes `<id>.review.md`.
 
 - **Enforced in code:** when a plan needs a critique (≥ 3 cards, or a judgment / security card; a small
-  plan of at most 2 pattern cards needs none), `roster run dev` refuses (exit 2) until there is an
-  advisor `done`.
+  plan of at most 2 pattern cards needs none), `roster run` refuses every dev and tester card (exit 2) until
+  an advisor is `done`.
 - A judgment / security card added after the advisor's critique is also refused until a new advisor
   round reads it. Running `roster review <lead>` again lists the current plan and marks the cards
   added or changed; a round with nothing changed only rechecks the open P0/P1.
   A card added after the run already has a final review (a card that fixes a finding) does not need
   this: its own judgment review takes that part.
+- A card that the latest critique names in a P0/P1 is refused until the card changes (then critique again,
+  or `--skip-plan-review` if you say to run it as it is).
+- **Round limit:** when the critique has asked for changes in each of its 3 rounds (2 in a
+  [lite run](lite.md#lite-runs)), `roster review <lead>` refuses another (exit 3) and the main session asks
+  you: split the plan, accept the findings, or allow one more round with `--another-round`.
 - **Shared definitions:** metric formulas, field ↔ column mappings and contracts between cards are
   written by the lead once, in the `## Definitions` section of the lead card; other cards point there and
   do not copy them. The advisor checks every card against that section in one round and names every
@@ -30,7 +51,7 @@ review (a reviewer on the `final` seat).
   cuts in), and for a change shipped in several steps checks the lead card's `## Rollout` section: an
   order in which CI passes in every repo, and how to roll back each step.
 - Use `--skip-plan-review` only when you say to skip this step. It does not skip the lead's unanswered
-  `Q<n>` questions ([card](cards.md)): answer them first, then critique.
+  `Q<n>` questions ([card](cards.md#what-roster-does-itself-when-code-can)): answer them first, then critique.
 - **More opinions:** `--also <profile>` (repeatable) adds an advisor on that profile's `plan` seat, for
   example `--also codex-sub` is Astra high.
   - The advisors run in parallel in the same command, each with its own card `<id>.review-<profile>.md`,
@@ -46,8 +67,9 @@ review (a reviewer on the `final` seat).
 the seat:
 
 - a card tagged `security`, or one the gate rates `judgment` for a security risk (`auth`, `privacy`,
-  `secrets`, `untrusted`) → the `security` seat (Opus xhigh);
-- otherwise → the higher of the gate and the card's `review:` line; with neither, `judgment`;
+  `secrets`, `untrusted`) → the `security` seat (Opus xhigh in `claude-sub`);
+- otherwise → the higher of the gate and the card's `review:` line (a gate probability inside
+  `review.borderline`, 0.35–0.65, counts as judgment, except in a lite run); with neither, `judgment`;
 - `review: none` skips it, unless the gate or `--level` asks for one.
 
 What the reviewer does:
@@ -77,16 +99,20 @@ Rules for the main session:
     and Redis), each with its own card `<id>.review-<profile>.md`.
   - The card passes when every reviewer says `approve`; the fix round gets the findings of every
     reviewer that asks for changes.
-- **Per run** (only when you say so; by default each review has one reviewer, and the main session does not ask): with `"cross": true` in `run.json`
-  there is one more reviewer from another model family, running after the main reviewer (table `review.cross.profiles`):
+- **Per run** (only when you say so; by default each review has one reviewer, and the main session does not
+  ask): with `"cross": true` in `run.json` there is one more reviewer from another model family, running
+  after the main reviewer (table `review.cross.profiles` in `roster.json`: Claude ↔ Codex):
   - plan → an advisor from a different family than the lead (Claude lead → Astra);
   - judgment / security card → a reviewer from a different family than the card's writer (Claude wrote
     it → Codex reviews, and the other way round);
   - final review → a reviewer from a different family than the main final reviewer;
-  - pattern cards do not get one, to save quota.
+  - pattern cards do not get one, to save quota (`"cross"` may instead list the levels to cover, such as
+    `["judgment", "pattern"]`).
+- No cross reviewer is added when a reviewer from another family already sits there (for example
+  `--also`), or when the writer's engine has no entry in the table (agy).
 - When the other family is missing (the project does not allow it, not logged in, out of quota): roster
   skips it with a note line, and the main review decides. `--no-cross` turns it off for one command.
-- Not on by default yet: waiting for an eval to show the codex reviewer catches bugs Claude misses.
+- Off by default: it costs a second review on another plan's quota.
 
 ## End-of-run review
 
@@ -95,10 +121,12 @@ topics or error codes that do not match; code that drifts from an ADR; a flow th
 work no card holds.
 
 - **When:** every card that changes code is approved (before the final check card, if the plan has
-  one). roster refuses to run while a dev card still has no review, unless the lead card says `review: none`.
-- **Command:** `roster review <lead card> --final` runs one reviewer on the `final` seat (Opus xhigh). It
-  reads the whole diff of the run with the lead's Goal, the ADRs and each card's Result, and writes
-  `<id>.final-review.md`.
+  one). roster refuses to run it while a finished dev card still has no review, except a card whose
+  `review:` line says `none`, a card left to the final review (`card_reviews`, below), and a card done
+  outside roster with `roster done --review`.
+- **Command:** `roster review <lead card> --final` runs one reviewer on the `final` seat (Opus xhigh in
+  `claude-sub`). It reads the whole diff of the run with the lead's Goal, the ADRs and each card's Result,
+  and writes `<id>.final-review.md`.
 - **Two passes:**
   1. It checks on its own first, without reading the per-card reviews, so it is not anchored (the main
      session leaves out what it already knows).
@@ -106,7 +134,9 @@ work no card holds.
      shape, other cards included; is each unfixed finding (usually a P2) at the right level (a security
      hole rated P2 is raised again at the right level).
 - It runs checks only to confirm a suspicion, not the whole suite again.
-- **Fixes after the final review:** P0/P1 must be fixed in the run's single extra round.
+- **Fixes after the final review:** P0/P1 are always fixed, in the run's follow-up round (`90-…`, with the
+  P2s you choose to fix); if that round already ran, in one more card `91-final-fixes`
+  ([card numbers](cards.md#naming)).
   - One card, or when the fixes span several areas, a few cards whose `owns` do not overlap (`90a-…`,
     `90b-…`): one dev and one review holding twenty unrelated jobs do each job poorly.
   - Those cards run in parallel only when no card builds, sets up or checks what another card is
@@ -116,7 +146,8 @@ work no card holds.
   cards finished last time and keeps the old conclusions. A small fix by the main session (`roster
   fixed`) after the final review does not need a new final review; the final check card reads it.
 - A run of one card, or a small plan (at most 2 pattern cards), needs no final review, nor does a lite run of
-  3 dev cards or fewer ([lite](lite.md#lite-runs)), unless `card_reviews` is on. `roster status` reminds you when the run is done without one. `--also` works here too.
+  3 dev cards or fewer ([lite](lite.md#lite-runs)), unless `card_reviews` is on. `roster status` reminds you
+  when the run is done without one. `--also` works here too (the final reviewers run side by side).
 
 ## Short on time or quota
 
@@ -133,6 +164,7 @@ session turns it on only when you say so.
 - The main session can still run `roster review <card>` itself to check one card on its own.
 - The trade-off: bugs show up later (later cards are already built on top), and one reviewer has to read
   the diff of the whole run.
+- To cut cost while keeping every card reviewed, use a [lite run](lite.md#lite-runs) instead.
 
 ## Finding labels and `roster lessons`
 
@@ -143,9 +175,10 @@ Each finding writes its label right after the level: `P1 [concurrency] path:line
 
 `roster lessons` reads the findings of every card review, critique and final review in the project's
 `.roster/runs/`, plus the main session's manual fixes (`roster fixed`). An old finding without a label
-gets one guessed from its words. A label with a P0, P1 or manual fix in two or more runs is a lesson:
-the command prints examples and the usual way to block it in code. From there: add `checks` to the
-project, a lint, or a hook (the "Code over prose" rule).
+gets one guessed from its words. A label with a P0, P1 or manual fix in two or more runs (`--min-runs`) is a
+lesson: the command prints examples and the usual way to block it in code. From there: add `checks` to the
+project ([config](config.md#project-checks)), a lint, or a hook, rather than another line of rules
+([ADR-0002](adr/0002-finding-kinds-and-lessons.md)).
 
 `roster retro <run>` does the same for one run: when a P0, P1 or manual-fix label of the run also shows
 up in an earlier run, it prints one finding from this run and one from the earlier run, so the reader

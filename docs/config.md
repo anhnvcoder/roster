@@ -1,8 +1,15 @@
 # Configuration
 
-Merge order: `roster.json` (shared) < the nearest `.roster.json` from the current folder upward < the run's
-`run.json` < command-line flags. Dicts merge key by key; for other values (strings, lists) the later layer
-replaces.
+Merge order: `roster.json` (shared) < this machine's `~/.config/roster/roster.json`
+([machine-only config](providers.md#machine-only-config)) < the nearest `.roster.json` from the current
+folder upward < the run's `run.json` < command-line flags. Dicts merge key by key; for other values
+(strings, lists) the later layer replaces. A profile given in `run.json` or `--profile` replaces the
+project's profile whole, mix or list included.
+
+Terms: a **seat** is who does one job (engine, provider, model, effort; [seats](seats.md)); a **tier** is how
+hard a dev card is (`junior` to `expert`); **Jev** is the small model that picks the tier and, as the
+**gate**, the review level `judgment` or `pattern` ([Jev](jev.md)); `owns` is the list of files a card may
+edit ([cards](cards.md)).
 
 ## Examples
 
@@ -37,10 +44,11 @@ paid key, only security cards reviewed on their own:
 |---|---|
 | `profile` | default profile (or a list in order of preference) |
 | `roles` | role → class `judgment` or `pattern` |
-| `providers` | ways in: `api` (`anthropic`, `openai`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → real id) |
+| `providers` | ways in: `api` (`anthropic`, `openai`, `agy`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → real id), `models_url` (where the provider lists its models, when not under `base_url`), `max_budget_usd` (a cap per worker run, engine `claude` only) |
 | `gate` | the gate's model and `questions`, `threshold`, `lite_threshold` (for lite runs) |
 | `staffing` | model, the `roles` that get a tier, `question`, `choices` (a description of each tier), `floor` by tag, `review_floor` by the card's `review:` line |
-| `review.borderline` | the probability range counted as judgment |
+| `review.borderline` | the gate's probability range that still counts as a judgment review |
+| `review.cross` | cross review: the `levels` it covers by default and, by the engine that wrote the code, the `profiles` that review it ([review](review.md#cross-review)) |
 | `model_guards` | keeps a model off a role or tag; `instead` is who sits in its place |
 | `profiles` | each profile (or a mix: `plan`, `work`, `review`, optional `tiers.<tier>`, naming profiles): `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
 
@@ -65,8 +73,9 @@ Usually holds only:
 | `checks` | the project's check commands roster runs after each dev card, before review ([below](#project-checks)) |
 | `limits` | the project's numeric limits (lines per comment block, characters per comment line, lines per file): roster counts them on what the dev card just added, before review ([below](#project-limits)) |
 
-`roster init` does not pin a profile, so the project follows the shared `roster.json`. Do not copy the default
-tables here, or the project will not get later changes to `roster.json`.
+`roster init` pins a profile only when given `--profile`; otherwise the project follows the shared
+`roster.json`. Do not copy the default tables here, or the project will not get later changes to
+`roster.json`.
 
 ## `run.json` (a run's)
 
@@ -74,11 +83,11 @@ tables here, or the project will not get later changes to `roster.json`.
 |---|---|
 | `profile` | profile, mix or list for every card of the run |
 | `lite` | `true` or `false`: this run is lite or not, whatever `.roster.json` says ([lite](lite.md#lite-runs)) |
-| `review` | profile for every review of the run (plan, card, final) |
+| `review` | profile for every review of the run (plan, card, final); it wins over `review_profile` |
 | `cross` | cross review from another model family ([review](review.md#cross-review)) |
 | `card_reviews` | `security` or `none`: moves per-card reviews into the final review ([review](review.md#short-on-time-or-quota)) |
 | `p2` | `"followup"`: the P2s left after review are gathered by `roster followup` into one dev card and the main session runs it right away, without asking you again; without this key you decide each P2 |
-| `budget` | `{"usd": 60, "hours": 12}`: when the event ledger shows the run has spent this much (money at the prices the engine reports, hours of all workers), roster runs no more workers for the run and says to ask you: raise the limit or stop the run |
+| `budget` | `{"usd": 60, "hours": 12}`: when the event ledger shows the run has spent this much (money the engine reports, or estimated from `prices`; hours of all workers), roster runs no more workers for the run and says to ask you: raise the limit or stop the run |
 
 ## Shared resources
 

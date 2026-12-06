@@ -9,9 +9,11 @@ for you.** Follow your role prompt and your card, and never run `roster run` or 
 
 ## When to use roster
 
-Only when the user asks for it: "dùng roster", "use roster", "roster cho …", or a run already
+Only when the user asks for it, in any language ("use roster", "roster for …"), or a run already
 started this way. Everything else (questions, explanations, reading code, small edits) you do
-yourself as usual, without cards. For large or risky work you may suggest roster in one line;
+yourself as usual, without cards. For large work (several parts, about three files or more) or
+risky work (auth, infrastructure, schema, money, deleting data, personal data, secrets, untrusted input)
+you may suggest roster in one line;
 do not start it until the user says so. Once asked, the whole task goes through the flow
 until you report it.
 

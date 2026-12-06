@@ -108,12 +108,13 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
         p, risk, _ = ask(settings, r, state)
     except (http_call.HttpError, KeyError, TypeError) as exc:
         return f"gate failed: {exc}"
-    threshold = settings.get("lite_threshold", 0.7) if runner.lite(cfg.data, card_path) else settings.get("threshold", 0.5)
+    lite = runner.lite(cfg.data, card_path)
+    threshold = settings.get("lite_threshold", 0.7) if lite else settings.get("threshold", 0.5)
     review = "judgment" if p >= threshold else "pattern"
     card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}", "review_on": risk})
     cid = str(meta.get("id") or card_path.stem)
     events.record("gate", cfg.project_root, runner.run_paths(cfg.project_root, card_path, cid).run_id, cid,
                   level=review, p=round(p, 2), on=risk)
-    low, high = config.section(cfg.data, "review").get("borderline", [0.5, 0.5])
+    low, high = [1, 0] if lite else config.section(cfg.data, "review").get("borderline", [0.5, 0.5])
     flag = ", borderline: reviewed as judgment" if low <= p <= high else ""
     return f"review {review} ({settings['model']} {p:.2f} {risk}{flag})"
