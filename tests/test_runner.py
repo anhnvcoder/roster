@@ -2146,9 +2146,34 @@ class FallbackTest(RunnerBase):
                 **({"five_hour": {"utilization": five, "resetsAt": 1796300000}} if five is not None else {})}}})
         text = "\n".join([event(None, 0.40), event(0.10, 0.41), event(0.14, 0.43)])
         seen = runner.read_output("claude", text, Path("/nonexistent")).windows
-        self.assertEqual(quota.claude_spent(seen, False),
+        self.assertEqual(quota.windows_spent(seen, False),
                          {"week": 3, "5h": 4, "left_week": 57, "left_5h": 86, "alone": False})
-        self.assertEqual(quota.note(quota.claude_spent(seen, False), "claude"), "claude 5h −4% week −3% (shared)")
+        self.assertEqual(quota.note(quota.windows_spent(seen, False), "claude"), "claude 5h −4% week −3% (shared)")
+
+    def test_what_a_codex_run_spent_is_read_from_its_own_session_file(self):
+        from roster import quota
+        home = Path(self.w.tmp.name) / "codex-home"
+        day = home / "sessions" / "2026" / "12" / "06"
+        day.mkdir(parents=True)
+        def limits(primary, secondary):
+            return json.dumps({"type": "event_msg", "payload": {"type": "token_count", "rate_limits": {
+                "primary": primary, "secondary": secondary}}})
+        week = lambda pct: {"used_percent": pct, "window_minutes": 10080, "resets_at": 1796954227}
+        five = lambda pct: {"used_percent": pct, "window_minutes": 300, "resets_at": 1796391433}
+        # a plan with both windows, and a plan with only a weekly one (in the primary slot)
+        (day / "rollout-2026-12-06T08-00-00-t-both.jsonl").write_text(
+            "\n".join([limits(five(5.0), week(2.0)), limits(five(9.0), week(3.0))]))
+        (day / "rollout-2026-12-06T09-00-00-t-week.jsonl").write_text(
+            "\n".join([limits(week(40.0), None), limits(week(44.0), None)]))
+        with mock.patch.dict(os.environ, {"CODEX_HOME": str(home)}):
+            both = runner.read_output("codex", json.dumps({"type": "thread.started", "thread_id": "t-both"}),
+                                      Path("/nonexistent")).windows
+            only = runner.read_output("codex", json.dumps({"type": "thread.started", "thread_id": "t-week"}),
+                                      Path("/nonexistent")).windows
+        self.assertEqual(quota.windows_spent(both, True),
+                         {"5h": 4, "week": 1, "left_5h": 91, "left_week": 97, "alone": True})
+        self.assertEqual(quota.windows_spent(only, True), {"week": 4, "left_week": 56, "alone": True})
+        self.assertRegex(quota.windows_refills(only), r"^week 56% full at ")
 
     def test_a_worker_that_finished_the_card_is_never_replaced(self):
         code, out, _ = self.run_lead("fable=blocked,opus=done")

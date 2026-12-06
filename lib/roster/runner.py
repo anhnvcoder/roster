@@ -139,7 +139,7 @@ class Output:
     cost_usd: float | None = None
     tokens: dict = field(default_factory=dict)
     model_seen: str | None = None
-    windows: dict = field(default_factory=dict)  # claude: its subscription windows (quota.claude_windows)
+    windows: dict = field(default_factory=dict)  # claude, codex: subscription windows (quota.py)
 
 
 @dataclass
@@ -1488,11 +1488,11 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         why = f": {reason}" if reason else ""
         if reason == "rate limit or quota" and r.engine == "agy" and (full := quota.refills()):
             why += f" (agy left: {full})"
-        elif reason == "rate limit or quota" and r.engine == "claude":
-            seen = read_output("claude", paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace"),
+        elif reason == "rate limit or quota" and r.engine in ("claude", "codex"):
+            seen = read_output(r.engine, paths.log.read_bytes()[log_start:].decode("utf-8", errors="replace"),
                                paths.last_message).windows
-            if full := quota.claude_refills(seen):
-                why += f" (claude left: {full})"
+            if full := quota.windows_refills(seen):
+                why += f" ({r.engine} left: {full})"
         tried = f" after {' → '.join(a.model for a, _, _ in hops)} → {r.model}" if hops else ""
         if reason in ENGINE_STOPS:
             # the model could not work at all (login, quota, outage): its card is cut off, not
@@ -1651,8 +1651,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
     reply = check_reply(output.reply, status)
     used = quota.spent(quota_before, quota.left(), agy_alone(begun)) if quota_before else None
-    if r.engine == "claude" and output.windows:
-        used = quota.claude_spent(output.windows, not quota.others_running("claude"))
+    if r.engine in ("claude", "codex") and output.windows:
+        used = quota.windows_spent(output.windows, not quota.others_running(r.engine))
     if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
         events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
                       model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,
@@ -2335,6 +2335,8 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
                 # result whose cost and usage include the first
                 out.reply = event.get("result") or ""
                 sessions[event.get("session_id") or f"#{len(sessions)}"] = event
+        elif engine == "codex" and kind == "thread.started":
+            quota.codex_windows(event.get("thread_id"), out.windows)
         elif engine == "codex" and kind == "turn.completed" and isinstance(event.get("usage"), dict):
             u = event["usage"]
             add(input=u.get("input_tokens"), output=u.get("output_tokens"),

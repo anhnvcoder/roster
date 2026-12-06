@@ -36,6 +36,10 @@
   cuối của lượt. Lần đầu đến sau câu trả lời đầu nên phần đó không tính; Claude Code chỉ nêu cửa sổ nó
   thấy đáng nêu (thường chỉ `seven_day`), và phiên chính cùng gói nên lượt Claude hầu như luôn `(shared)`.
   Hết quota thì Blockers ghi giờ cửa sổ hồi (`claude left: week 0% full at Thu 10/12 15:00`).
+- Codex (gói ChatGPT) không in hạn mức trong `--json`, nhưng ghi vào file session của chính nó
+  (`$CODEX_HOME/sessions/**/rollout-*-<thread>.jsonl`, sự kiện `token_count`): roster đọc file đó sau lượt
+  chạy, nhận cửa sổ theo `window_minutes` (300 là 5h, 10080 là tuần; gói chỉ có hạn tuần thì chỉ có cột tuần,
+  gói không giới hạn thì không có gì), ghi `quota` và giờ hồi như Claude.
 - So cách mô tả ghế: profile nào có `staffing.choices` riêng thì Jev đọc mô
   tả đó. `roster eval staffing --profile <p>` chấm nó trên các card có nhãn; chạy thật bằng `run.json`
   = profile đó rồi so cột "needed a fix round" với `claude-sub` trong `roster stats`. Đo bằng số card
