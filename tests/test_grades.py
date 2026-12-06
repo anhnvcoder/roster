@@ -209,7 +209,7 @@ class EvalRunTest(unittest.TestCase):
     def test_eval_measures_the_named_model_without_fallback(self):
         lines = []
         with mock.patch.dict(os.environ, {"FAKE_GONE": "claude-fable-5-2"}):
-            evals.eval_role("dev", profile="fable", override={"model": "fable"}, out=lines.append)
+            evals.eval_role("dev", profile="claude-sub", override={"model": "fable"}, out=lines.append)
         self.assertIn("claude/claude-sub/fable:high (claude-fable-5-2) · score 0/16 · failed", lines[0])
         data = json.loads(next((self.results / "dev" / "results").glob("*-fable.json")).read_text())
         self.assertEqual(data["trials"][0]["status"], "failed")

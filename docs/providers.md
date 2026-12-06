@@ -8,11 +8,12 @@
 | `claude-sub` | the Claude plan login of `claude` | default |
 | `claude-api` | paid Anthropic key in `ANTHROPIC_PAID_KEY` | only when you say so; not `ANTHROPIC_API_KEY`, because `claude -p` would prefer it over the plan |
 | `codex-sub` | the ChatGPT login of `codex` | roster refuses if codex is logged in with an API key, because that key would be billed |
-| `openrouter` | OpenRouter key, cheap models run through `pi` | `pi` has no sandbox |
+| `openrouter` (provider only) | OpenRouter key, cheap models run through `pi` | `pi` has no sandbox; no profile ships for it, a project can define one |
 | `openrouter-decisions` | the same OpenRouter key, decisions API | only for Jev |
 | `agy` (profile `agy`) | Antigravity CLI (`agy -p`), your login | engine `agy`: roster runs the official CLI itself, no pasting needed (Antigravity terms §6 allow calling the original CLI, headless, from another harness; they forbid taking the token out to use it or turning it into a model proxy). Profile `agy`: lead, advisor and every review seat are Gemini 4 Neon high; dev/tester without a tier: judgment Neon high, pattern Hydrogen high; tier junior Hydrogen medium, mid Hydrogen high, senior, staff and expert Neon high. No fallback between Gemini models: they share one quota. Carbon (`carbon`, up to high only) uses about 3 times the quota of Neon at the same level; use it only when named. Neon and Carbon need the AI Pro plan or higher; Free and AI Plus have only Hydrogen; Argon and Gemini Flash remain only in Enterprise. Do not use Opus/Sonnet in agy: the agy plan's Claude quota runs out after a few minutes of agent work (two Opus cards in parallel ran out in ~75 seconds); for Claude, run through `claude-sub`. Models `neon`, `hydrogen`, `carbon` (`agy models` lists the ids, roster passes effort with `--effort`); effort is only low/medium/high (xhigh/max run high). No cost in the output, only tokens; roster records the % of the 5-hour and weekly quota each run uses ([stats](eval.md#the-event-log-and-roster-stats)). When the quota runs out the card stops at `doing` and Blockers records when each window refills (from `agy usage`; a window counts from the first use after it refills). roster runs agy with `--output-format stream-json`: each step (a command, a file read or written) goes into the log as it happens, `roster watch` shows the current step, and the `owns`/HEAD check reads exactly the commands agy ran. agy reads `AGENTS.md` (not `CLAUDE.md`; roster reminds it in the prompt) and the hooks in `~/.gemini/config/hooks.json` (where your guards go, if any). With `sandbox` on, `--sandbox` is added (it only restricts the terminal) |
 
-More profiles: `fable` (like `claude-sub` but the lead uses Fable), `ext` (dev uses DeepSeek).
+More profiles: `lite` (`claude-sub` at lower effort, [lite](lite.md)), `claude-agy` (Claude plans and reviews, agy does dev and tester).
+A variant of your own (a Fable lead, a cheaper dev) goes in the project's `.roster.json` `profiles`.
 
 ## Machine-only config
 
@@ -39,7 +40,7 @@ A project allowed to use it adds `gw-claude` to its `allow_providers`.
 
 ## Fallback profiles
 
-`"profile"` can be a list in order of preference, for example `["claude-sub", "openrouter"]`:
+`"profile"` can be a list in order of preference, for example `["claude-sub", "claude-api"]`:
 
 - when the first plan cannot do the work, the same role and the same seat run on the next profile, staffed
   that profile's way;

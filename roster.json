@@ -134,36 +134,6 @@
       },
       "fallback": {"astra": ["sol"], "sol": ["terra", "luna"], "terra": ["luna"], "luna": ["terra"]}
     },
-    "openrouter": {
-      "judgment": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
-      "pattern": {"engine": "pi", "provider": "openrouter", "model": "kimi", "effort": "medium"},
-      "tiers": {
-        "junior": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"},
-        "mid": {"engine": "pi", "provider": "openrouter", "model": "kimi", "effort": "medium"},
-        "senior": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
-        "staff": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "xhigh"},
-        "expert": {"engine": "pi", "provider": "openrouter", "model": "deepseek-pro", "effort": "high"}
-      },
-      "review": {
-        "judgment": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
-        "pattern": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"},
-        "plan": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "high"},
-        "final": {"engine": "pi", "provider": "openrouter", "model": "glm", "effort": "xhigh"}
-      },
-      "fallback": {"glm": ["kimi", "deepseek"], "kimi": ["deepseek"], "deepseek-pro": ["glm"]}
-    },
-    "fable": {
-      "extends": "claude-sub",
-      "overrides": {
-        "lead": {"engine": "claude", "provider": "claude-sub", "model": "fable", "effort": "high"}
-      }
-    },
-    "ext": {
-      "extends": "claude-sub",
-      "overrides": {
-        "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
-      }
-    },
     "lite": {
       "extends": "claude-sub",
       "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
