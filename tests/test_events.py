@@ -65,6 +65,12 @@ class EventsTest(RunnerBase):
         self.assertEqual(runs[2]["cost"], 2.0)  # an engine's own cost is kept
         self.assertEqual(events._money(runs), "$4.20 (~$2.20 from tokens) (+1 unpriced)")
 
+    def test_claude_code_counts_cached_tokens_apart_from_its_input(self):
+        runs = [{"engine": "claude", "provider": "or", "model": "ds", "cost": None,
+                 "tokens": {"input": 1_000_000, "cache_read": 2_000_000, "cache_write": 1_000_000, "output": 100_000}}]
+        events.estimate(runs, {"or/ds": {"input": 1.0, "output": 10.0, "cache_read": 0.1, "cache_write": 2.0}})
+        self.assertAlmostEqual(runs[0]["cost"], 1.0 + 1.0 + 0.2 + 2.0)
+
     def test_accept_and_fixed_are_recorded(self):
         self.run_card("done")
         with contextlib.redirect_stdout(io.StringIO()):

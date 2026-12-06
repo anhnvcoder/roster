@@ -11,7 +11,7 @@
 | `claude-api` | paid Anthropic key in `ANTHROPIC_PAID_KEY` | only when you say so; not `ANTHROPIC_API_KEY`, because `claude -p` would prefer it over the plan |
 | `codex-sub` | the ChatGPT login of `codex` | roster refuses if codex is logged in with an API key, because that key would be billed |
 | `agy` | the Antigravity CLI (`agy`), your Google login | Gemini models; see [agy](#agy) |
-| `openrouter` (provider only) | OpenRouter key, cheap models run through `pi` | `pi` has no sandbox; no profile ships for it, a project can define one |
+| `openrouter` (provider only) | OpenRouter key, models run through `pi` | `pi` has no sandbox; no profile ships for it. To run OpenRouter models in Claude Code's harness instead, see [other models](#other-models-openrouter-deepseek-) |
 | `openrouter-decisions` | the same OpenRouter key, decisions API | only for [Jev](jev.md) |
 
 Shipped profiles: `claude-sub`, `claude-api`, `codex-sub`, `agy`, and the mix `claude-agy`. Any of them can
@@ -73,6 +73,42 @@ A seat on an engine keeps that engine's limits ([workers](workers.md)).
 A single seat of your own (a Fable lead) still goes in a profile of the
 project's `.roster.json` with `extends` and `overrides`.
 
+## Other models (OpenRouter, DeepSeek, …)
+
+A model from another vendor can run in Claude Code's own harness when its provider speaks the Anthropic
+API: OpenRouter (`https://openrouter.ai/api`, any of its models) and DeepSeek (`https://api.deepseek.com/anthropic`)
+document this. roster then sets `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` for the worker and keeps every
+guard of the `claude` engine: the write sandbox, the git deny list, the hooks. In `~/.config/roster/roster.json`:
+
+```json
+{
+  "providers": {
+    "or-claude": {"api": "anthropic", "base_url": "https://openrouter.ai/api", "key_env": "OPENROUTER_API_KEY",
+                  "models": {"ds-pro": "deepseek/deepseek-v4-pro", "ds-flash": "deepseek/deepseek-v4.1-flash-1017"}}
+  },
+  "profiles": {
+    "deepseek": {"extends": "claude-sub", "provider": "or-claude",
+                 "models": {"fable": "ds-pro", "opus": "ds-pro", "sonnet": "ds-flash", "haiku": "ds-flash"}}
+  },
+  "prices": {"or-claude/ds-flash": {"input": 0.02, "output": 0.20}}
+}
+```
+
+- `deepseek` seats every role the way `claude-sub` does, on DeepSeek. To keep the plan and the reviews on
+  Claude: `{"profile": {"plan": "claude-sub", "work": "deepseek", "review": "claude-sub"}}`
+  ([mixing profiles](#mixing-profiles)). The project adds `or-claude` to its `allow_providers`.
+- **Cost:** Claude Code prices only models it knows. For any other it guesses (about 45 times the list price
+  in a trial with DeepSeek V4.1 Flash) and marks the guess; roster drops it, shows `$?` with the tokens, and
+  `roster stats` and a run's `budget` estimate the cost from `prices` (USD per million tokens of `input`,
+  `output`, `cache_read`, `cache_write`; copy them from the provider's model page; the figures above are only
+  an example). Do not set `max_budget_usd` on such a provider: Claude Code would stop the worker on its
+  guessed cost.
+- Claude Code is tuned for Claude models; another model may call tools less well. Try one small card first
+  (`roster run dev <card> --provider or-claude --model ds-flash`) before a whole run.
+- Without the Claude harness: `pi` runs OpenRouter models through the `openrouter` provider, with no
+  sandbox. Codex can reach an OpenAI-compatible provider declared in `~/.codex/config.toml`; roster has not
+  been tried with a non-OpenAI model there.
+
 ## Machine-only config
 
 A provider only your machine uses (a company gateway, a personal key) should not live in the repo's
@@ -83,18 +119,21 @@ both Claude and codex:
 ```json
 {
   "providers": {
-    "gw-claude": {"api": "anthropic", "base_url": "https://gateway.example.com/claude",
-                  "key_env": "GW_API_KEY", "models": {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}},
+    "gw-claude": {"api": "anthropic", "base_url": "https://gateway.example.com/claude", "key_env": "GW_API_KEY",
+                  "models": {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5",
+                             "haiku": "claude-haiku-5-5"}},
     "gw-codex": {"api": "openai", "base_url": "https://gateway.example.com/codex/v1",
                  "key_env": "GW_API_KEY", "codex_provider": "gw", "models": {"sol": "gpt-6.2-sol"}}
   },
   "profiles": {
-    "gw-claude": {"extends": "claude-sub", "judgment": {"provider": "gw-claude"}, "pattern": {"provider": "gw-claude"}}
+    "gw-claude": {"extends": "claude-sub", "provider": "gw-claude"}
   }
 }
 ```
 
-A project allowed to use it adds `gw-claude` to its `allow_providers`. A `codex_provider` other than
+`"provider"` on a profile that `extends` another moves every seat of the parent (lead, reviews, each dev tier)
+to that provider; `"models"` renames the parent's aliases to the provider's (see the next section). A project
+allowed to use it adds `gw-claude` to its `allow_providers`. A `codex_provider` other than
 `openai` must also be declared in `~/.codex/config.toml` (`[model_providers.gw]`); roster does not edit that
 file.
 

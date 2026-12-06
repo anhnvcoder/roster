@@ -2406,7 +2406,10 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
             if (u.get("cost") or {}).get("total") is not None:
                 out.cost_usd = (out.cost_usd or 0) + u["cost"]["total"]
     for event in sessions.values():
-        if event.get("total_cost_usd") is not None:
+        # Claude Code prices a model it does not know (one reached through OpenRouter, say) at a guess
+        # and says so: costBasis "unknown". Such a run has no cost; `prices` can estimate one.
+        guessed = any((m or {}).get("costBasis") == "unknown" for m in (event.get("modelUsage") or {}).values())
+        if event.get("total_cost_usd") is not None and not guessed:
             out.cost_usd = (out.cost_usd or 0) + event["total_cost_usd"]
         u = event.get("usage") or {}
         add(input=u.get("input_tokens"), output=u.get("output_tokens"),

@@ -440,6 +440,23 @@ class ShippedConfigTest(unittest.TestCase):
                                  ["codex/codex-sub/terra:high", "codex/codex-sub/luna:high"])
                 self.assertEqual(label("lead", d={**data, "lite": True}), "codex/codex-sub/sol:medium")
 
+    def test_a_profile_can_take_its_parents_seats_through_another_provider(self):
+        shipped = config.read_json(config.GLOBAL_CONFIG)
+        data = config.deep_merge(shipped, {
+            "providers": {"or": {"api": "anthropic", "base_url": "https://or.example/api", "key_env": "OR_KEY",
+                                 "models": {"big": "vendor/big", "small": "vendor/small"}}},
+            "profiles": {"or-claude": {"extends": "claude-sub", "provider": "or",
+                                       "models": {"fable": "big", "opus": "big", "sonnet": "small", "haiku": "small"}}},
+            "profile": "or-claude"})
+        resolved = lambda role, seat=None: config.resolve(data, role, seat=seat)
+        self.assertEqual(resolved("lead").label, "claude/or/big:high")
+        self.assertEqual([f.label for f in resolved("lead").fallbacks], ["claude/or/small:high"])
+        self.assertEqual(resolved("dev", ("tiers", "junior")).label, "claude/or/small:medium")
+        self.assertEqual(resolved("reviewer", ("review", "final")).label, "claude/or/big:xhigh")
+        self.assertEqual(resolved("dev", ("tiers", "expert")).model_id, "vendor/big")
+        # the tiers and review seats moved too, not only the judgment and pattern entries
+        self.assertEqual({t["provider"] for t in config.section(data, "tiers").values()}, {"or"})
+
     def test_a_mix_names_a_plain_profile_for_every_part(self):
         shipped = config.read_json(config.GLOBAL_CONFIG)
         half = config._name_mixes({**shipped, "profile": {"plan": "claude-sub", "review": "claude-sub"}})

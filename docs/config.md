@@ -50,7 +50,7 @@ paid key, only security cards reviewed on their own:
 | `review.borderline` | the gate's probability range that still counts as a judgment review |
 | `review.cross` | cross review: the `levels` it covers by default and, by the engine that wrote the code, the `profiles` that review it ([review](review.md#cross-review)) |
 | `model_guards` | keeps a model off a role or tag; `instead` is who sits in its place |
-| `profiles` | each profile (or a mix: `plan`, `work`, `review`, optional `tiers.<tier>`, naming profiles): `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
+| `profiles` | each profile (or a mix: `plan`, `work`, `review`, optional `tiers.<tier>`, naming profiles; or `extends` with `provider` and `models` to move a profile's seats to another provider): `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
 
 ## `.roster.json` (the project's)
 
@@ -67,7 +67,7 @@ Usually holds only:
 | `review_profile` | every review of the project on one profile (for example `claude-api`) |
 | `shared` | paths that other sessions or you also change, delete, commit, amend while a card runs (for example every non-code folder such as `plans/`, `docs/`, `infra/`, every ticket's notes). There, changes outside `owns` and a moved HEAD count against the worker only when its own commands mention them, and `roster status` does not treat them as edits after the run |
 | `resources` | shared resources (below) |
-| `prices` | `{"codex-sub/sol": {"input": 1.25, "output": 10, "cache_read": 0.125}}` (USD per million tokens; these numbers are only an example, fill in the real prices of the plan you use): `roster stats` estimates cost from tokens for runs whose engine reports no price (Codex), written `~$… from tokens`; left empty, those runs stay `unpriced` |
+| `prices` | `{"codex-sub/sol": {"input": 1.25, "output": 10, "cache_read": 0.125}}` (USD per million tokens; these numbers are only an example, fill in the real prices of the plan you use): `roster stats` estimates cost from tokens for runs whose engine reports no price (Codex; Claude Code on a model it cannot price, [other models](providers.md#other-models-openrouter-deepseek-)), written `~$… from tokens`; left empty, those runs stay `unpriced` |
 | `plan_rules` | `[{"pattern": "\\bgo test\\b", "why": "Go checks run through make"}]`: a Definition of Done line that matches `pattern` is a plan critique finding (a command the project forbids calling directly) |
 | `feature_map` | path to the project's feature map document (`docs/feature-map.md`): what each feature has, how a user gets there, what proves it works. The lead, tester and reviewer are pointed to it so they share one vocabulary; `roster explore` follows it |
 | `checks` | the project's check commands roster runs after each dev card, before review ([below](#project-checks)) |

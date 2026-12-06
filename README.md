@@ -2,8 +2,10 @@
 
 **roster turns one Claude Code (or Codex) session into the coordinator of an AI team with clear roles**: one AI
 plans, another AI critiques the plan, several AIs each do a part of the work, another AI reviews each part,
-and one AI does the final check. Each task runs in its own process with a clean context, and whatever can be
-checked in code roster checks in code, rather than relying on the model's promise.
+and one AI does the final check. You talk to the main session in Claude Code or Codex; the workers it starts
+can run on Claude, Codex, Gemini (through the Antigravity CLI, `agy`) or other vendors' models (OpenRouter,
+DeepSeek). Each task runs in its own process with a clean context, and whatever can be checked in code roster
+checks in code, rather than relying on the model's promise.
 Python 3.11+, standard library only. MIT licensed.
 
 ## Why
@@ -79,6 +81,7 @@ Your main session (where you talk) is Claude Code or Codex. Pick the row for the
 | a Claude plan and Google AI Pro | `claude-agy` | Claude plans, reviews and takes the hardest cards; agy (Gemini) does the rest of the dev work and the tests, so the bulk of the work comes out of the Gemini quota |
 | a ChatGPT plan | `codex-sub` | every seat on Codex (Sol, Astra, Terra, Luna); open the main session in Codex ([Codex only](#codex-only)) |
 | a ChatGPT plan and Google AI Pro | `{"plan": "codex-sub", "work": "agy", "review": "codex-sub"}` | Codex plans and reviews, agy builds |
+| an OpenRouter or DeepSeek key | a profile of your own, such as `deepseek` ([other models](docs/providers.md#other-models-openrouter-deepseek-)) | every seat, or only the work in a mix, on that vendor's models in Claude Code's harness; try one card first |
 | an Anthropic API key | `claude-api` | as `claude-sub`, billed per token; also a backup: `["claude-sub", "claude-api"]` moves to the key only when the plan runs out |
 
 - Each part of a run can sit on its own plan: `plan` (the lead, the plan critique), `work` (dev, tester),

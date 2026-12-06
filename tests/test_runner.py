@@ -1718,6 +1718,17 @@ class SessionCostTest(unittest.TestCase):
         self.assertAlmostEqual(out.cost_usd, 1.87)
         self.assertEqual(out.tokens["output"], 120)
 
+    def test_a_cost_claude_code_only_guessed_is_no_cost(self):
+        # a DeepSeek model through OpenRouter: Claude Code priced it about 45 times its list price
+        usage = {"input_tokens": 29015, "cache_read_input_tokens": 173568, "output_tokens": 1976}
+        guessed = {"type": "result", "session_id": "a", "total_cost_usd": 0.19, "usage": usage,
+                   "modelUsage": {"deepseek/deepseek-v4.1-flash-1017": {"costUSD": 0.19, "costBasis": "unknown"}}}
+        out = runner.read_output("claude", json.dumps(guessed), Path("/nonexistent"))
+        self.assertIsNone(out.cost_usd)
+        self.assertEqual(out.tokens["cache_read"], 173568)
+        listed = {**guessed, "modelUsage": {"claude-opus-5-5": {"costUSD": 0.19, "costBasis": "list"}}}
+        self.assertAlmostEqual(runner.read_output("claude", json.dumps(listed), Path("/nonexistent")).cost_usd, 0.19)
+
 
 class ReplyTest(unittest.TestCase):
     def test_check_reply(self):

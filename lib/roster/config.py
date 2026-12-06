@@ -167,7 +167,30 @@ def profile_entries(data: dict, name: str, seen: tuple = ()) -> dict:
     own = profiles[name]
     parent = own.get("extends")
     base = profile_entries(data, parent, (*seen, name)) if parent else {}
-    return deep_merge(base, {k: v for k, v in own.items() if k != "extends"})
+    if isinstance(own.get("provider"), str):  # the parent's seats, through another way in
+        base = _reseat(base, own["provider"], own.get("models") or {})
+    return deep_merge(base, {k: v for k, v in own.items() if k not in ("extends", "provider", "models")})
+
+
+def _reseat(entries: dict, provider: str, models: dict) -> dict:
+    """Every seat of `entries` on `provider`, its model renamed by `models` (an alias the provider
+    has, such as {"opus": "ds-pro"}); fallback chains follow the new names, without a step that
+    now names its own model."""
+    def seat(entry):
+        if isinstance(entry, dict) and "model" in entry:
+            return {**entry, "provider": provider, "model": models.get(entry["model"], entry["model"])}
+        return {k: seat(v) for k, v in entry.items()} if isinstance(entry, dict) else entry
+    out = {k: (v if k == "fallback" else seat(v)) for k, v in entries.items()}
+    if "fallback" in entries:
+        chains: dict = {}
+        for model, steps in entries["fallback"].items():
+            head = models.get(model, model)
+            for step in steps:
+                step = step if "/" in step else models.get(step, step)
+                if step != head and step not in chains.setdefault(head, []):
+                    chains[head].append(step)
+        out["fallback"] = {k: v for k, v in chains.items() if v}
+    return out
 
 
 def chain(data: dict) -> list[str]:

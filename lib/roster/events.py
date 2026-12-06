@@ -175,17 +175,19 @@ def _rounds(card_path: Path, runs: int) -> list[dict]:
 # --- stats --------------------------------------------------------------------------------------
 
 def estimate(events: list[dict], prices: dict | None) -> None:
-    """A run whose engine gives no cost (Codex) gets one from its tokens when `prices` in roster.json
-    names its `provider/model` (USD per million tokens of `input`, `output`, `cache_read`); it is
-    marked `estimated`. Input counts the tokens not read from cache."""
+    """A run whose engine gives no cost (Codex; Claude Code on a model it cannot price) gets one from
+    its tokens when `prices` names its `provider/model` (USD per million tokens of `input`, `output`,
+    `cache_read`, `cache_write`); it is marked `estimated`. Codex counts cached tokens inside its
+    input, Claude Code apart from it."""
     for e in events:
         tokens = e.get("tokens")
         price = (prices or {}).get(f"{e.get('provider')}/{e.get('model')}")
         if e.get("cost") is not None or not price or not isinstance(tokens, dict):
             continue
-        fresh = max(0, (tokens.get("input") or 0) - (tokens.get("cache_read") or 0))
-        e["cost"] = (fresh * price.get("input", 0) + (tokens.get("output") or 0) * price.get("output", 0)
-                     + (tokens.get("cache_read") or 0) * price.get("cache_read", 0)) / 1e6
+        fresh = (tokens.get("input") or 0) - (0 if e.get("engine") == "claude" else tokens.get("cache_read") or 0)
+        e["cost"] = (max(0, fresh) * price.get("input", 0) + (tokens.get("output") or 0) * price.get("output", 0)
+                     + (tokens.get("cache_read") or 0) * price.get("cache_read", 0)
+                     + (tokens.get("cache_write") or 0) * price.get("cache_write", 0)) / 1e6
         e["estimated"] = True
 
 
