@@ -253,6 +253,19 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertEqual(card.read(self.review_card)[0]["attempts"], "4")
 
+    def test_a_lite_run_waits_for_the_user_after_two_critique_rounds(self):
+        self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
+        (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
+        self.review_card.write_text("---\nid: T-1.review\nrole: advisor\nstatus: done\nattempts: 2\n"
+                                    "updated: 2026-11-06T00:00:00Z\nowns: []\n"
+                                    "---\n## Result\nVerdict: revise\nP1 D-1 — x\n")
+        code, _, err = self.roster("review", str(self.card), "--dry-run")
+        self.assertEqual(code, 0, err)
+        (self.card.parent.parent / "run.json").write_text('{"lite": true}')
+        code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 3, err)
+        self.assertIn("asked for changes in each of its 2 rounds or more (lite run)", out)
+
     def test_a_critique_round_its_engine_cut_off_is_not_a_round(self):
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
         (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")

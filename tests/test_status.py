@@ -344,6 +344,27 @@ class FinalReviewReminderTest(unittest.TestCase):
         (cards.parent / "run.json").write_text('{"card_reviews": "none"}')
         self.assertEqual(len(lines()), 1)
 
+    def test_a_small_lite_run_needs_no_final_review(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r2" / "cards"
+        cards.mkdir(parents=True)
+        write_card(cards / "00-plan.md", "00-plan", "lead", "done")
+        for cid in ("10-a", "20-b", "30-c"):
+            write_card(cards / f"{cid}.md", cid, "dev", "done", "tags: [security]\n")
+        write_card(cards / "80-final-check.md", "80-final-check", "tester", "done")
+
+        def lines(data):
+            out = []
+            status.status(config.Config(data, root, None), "r2", out.append)
+            return [line for line in out if line.startswith("final review")]
+
+        self.assertEqual(len(lines({})), 1)
+        self.assertEqual(lines({"lite": True}), [])  # three dev cards, each reviewed on its own
+        write_card(cards / "40-d.md", "40-d", "dev", "done")
+        self.assertEqual(len(lines({"lite": True})), 1)
+
 
 class UnreviewedTest(unittest.TestCase):
     def test_a_finished_dev_card_no_review_read_is_named(self):

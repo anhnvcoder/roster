@@ -164,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "run":
             cfg = config.load(Path.cwd(), args.profile or runner.run_profile(args.card))
+            cfg.data["lite"] = runner.lite(cfg.data, args.card)
             try:
                 return runner.run(cfg, args.role, args.card, override_of(args), args.dry_run,
                                   skip_plan_review=args.skip_plan_review)
@@ -231,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
             cfg = config.load(Path.cwd(), args.profile or runner.run_setting(args.card, "review")
                               or config.load(Path.cwd()).data.get("review_profile")
                               or runner.run_profile(args.card))
+            cfg.data["lite"] = runner.lite(cfg.data, args.card)
             try:
                 return review.review(cfg, args.card, args.level, args.dry_run, override=override_of(args),
                                      also=args.also, final=args.final, cross=not args.no_cross,

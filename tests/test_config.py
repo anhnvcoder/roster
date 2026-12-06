@@ -228,6 +228,13 @@ class GuardAndFallbackTest(unittest.TestCase):
         self.assertEqual(config.resolve(self.data, "reviewer").label, "claude/max/opus:high")
         self.assertEqual(config.resolve(self.data, "dev").label, "claude/max/sonnet:medium")
 
+    def test_a_lite_run_seats_every_role_one_effort_lower_unless_the_user_named_one(self):
+        lite = {**self.data, "lite": True}
+        self.assertEqual(chain(config.resolve(lite, "lead")),
+                         ["claude/max/fable:medium", "claude/max/opus:medium", "claude/max/sonnet:medium"])
+        self.assertEqual(config.resolve(lite, "dev").label, "claude/max/sonnet:low")
+        self.assertEqual(config.resolve(lite, "dev", {"effort": "high"}).label, "claude/max/sonnet:high")
+
     def test_security_card_is_not_routed_to_fable(self):
         lead = config.resolve(self.data, "lead", tags=["security"])
         self.assertEqual(chain(lead), ["claude/max/opus:high", "claude/max/sonnet:high"])

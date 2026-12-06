@@ -38,7 +38,7 @@ paid key, only security cards reviewed on their own:
 | `profile` | default profile (or a list in order of preference) |
 | `roles` | role → class `judgment` or `pattern` |
 | `providers` | ways in: `api` (`anthropic`, `openai`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → real id) |
-| `gate` | the gate's model and `questions`, `threshold` |
+| `gate` | the gate's model and `questions`, `threshold`, `lite_threshold` (for lite runs) |
 | `staffing` | model, the `roles` that get a tier, `question`, `choices` (a description of each tier), `floor` by tag, `review_floor` by the card's `review:` line |
 | `review.borderline` | the probability range counted as judgment |
 | `model_guards` | keeps a model off a role or tag; `instead` is who sits in its place |
@@ -53,6 +53,7 @@ Usually holds only:
 | `allow_providers` | always: which providers the data may go to ([enable for a project](../README.md#turn-it-on-for-a-project)) |
 | `sandbox: false` | the project's tools are blocked by the sandbox |
 | `profile` | to pin a profile |
+| `lite` | `true`: every run is lite, under any profile ([lite](lite.md#lite-runs)) |
 | `profiles` | the project's own profiles (for example one that sends routine work through a gateway) |
 | `gate`, `staffing` | the project's own gate questions, its own tier descriptions |
 | `review_profile` | every review of the project on one profile (for example `claude-api`) |
@@ -72,6 +73,7 @@ tables here, or the project will not get later changes to `roster.json`.
 | Key | Meaning |
 |---|---|
 | `profile` | profile (or list) for every card of the run |
+| `lite` | `true` or `false`: this run is lite or not, whatever `.roster.json` says ([lite](lite.md#lite-runs)) |
 | `review` | profile for every review of the run (plan, card, final) |
 | `cross` | cross review from another model family ([review](review.md#cross-review)) |
 | `card_reviews` | `security` or `none`: moves per-card reviews into the final review ([review](review.md#short-on-time-or-quota)) |

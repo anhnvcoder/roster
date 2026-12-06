@@ -29,35 +29,33 @@ Each roster card costs at least one dev run and one review run, on top of the pl
 roster pays off when the work has several parts, runs in parallel, or carries risk (security, data,
 migrations).
 
-## Profile `lite`
+## Lite runs
 
-In `.roster.json`:
+`"lite": true` in `.roster.json` (every run) or in a run's `run.json` (that run only). It works under every
+profile (`claude-sub`, `codex-sub`, `agy`, your own), so a ChatGPT-only or Gemini-only user gets it too:
 
 ```json
-{ "profile": "lite" }
+{ "profile": "codex-sub", "lite": true }
 ```
 
-| Seat | `claude-sub` (default) | `lite` |
+| What | Default | Lite |
 |---|---|---|
-| lead, advisor | opus high, plan critique fable high | opus medium |
-| dev, tester | haiku · sonnet high · opus high · opus xhigh · fable high (junior → expert) | haiku · sonnet medium · sonnet high · opus medium · opus high |
-| card review | judgment opus high, pattern sonnet high | judgment opus medium, pattern sonnet medium |
-| security review | opus xhigh | opus high |
-| final review | opus xhigh | opus medium |
+| Effort of every seat (lead, critique, dev tiers, tester, reviews) | as the profile seats it | one step lower: xhigh → high, high → medium, medium → low; same models. An effort you name with `--effort` stays |
+| Gate | judgment review from p 0.5 | from p 0.7 (`gate.lite_threshold`): more cards get the cheaper pattern review |
+| Plan critique | refuses a fourth round while it still asks for changes | refuses a third one; you decide (accept the findings, split the plan, or `--another-round`) |
+| Final review | every run except one card or two pattern cards | also not for a run of three dev cards or fewer |
 
-Everything else (checks, gate, quota records, fix-round escalation) works as in the default.
+Lite keeps what earns most: every card is still reviewed, security cards and the final check too, and
+every check roster makes in code still runs.
 
 If you also hold a Google AI Pro plan, `claude-agy` moves dev and tester to agy (Gemini), so the work
-that costs the most comes out of the Gemini quota instead of the Claude one.
+that costs the most comes out of the Gemini quota instead of the Claude one; lite works with it too.
 
 ## Other settings
 
 | Change | Saves | Gives up |
 |---|---|---|
 | Plan 3 to 6 cards per run; split bigger work into several runs | reviews, a shorter final review | you split the work yourself |
-| Raise the gate's threshold: `"gate": {"threshold": 0.7}` in `.roster.json` (default 0.5); more cards get a pattern review (sonnet, about $0.44) instead of judgment (about $1.70) | about 4× per review moved | a pattern review still asks for changes on 18% of cards, but reads less deeply |
-| Accept the plan after one or two critique rounds | about $3.40 per round | plan mistakes found later cost a code fix |
-| Skip the final review on a run of 3 cards or fewer | about $6.50 | nobody reads the run as a whole; with so few cards the card reviews mostly cover it |
 | Leave P2 findings for later instead of `roster followup` | one dev card and its review | small debts stay |
 
 ## Your own time

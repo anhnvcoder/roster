@@ -422,15 +422,15 @@ Paths under review:
     return path
 
 
-def critique_spent(plan_path: Path) -> str | None:
-    """The critique of a plan that has run its rounds (the first plan and two fixes of it) and still
-    asks for changes, by name; None otherwise. The main session fixes a plan between rounds, so
-    the lead's own fix rounds do not count them."""
+def critique_spent(plan_path: Path, rounds: int = runner.MAX_ATTEMPTS) -> str | None:
+    """The critique of a plan that has run its rounds (the first plan and two fixes of it; two in
+    a lite run) and still asks for changes, by name; None otherwise. The main session fixes a plan
+    between rounds, so the lead's own fix rounds do not count them."""
     for path in runner.review_cards(plan_path):
         rmeta, body = card.read(path)
         result = "\n".join(ln for ln in card.section(body, "## Result").split("\n")
                            if not ln.strip().startswith("<!--")).strip()
-        if (runner.attempts_of(rmeta) >= runner.MAX_ATTEMPTS and rmeta.get("status") == "done"
+        if (runner.attempts_of(rmeta) >= rounds and rmeta.get("status") == "done"
                 and runner.VERDICT_CHANGES.match(result)):
             return path.stem
     return None
@@ -467,10 +467,11 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     if final:
         raise ConfigError("--final reviews the whole run; it takes the run's lead card")
     if meta.get("role") == "lead":
-        spent = critique_spent(dev_path)
+        rounds = runner.LITE_CRITIQUE_ROUNDS if cfg.data.get("lite") else runner.MAX_ATTEMPTS
+        spent = critique_spent(dev_path, rounds)
         if spent and not another_round and not dry_run:
             out(f"{meta.get('id', dev_path.stem)} plan review → refused: {spent} asked for changes in each of its "
-                f"{runner.MAX_ATTEMPTS} rounds or more; ask the user (split the plan, accept the findings, "
+                f"{rounds} rounds or more{' (lite run)' if cfg.data.get('lite') else ''}; ask the user (split the plan, accept the findings, "
                 f"or one more round with --another-round)")
             return 3
         seat = lambda c: ("review", "plan")

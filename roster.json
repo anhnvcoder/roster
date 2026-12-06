@@ -56,7 +56,8 @@
       "secrets": "Does this change expose secrets or credentials: put keys, tokens, or passwords into code, config files, logs, error messages, or responses?",
       "untrusted": "Does this change run external programs or shell commands on data that users send, or parse files, archives or media that users upload?"
     },
-    "threshold": 0.5
+    "threshold": 0.5,
+    "lite_threshold": 0.7
   },
   "staffing": {
     "model": "jev",
@@ -133,25 +134,6 @@
         "final": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"}
       },
       "fallback": {"astra": ["sol"], "sol": ["terra", "luna"], "terra": ["luna"], "luna": ["terra"]}
-    },
-    "lite": {
-      "extends": "claude-sub",
-      "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
-      "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "medium"},
-      "tiers": {
-        "junior": {"engine": "claude", "provider": "claude-sub", "model": "haiku", "effort": "medium"},
-        "mid": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "medium"},
-        "senior": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "high"},
-        "staff": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
-        "expert": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"}
-      },
-      "review": {
-        "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
-        "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "medium"},
-        "plan": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
-        "security": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"},
-        "final": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"}
-      }
     },
     "claude-agy": {
       "extends": "claude-sub",

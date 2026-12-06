@@ -70,6 +70,12 @@ class GateTest(RunnerBase):
         self.assertEqual((self.meta()["review"], self.meta()["review_p"]), ("pattern", "0.02"))
         self.assertIn("-original\n+changed", FakeDecisions.states[0])
 
+    def test_a_lite_run_asks_more_of_the_gate_before_a_judgment_review(self):
+        FakeDecisions.p = {"auth": 0.6, "money": 0.1}
+        (self.card.parent.parent / "run.json").write_text('{"lite": true}')
+        _, out, _ = self.run_card("done")
+        self.assertIn("review pattern (jev 0.60 auth)", out)
+
     def test_a_risky_change_gets_a_judgment_review(self):
         FakeDecisions.p = {"auth": 0.97, "money": 0.1}
         _, out, _ = self.run_card("done")

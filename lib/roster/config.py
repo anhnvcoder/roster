@@ -55,6 +55,10 @@ class Resolved:
         return replace(self.fallbacks[0], fallbacks=self.fallbacks[1:], skipped=[])
 
 
+# a lite run (`"lite": true`) seats every role one effort lower, whatever the profile
+LITE_EFFORT = {"max": "xhigh", "xhigh": "high", "high": "medium", "medium": "low"}
+
+
 def deep_merge(base: dict, over: dict) -> dict:
     """Dicts merge key by key; anything else (scalars, lists) from `over` replaces `base`."""
     out = dict(base)
@@ -275,6 +279,8 @@ def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags
         entry = {**entry, **instead}
     # the role's entry, else the profile, else the project, else on; the budget cap belongs to
     # each step's provider
+    if data.get("lite") and not (override or {}).get("effort"):
+        entry = {**entry, "effort": LITE_EFFORT.get(entry.get("effort"), entry.get("effort"))}
     sandbox = entry.get("sandbox", entries.get("sandbox", data.get("sandbox", True)))
     steps = [entry["model"], *entries.get("fallback", {}).get(entry["model"], [])]
     usable: list[Resolved] = []

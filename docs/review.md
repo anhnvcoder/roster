@@ -115,8 +115,8 @@ work no card holds.
 - **Runs merged in parts** (PR-A then PR-B): each merge point has a final review. The later one marks the
   cards finished last time and keeps the old conclusions. A small fix by the main session (`roster
   fixed`) after the final review does not need a new final review; the final check card reads it.
-- A run of one card, or a small plan (at most 2 pattern cards), needs no final review, unless
-  `card_reviews` is on. `roster status` reminds you when the run is done without one. `--also` works here too.
+- A run of one card, or a small plan (at most 2 pattern cards), needs no final review, nor does a lite run of
+  3 dev cards or fewer ([lite](lite.md#lite-runs)), unless `card_reviews` is on. `roster status` reminds you when the run is done without one. `--also` works here too.
 
 ## Short on time or quota
 

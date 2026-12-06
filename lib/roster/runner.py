@@ -80,6 +80,19 @@ def run_setting(card_path: Path, key: str):
         raise ConfigError(f"{path}: invalid JSON") from None
 
 
+def lite(data: dict, card_path: Path) -> bool:
+    """Whether a run is lite: `lite` in its run.json, else in the project's `.roster.json`. Lite
+    works the same under every profile: each seat one effort lower, the gate's `lite_threshold`,
+    at most `LITE_CRITIQUE_ROUNDS` plan critiques, no final review for a run of `LITE_SMALL_RUN`
+    dev cards or fewer."""
+    own = run_setting(card_path, "lite")
+    return bool(data.get("lite") if own is None else own)
+
+
+LITE_CRITIQUE_ROUNDS = 2
+LITE_SMALL_RUN = 3
+
+
 def run_profile(card_path: Path) -> str | None:
     """The profile a run was told to use: `profile` in run.json beside its cards/ directory.
     It sits between the project's .roster.json and the command line's --profile. Its reviews

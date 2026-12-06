@@ -190,7 +190,7 @@ flowchart TD
 | [docs/workers.md](docs/workers.md) | running in parallel, what a worker may do, what roster checks after each run |
 | [docs/config.md](docs/config.md) | config samples, `roster.json`, `.roster.json`, `run.json`, shared resources |
 | [docs/eval.md](docs/eval.md) | each role's eval, the event log, `roster stats` |
-| [docs/lite.md](docs/lite.md) | using roster with little time and little quota: when not to use it, the `lite` profile, what can be cut |
+| [docs/lite.md](docs/lite.md) | using roster with little time and little quota: when not to use it, lite runs (any profile), what else can be cut |
 
 ## In the repo
 

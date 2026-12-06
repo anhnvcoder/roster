@@ -182,7 +182,8 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     profile = runner.run_profile(run_dir / "cards" / "x.md")
     if isinstance(profile, list):
         profile = " → ".join(profile)
-    out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else ""))
+    out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else "")
+        + (" · lite" if runner.lite(cfg.data, run_dir / "cards" / "x.md") else ""))
     minutes = cost = 0.0
     counts: dict[str, int] = {}
     tokens: dict[str, int] = {}
@@ -210,7 +211,7 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     skipped = unreviewed(cfg.data, run_dir / "cards")
     if skipped:
         out(f"not reviewed: {skipped}: roster review {runner.rel(run_dir / 'cards', cfg.project_root)}/<card>.md")
-    for lead, since in final_review_missing(run_dir / "cards", cfg.project_root):
+    for lead, since in final_review_missing(run_dir / "cards", cfg.project_root, cfg.data):
         out(f"final review older than {', '.join(since)}: roster review {lead} --final" if since
             else f"final review not run: roster review {lead} --final")
     late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
@@ -354,6 +355,10 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
     lines = [f"# {title}", "", "<!-- written by roster from the cards and logs; do not edit -->", "",
              f"- Work: {minutes['work']:.1f} min · review: {minutes['review']:.1f} min (worker time, every run)",
              f"- Spent: {spent_text(cost, used)}",
+             *([f"- Lite run: every seat one effort lower, judgment review from gate p "
+                f"{(cfg.data.get('gate') or {}).get('lite_threshold', 0.7)}, at most {runner.LITE_CRITIQUE_ROUNDS} plan "
+                f"critiques, no final review for {runner.LITE_SMALL_RUN} dev cards or fewer"]
+               if runner.lite(cfg.data, run_dir / "cards" / "x.md") else []),
              "", "Time and Spent cover every run of a card (fix rounds too); Review columns cover its reviews. "
              "Spent is money where the engine reports it (claude: the API price of the work, billed only "
              "on an API key; on a plan such as claude-sub it measures size, the plan is charged in quota), and the share of a subscription's 5-hour "
@@ -365,7 +370,7 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
     skipped = unreviewed(cfg.data, run_dir / "cards")
     if skipped:
         lines += ["", f"Not reviewed: {skipped}"]
-    for lead, since in final_review_missing(run_dir / "cards", cfg.project_root):
+    for lead, since in final_review_missing(run_dir / "cards", cfg.project_root, cfg.data):
         lines += ["", f"Final review older than {', '.join(since)}: `roster review {lead} --final`" if since
                   else f"Final review not run: `roster review {lead} --final`"]
     late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
@@ -433,12 +438,12 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
     return sorted(late)
 
 
-def final_review_missing(cards_dir: Path, root: Path) -> list[tuple[Path, list[str]]]:
+def final_review_missing(cards_dir: Path, root: Path, data: dict) -> list[tuple[Path, list[str]]]:
     """Lead cards whose planned cards are all done while no final review of the run is, or while
     a dev card outside the follow-up round finished after the last one (a run that merges in
     parts reviews each part): each with those cards, empty when none ran. A run of one card, or a
     small plan (`runner.small_plan`), needs none: nothing falls between its cards that their own
-    reviews did not read."""
+    reviews did not read; nor does a lite run of `runner.LITE_SMALL_RUN` dev cards or fewer."""
     cards = {p: card.read(p) for p in sorted(cards_dir.glob("*.md"))}
     metas = {p: m for p, (m, _) in cards.items() if m.get("role") not in runner.REVIEW_ROLES}
     planned = [p for p, m in metas.items() if m.get("role") in runner.PLANNED_ROLES]
@@ -447,6 +452,9 @@ def final_review_missing(cards_dir: Path, root: Path) -> list[tuple[Path, list[s
     # a run that left its cards' reviews to the final one needs it however small
     left = runner.run_setting(planned[0], "card_reviews") in ("security", "none")
     if not left and (len(planned) == 1 or runner.small_plan([runner.needs_judgment(*cards[p]) for p in planned])):
+        return []
+    devs = [p for p in planned if metas[p].get("role") == "dev"]
+    if not left and len(devs) <= runner.LITE_SMALL_RUN and runner.lite(data, planned[0]):
         return []
     missing = []
     for lead in (p for p, m in metas.items() if m.get("role") == "lead"):
