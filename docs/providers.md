@@ -83,28 +83,36 @@ guard of the `claude` engine: the write sandbox, the git deny list, the hooks. I
 ```json
 {
   "providers": {
-    "or-claude": {"api": "anthropic", "base_url": "https://openrouter.ai/api", "key_env": "OPENROUTER_API_KEY",
-                  "models": {"ds-pro": "deepseek/deepseek-v4-pro", "ds-flash": "deepseek/deepseek-v4.1-flash-1017"}}
+    "deepseek": {"api": "anthropic", "base_url": "https://api.deepseek.com/anthropic", "key_env": "DEEPSEEK_API_KEY",
+                 "models": {"ds-pro": "deepseek-v4-pro", "ds-flash": "deepseek-flash"}}
   },
   "profiles": {
-    "deepseek": {"extends": "claude-sub", "provider": "or-claude",
+    "deepseek": {"extends": "claude-sub", "provider": "deepseek",
                  "models": {"fable": "ds-pro", "opus": "ds-pro", "sonnet": "ds-flash", "haiku": "ds-flash"}}
   },
-  "prices": {"or-claude/ds-flash": {"input": 0.02, "output": 0.20}}
+  "prices": {
+    "deepseek/ds-flash": {"input": 0.3, "output": 1.2, "cache_read": 0.006, "cache_write": 0.3},
+    "deepseek/ds-pro": {"input": 1.32, "output": 3.96, "cache_read": 0.044, "cache_write": 1.32}
+  }
 }
 ```
 
 - `deepseek` seats every role the way `claude-sub` does, on DeepSeek. To keep the plan and the reviews on
   Claude: `{"profile": {"plan": "claude-sub", "work": "deepseek", "review": "claude-sub"}}`
-  ([mixing profiles](#mixing-profiles)). The project adds `or-claude` to its `allow_providers`.
+  ([mixing profiles](#mixing-profiles)). The project adds `deepseek` to its `allow_providers`.
+- **Vendor's own API or OpenRouter:** the vendor's own API sends your code to that vendor only. OpenRouter
+  routes a request to one of several hosts serving the model, often cheaper but a third party, possibly a
+  quantized build; pick a host in your OpenRouter settings if that matters. OpenRouter is the way to a model
+  whose vendor has no Anthropic-format API: `"base_url": "https://openrouter.ai/api"`, `"key_env":
+  "OPENROUTER_API_KEY"`, models by their OpenRouter id (`deepseek/deepseek-v4-pro`).
 - **Cost:** Claude Code prices only models it knows. For any other it guesses (about 45 times the list price
   in a trial with DeepSeek V4.1 Flash) and marks the guess; roster drops it, shows `$?` with the tokens, and
   `roster stats` and a run's `budget` estimate the cost from `prices` (USD per million tokens of `input`,
-  `output`, `cache_read`, `cache_write`; copy them from the provider's model page; the figures above are only
-  an example). Do not set `max_budget_usd` on such a provider: Claude Code would stop the worker on its
-  guessed cost.
+  `output`, `cache_read`, `cache_write`; copy them from the vendor's price page). The figures above are
+  DeepSeek's peak rates of 2026-12; off-peak is half, so the estimate is an upper bound. Do not set
+  `max_budget_usd` on such a provider: Claude Code would stop the worker on its guessed cost.
 - Claude Code is tuned for Claude models; another model may call tools less well. Try one small card first
-  (`roster run dev <card> --provider or-claude --model ds-flash`) before a whole run.
+  (`roster run dev <card> --provider deepseek --model ds-flash`) before a whole run.
 - Without the Claude harness: `pi` runs OpenRouter models through the `openrouter` provider, with no
   sandbox. Codex can reach an OpenAI-compatible provider declared in `~/.codex/config.toml`; roster has not
   been tried with a non-OpenAI model there.
