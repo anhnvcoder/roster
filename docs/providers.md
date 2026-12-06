@@ -115,8 +115,7 @@ guard of the `claude` engine: the write sandbox, the git deny list, the hooks. I
 - Claude Code is tuned for Claude models; another model may call tools less well. Try one small card first
   (`roster run dev <card> --provider deepseek --model ds-flash`) before a whole run.
 - Without the Claude harness: `pi` runs OpenRouter models through the `openrouter` provider, with no
-  sandbox. Codex can reach an OpenAI-compatible provider declared in `~/.codex/config.toml`; roster has not
-  been tried with a non-OpenAI model there.
+  sandbox. The `codex` engine is for OpenAI's models only.
 
 ## Machine-only config
 
