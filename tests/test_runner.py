@@ -1579,6 +1579,27 @@ class ParallelTest(RunnerBase):
         self.assertEqual(code, 1)
         self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
 
+    def test_a_change_a_codex_or_agy_card_alongside_made_is_not_this_cards_either(self):
+        readme = str(self.w.project / "README.md")
+        streams = {
+            "codex/codex-sub/sol:high": {"type": "item.started", "item": {
+                "type": "file_change", "changes": [{"path": readme, "kind": "update"}]}},
+            "agy/agy/neon:high": {"event": "step_update", "step_update": {
+                "step_index": 1, "step_type": "tool", "tool_name": "write_to_file",
+                "tool_info": {"name": "write_to_file", "parameters": {"TargetFile": readme}}}}}
+        for label, call in streams.items():
+            with self.subTest(label):
+                self.running("X-1", ["docs/"])
+                log = self.w.project / ".roster/runs/r9/logs/X-1.log"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_text(f"# roster run dev .roster/runs/r9/cards/X-1.md · {label} (profile x) · "
+                               "2026-10-21T00:00:00Z\n" + json.dumps(call) + "\n")
+                self.card.write_text(self.card.read_text().replace("status: done", "status: todo"))
+                (self.w.project / "README.md").write_text("before\n")
+                code, out, err = self.run_card("outside")
+                self.assertEqual(code, 0, out + err)
+                self.assertIn("changed by a card alongside, not by this worker: README.md (X-1)", out)
+
     def test_an_ignored_file_changed_beside_a_card_in_the_same_repository_is_not_blamed_unnamed(self):
         self.running("X-1", ["docs/"])
         code, out, err = self.run_card("dotenv")  # .env changes; this worker's calls never name it
@@ -2054,6 +2075,12 @@ class FailureReasonTest(unittest.TestCase):
         self.assertIsNone(self.reason(init, thinking, done))  # it answered: the card simply failed
         self.assertIsNone(self.reason("codex output without a claude stream"))
 
+    def test_a_codex_stream_that_ends_without_its_turn_was_cut_off(self):
+        started = {"type": "thread.started", "thread_id": "t"}
+        item = {"type": "item.started", "item": {"type": "command_execution", "command": "make test"}}
+        self.assertEqual(self.reason(started, {"type": "turn.started"}, item), "cut off")
+        self.assertIsNone(self.reason(started, item, {"type": "turn.completed", "usage": {}}))
+
     def test_claude_unknown_model_as_captured(self):
         self.assertEqual(runner.failure_reason(CLAUDE_MODEL_GONE, ""), "model unavailable")
 
@@ -2191,6 +2218,13 @@ class FallbackTest(RunnerBase):
         self.assertEqual(quota.windows_spent(both, True),
                          {"5h": 4, "week": 1, "left_5h": 91, "left_week": 97, "alone": True})
         self.assertEqual(quota.windows_spent(only, True), {"week": 4, "left_week": 56, "alone": True})
+        # the model that answered, which codex's --json stream does not name
+        (day / "rollout-2026-12-06T10-00-00-t-model.jsonl").write_text(json.dumps(
+            {"type": "turn_context", "payload": {"model": "gpt-6.1-terra"}}))
+        with mock.patch.dict(os.environ, {"CODEX_HOME": str(home)}):
+            seen = runner.read_output("codex", json.dumps({"type": "thread.started", "thread_id": "t-model"}),
+                                      Path("/nonexistent"))
+        self.assertEqual(seen.model_seen, "gpt-6.1-terra")
         self.assertRegex(quota.windows_refills(only), r"^week 56% full at ")
 
     def test_a_worker_that_finished_the_card_is_never_replaced(self):

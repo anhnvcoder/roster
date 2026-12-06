@@ -2319,15 +2319,17 @@ def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],
 
 
 def claimed_by(root: Path, entry: dict, path: str, repos: list[Path]) -> bool:
-    """Whether the claude worker of a card that ran alongside asked its tools to change `path` in
-    its latest run. Other engines' logs mix calls with their output, so they claim nothing."""
+    """Whether the worker of a card that ran alongside asked its tools to change `path` in its latest
+    run, read from its engine's stream (claude, codex `--json`, agy stream-json); a log of another
+    engine, or from before its stream was kept, claims nothing."""
     card_path = root / entry["card"]
     log = run_paths(root, card_path, card_path.stem).log
     if not log.is_file():
         return False
     last = re.split(r"(?m)^(?=# roster run )", log.read_text(encoding="utf-8", errors="replace"))[-1]
     engine = re.search(r"^# roster run \S+ \S+ · (\w+)/", last, re.M)
-    return bool(engine and engine.group(1) == "claude" and by_worker(root, path, repos, [], tool_inputs(last)))
+    calls = {"claude": tool_inputs, "codex": codex_calls, "agy": agy_calls}.get(engine.group(1) if engine else "")
+    return bool(calls and by_worker(root, path, repos, [], calls(last)))
 
 
 def _events(text: str):
@@ -2366,7 +2368,7 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
                 out.reply = event.get("result") or ""
                 sessions[event.get("session_id") or f"#{len(sessions)}"] = event
         elif engine == "codex" and kind == "thread.started":
-            quota.codex_windows(event.get("thread_id"), out.windows)
+            out.model_seen = quota.codex_windows(event.get("thread_id"), out.windows) or out.model_seen
         elif engine == "codex" and kind == "turn.completed" and isinstance(event.get("usage"), dict):
             u = event["usage"]
             add(input=u.get("input_tokens"), output=u.get("output_tokens"),
@@ -2472,6 +2474,9 @@ def failure_reason(segment: str, reply: str) -> str | None:
         return "cut off"
     if any(e.get("event") == "init" for e in events) and not any(e.get("event") == "result" for e in events):
         return "cut off"  # agy's stream, the same way
+    if any(e.get("type") == "thread.started" for e in events) \
+            and not any(e.get("type") in ("turn.completed", "turn.failed") for e in events):
+        return "cut off"  # codex's
     return None
 
 

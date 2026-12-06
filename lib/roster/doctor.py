@@ -17,7 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import config, engines, http_call, runner
+from . import config, engines, http_call, quota, runner
 from .config import Config, ConfigError
 
 CLIS = ("claude", "codex", "pi", "agy")
@@ -270,19 +270,25 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
     allowed = data.get("allow_providers")
     usable = {n: p for n, p in data.get("providers", {}).items() if allowed is None or n in allowed}
     # a login is checked only when a provider this project may use works through it
-    needs = {"codex" if p.get("codex_provider") else "claude" for p in usable.values() if not p.get("base_url")}
-    logins = []
+    needs = {"agy" if p.get("api") == "agy" else "codex" if p.get("codex_provider") else "claude"
+             for p in usable.values() if not p.get("base_url")}
+    logins, claude_ok = [], True
     if have["claude"] and "claude" in needs:
         env = {k: v for k, v in os.environ.items() if k not in engines.CLAUDE_AUTH_VARS}
         try:
             status = json.loads(_run(["claude", "auth", "status", "--json"], env)[1])
-            ok = status.get("authMethod") == "claude.ai"
+            ok = claude_ok = status.get("authMethod") == "claude.ai"
             logins.append(f"{'✓' if ok else '✗'} claude {status.get('subscriptionType') or status.get('authMethod')}")
         except json.JSONDecodeError:
+            claude_ok = False
             logins.append("✗ claude: auth status failed")
     if have["codex"] and "codex" in needs:
         login = runner.codex_login()
         logins.append("✓ codex ChatGPT" if login == "chatgpt" else f"✗ codex {login}, not ChatGPT")
+    agy_left = quota.left() if have["agy"] and "agy" in needs else None
+    if have["agy"] and "agy" in needs:  # `agy usage` answers only for a logged-in account
+        logins.append(f"✓ agy (Gemini 5h {agy_left['5h']}% · week {agy_left['week']}% left)" if agy_left
+                      else "✗ agy: `agy usage` gives no quota (not logged in?)")
     if "claude" in needs and any(os.environ.get(n) for n in engines.CLAUDE_AUTH_VARS):
         logins.append("ANTHROPIC_* in shell, kept from workers")
     if logins:
@@ -296,7 +302,8 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
     for name, p in usable.items():
         mark = "✗" if name in used else "–"
         if p.get("api") == "agy":
-            line = "✓ agy login" if have["agy"] else f"{mark} agy is not installed"
+            line = ("✓ agy login" if agy_left else f"{mark} agy is not logged in" if have["agy"]
+                    else f"{mark} agy is not installed")
         elif not p.get("base_url"):
             if p.get("codex_provider"):
                 line = "✓ ChatGPT login" if runner.codex_login() == "chatgpt" else f"{mark} codex is not logged in with ChatGPT"
@@ -363,6 +370,11 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
                                 prompt_file=Path("<prompt>"), last_message=Path("<last>"))
             missing = engines.missing_keys(cmd)
             reason = f"${', $'.join(missing)} not set" if missing else runner.login_problem(r)
+            # each subscription engine's login counts alike: claude, codex (login_problem), agy
+            if not reason and r.engine == "agy" and agy_left is None:
+                reason = "agy is not logged in (`agy usage` gives no quota)"
+            elif not reason and r.engine == "claude" and not r.provider_cfg.get("base_url") and not claude_ok:
+                reason = "claude is not logged in to a subscription (`claude auth login`)"
         if reason:
             by_reason.setdefault(reason, []).append(name)
     problems = [f"{reason} ({'every seat' if len(names) == len(seats) else ', '.join(names)})"

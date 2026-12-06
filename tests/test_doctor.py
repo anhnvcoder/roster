@@ -161,6 +161,21 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("Profile default, then company when it cannot work (global roster.json)", text)
         self.assertIn("fallback: claude/company/opus [company]", text)
 
+    def test_an_agy_provider_needs_an_agy_login_like_claude_and_codex(self):
+        data = config.deep_merge(self.w.load().data, {
+            "providers": {"agy": {"api": "agy", "models": {"neon": "gemini-4-neon"}}},
+            "profile": "g", "profiles": {"g": {"judgment": {"engine": "agy", "provider": "agy", "model": "neon"},
+                                                "pattern": {"engine": "agy", "provider": "agy", "model": "neon"}}}})
+        for left, login, provider in (({"5h": 87, "week": 96}, "✓ agy (Gemini 5h 87% · week 96% left)", "✓ agy login"),
+                                      (None, "✗ agy: `agy usage` gives no quota", "✗ agy is not logged in")):
+            with self.subTest(left=left), mock.patch.object(doctor.quota, "left", return_value=left):
+                lines = []
+                doctor.doctor(config.Config(data, self.w.project, None), lines.append)
+                text = "\n".join(lines)
+                self.assertIn(login, text)
+                self.assertIn(provider, text)
+                self.assertEqual("✓ ready" in text, left is not None)  # a missing login stops it, as for codex
+
     def test_a_codex_subscription_needs_a_chatgpt_login(self):
         data = config.deep_merge(self.w.load().data, {
             "providers": {"sub": {"api": "openai", "codex_provider": "openai", "models": {"sol": "gpt-sol"}}},

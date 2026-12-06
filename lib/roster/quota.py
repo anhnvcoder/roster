@@ -77,24 +77,28 @@ def claude_windows(event: dict, seen: dict) -> None:
             _fold(seen, short, w["utilization"] * 100, w.get("resetsAt"))
 
 
-def codex_windows(thread_id: str | None, seen: dict) -> None:
-    """Fold what Codex's own session file of `thread_id` says of its windows into `seen`."""
+def codex_windows(thread_id: str | None, seen: dict) -> str | None:
+    """Fold what Codex's own session file of `thread_id` says of its windows into `seen`; return the
+    model it names (its `--json` stream names none)."""
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     files = sorted((home / "sessions").rglob(f"rollout-*-{thread_id}.jsonl")) if thread_id else []
-    if not files:
-        return
-    for line in files[-1].read_text(encoding="utf-8", errors="replace").splitlines():
+    model = None
+    for line in files[-1].read_text(encoding="utf-8", errors="replace").splitlines() if files else []:
+        if '"turn_context"' in line or '"rate_limits"' in line:
+            try:
+                payload = json.loads(line).get("payload") or {}
+            except ValueError:
+                continue
+            model = payload.get("model") or model
         if '"rate_limits"' not in line:
             continue
-        try:
-            limits = (json.loads(line).get("payload") or {}).get("rate_limits") or {}
-        except ValueError:
-            continue
+        limits = payload.get("rate_limits") or {}
         for slot in ("primary", "secondary"):
             w = limits.get(slot) or {}
             short = CODEX_WINDOWS.get(w.get("window_minutes"))
             if short and w.get("used_percent") is not None:
                 _fold(seen, short, w["used_percent"], w.get("resets_at"))
+    return model
 
 
 def _fold(seen: dict, short: str, used: float, at) -> None:

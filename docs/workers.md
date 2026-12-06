@@ -10,8 +10,8 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 - Một dòng `- ` của `owns` chứa nhiều đường dẫn (cách nhau bằng dấu cách) bị từ chối trước khi bắt đầu
   (exit 2): mỗi đường dẫn một dòng `- `, không thì card không sở hữu đường dẫn nào và fail ở bước kiểm `owns`.
 - Khi kiểm `owns`, thay đổi nằm trong `owns` của card chạy cùng lúc được tính là của card đó.
-- Thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt, trừ khi worker (claude) của
-  một card chạy cùng lúc đã gọi tool sửa đúng file đó còn worker của card này không nhắc tới: khi đó
+- Thay đổi ngoài `owns` của mọi card thì card nào đang chạy cũng bị bắt, trừ khi worker (claude, codex hay agy,
+  đọc từ luồng output của nó) của một card chạy cùng lúc đã gọi tool sửa đúng file đó còn worker của card này không nhắc tới: khi đó
   chỉ card kia bị bắt ("changed by a card alongside, not by this worker").
 - Card dùng chung thứ ngoài file (database, port, dev server, render nặng) phải được lead xếp nối nhau
   bằng `after:` trong danh sách Result của card lead (card không có trường `after:`), hoặc khai qua
@@ -105,7 +105,7 @@ lúc như gọi subagent (tối đa 3). Trong lúc chạy, card và `owns` của
 ## Khi lần chạy không trọn
 
 - **Bị dừng từ bên ngoài** (giết tiến trình, máy treo) hoặc engine không làm được (phiên đăng nhập hết
-  hạn, hết quota, API lỗi, phiên claude bị cắt giữa chừng: luồng output dừng mà không có dòng kết quả,
+  hạn, hết quota, API lỗi, phiên claude, codex hay agy bị cắt giữa chừng: luồng output dừng mà không có dòng kết quả,
   dù mã thoát là 0; sau khi đã thử hết fallback): card còn `doing`, `roster status` ghi
   "not running: its last run was cut off". Lần chạy lại giữ hạng và không tính là vòng sửa. Máy mất
   mạng (`offline`: không tới được API) thì dừng ngay, không thử fallback, vì model nào cũng cần cùng
