@@ -101,25 +101,7 @@ that same run.
 ## Changing who works, in words
 
 You can change it at any time in the session: the main session writes `.roster/runs/<run>/run.json`
-(applies to every later command) or adds a flag to exactly one command. Without any of the phrases below,
-roster uses only `claude-sub`.
+(applies to every later command) or adds a flag to exactly one command. Without any such words, roster
+uses only `claude-sub`. The phrases it acts on, and what each one sets, are in
+[who-works.md](who-works.md): one table, read by the main session and by you.
 
-| You say | The main session does |
-|---|---|
-| "use the API" | `run.json` = profile `claude-api` (costs money on the paid key) |
-| "back to sub", "drop the API", "drop the gateway" | delete `run.json` |
-| "use the gateway" | `run.json` = the gateway's profiles in the machine's private config, for example `["gw-claude", "gw-codex"]` ([providers](providers.md#machine-only-config)) |
-| "use the gateway, fall back to sub on errors" | `run.json` = `["gw-claude", "gw-codex", "claude-sub"]` |
-| "let the gateway do the legwork" | the project's profile for that (junior and mid cards through the gateway) |
-| names a profile in the project's `.roster.json` | that profile goes into `run.json` |
-| "this card uses the API" | `--provider claude-api` for that command only |
-| "this card / this review / the lead uses the gateway's codex" | `--engine codex --provider gw-codex --model sol` for that command only |
-| "only codex reviews", "review with codex only" | `run.json` has `"review": "codex-sub"`: cards still follow the run's profile, every review (plan, card, final) sits on `codex-sub`'s review seat for its level; other profiles work too (`"review": "gw-codex"`, `"review": "claude-api"`) |
-| "review with agy", "codex is out of quota, review with Neon" | `run.json` has `"review": "agy"` and `agy` is in the project's `allow_providers` (edit it when no card is running): every review (plan, card, final) runs Gemini 4 Neon high through agy |
-| "every review of the project uses the API" | `.roster.json` has `"review_profile": "claude-api"` (edit it between two runs): every run without `review` in `run.json` reviews on that profile |
-| "plan and review on Codex, code on agy" | `run.json` has a mix: `{"profile": {"plan": "codex-sub", "work": "agy", "review": "codex-sub"}}` ([mixing profiles](providers.md#mixing-profiles)) |
-| "lite", "low on quota", "run it cheap" | `run.json` has `"lite": true`: same profile, every seat one effort lower, more pattern reviews, at most two plan critiques ([lite](lite.md#lite-runs)) |
-| "final review only", "skip per-card reviews" | `run.json` has `"card_reviews": "security"` ([review](review.md#short-on-time-or-quota)) |
-| "review with Fable" | `roster review <card> --model fable` |
-| "add an Astra advisor", "review the plan with both Fable and Astra" | `roster review <lead card> --also codex-sub` (through the gateway: `--also gw-codex`) |
-| "cross review with codex", "add a codex reviewer" | `roster review <dev card> --also codex-sub` for the card you name; with no card named, the `security` cards |

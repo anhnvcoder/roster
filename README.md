@@ -131,7 +131,7 @@ flowchart TD
 - The main session calls the steps with `roster run` / `roster review`. Jev's tiering and the gate roster does
   itself inside `roster run dev`; roster copies the review's findings into the card itself for the fix round.
 - To change who does the work (use the API, use codex review, only a final review, …), say it in words:
-  [the table of phrases](docs/seats.md#changing-who-works-in-words).
+  [the table of phrases](docs/who-works.md).
 - While a run is going, the main session does not edit the product's code, configuration or docs itself: every
   change goes through a card and a review, except a small fix whose exact fix was named (`roster fixed`).
   `roster status` lists files edited after the last card ended that no card made (in a folder of several repos:

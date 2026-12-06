@@ -6,8 +6,8 @@ or reviewer for a run, a card or a review. Find the row, do what it says, and sa
 | The user says (any language) | Do |
 |---|---|
 | "use the API" | write `{"profile": "claude-api"}` to `.roster/runs/<run>/run.json`: every card of the run, reviews included, then runs on the paid key. Mention that it spends API credit. |
-| "back to Max" | delete that `run.json` |
-| "use the gateway" | the gateway's profiles from this machine's local config (`~/.config/roster/roster.json`, see `docs/providers.md`) as a list in `run.json`, e.g. `{"profile": ["<gateway>-claude", "<gateway>-codex"]}` (Claude first, codex when it runs out), if the project's `allow_providers` allows them; otherwise say it does not |
+| "back to sub", "back to Max", "drop the API", "drop the gateway" | delete that `run.json` |
+| "use the gateway" | the gateway's profiles from this machine's local config (`~/.config/roster/roster.json`, see `docs/providers.md`) as a list in `run.json`, e.g. `{"profile": ["<gateway>-claude", "<gateway>-codex"]}` (Claude first, codex when it runs out; "fall back to sub on errors" adds `"claude-sub"` at the end), if the project's `allow_providers` allows them; otherwise say it does not |
 | "let the gateway do the routine work" | the profile in the project's `.roster.json` that does this (junior and mid cards on the gateway) in `run.json`; if the project has none, say so |
 | the user names a profile of the project's `.roster.json` | that profile in `run.json` |
 | "run it on Codex" | `{"profile": "codex-sub"}` in `run.json` (Codex on the ChatGPT login: Sol, Astra for the plan critique, Luna for junior cards), if `allow_providers` allows `codex-sub` |
