@@ -29,12 +29,26 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
 
 ## Frontmatter và các mục
 
-- Bắt buộc: `id`, `role`, `status`, `updated`, `attempts`, `owns`.
-- Tuỳ chọn:
-  - `tags`: `security` cho card về xác thực, phân quyền, lỗ hổng;
-  - `tier`: ghim hạng, không bị nâng;
-  - `sandbox: false`: tắt sandbox cho riêng card này (server lắng nghe port, trình duyệt, bundler);
-  - `uses`: tài nguyên dùng chung mà card giữ ([cấu hình](config.md#tài-nguyên-dùng-chung)).
+| Trường | Ai ghi | Nghĩa | Ví dụ |
+|---|---|---|---|
+| `id`, `role` | lead | tên card (trùng tên file), vai: `lead`, `dev`, `tester`, `reviewer`, `advisor`, `human` | `30-db-schema`, `dev` |
+| `status` | lead `todo`; worker, roster | `todo`, `doing`, `done`, `blocked`, `failed` | `done` |
+| `updated` | worker, roster | lần đổi cuối, UTC | `2026-12-05T19:48:36Z` |
+| `attempts` | lead `0`; roster | số lượt chạy (lượt sửa sau review cũng tính) | `2` |
+| `owns` | lead | đường dẫn card được sửa | `src/app/`, `tests/` |
+| `tags` | lead, tuỳ chọn | `security` cho card về xác thực, phân quyền, lỗ hổng | `[security]` |
+| `uses` | lead, tuỳ chọn | tài nguyên dùng chung card giữ ([cấu hình](config.md#tài-nguyên-dùng-chung)) | `[k3d-svp, port:3002]` |
+| `sandbox` | lead, tuỳ chọn | `false`: tắt sandbox cho card này (server lắng nghe port, trình duyệt, cài package) | `false` |
+| `tier` | lead, tuỳ chọn | ghim hạng, lượt sửa không nâng | `senior` |
+| `worker` | roster | ai chạy lượt gần nhất: `engine/provider/model:effort` | `agy/agy/neon:high` |
+| `last_run` | roster | lượt gần nhất mất bao lâu, tốn gì (tiền, % quota gói) | `5m33s · agy 5h −5% week −1%` |
+| `staffing` | roster | vì sao ngồi ghế đó (hạng, nâng hạng ở lượt sửa, sandbox tắt) | `escalated senior → staff (fix round 1)` |
+| `tier_used` | roster | hạng đã chạy | `staff` |
+| `base_tree`, `head_tree` | roster | ảnh cây thư mục trước lượt đầu và sau lượt mới nhất: diff riêng của card | id git tree |
+| `review`, `review_p`, `review_on` | roster (gate) | loại review gate chọn, xác suất cần review, vì sao | `judgment`, `0.99`, `schema` |
+
+Template [templates/card.md](../templates/card.md) có sẵn các trường lead ghi; các trường tuỳ chọn và trường của
+roster nằm trong comment của frontmatter (xem ở bản thô, bảng render của GitHub không hiện comment).
 - Các mục: Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions.
 - Kết quả đọc từ Result và Blockers của card, không đọc từ câu trả lời của worker.
 - `role: human`: bước chỉ bạn làm được (tài khoản, key, lệnh chạm cloud). roster không chạy nó; phiên
