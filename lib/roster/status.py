@@ -355,7 +355,8 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
              f"- Work: {minutes['work']:.1f} min · review: {minutes['review']:.1f} min (worker time, every run)",
              f"- Spent: {spent_text(cost, used)}",
              "", "Time and Spent cover every run of a card (fix rounds too); Review columns cover its reviews. "
-             "Spent is money where the engine reports it (claude), and the share of a subscription's 5-hour "
+             "Spent is money where the engine reports it (claude: the API price of the work, billed only "
+             "on an API key; on a plan such as claude-sub it measures size, the plan is charged in quota), and the share of a subscription's 5-hour "
              "and weekly windows where it reports them (agy, a claude or codex plan): `<1%` is under one "
              "percent; the share is an upper bound when other workers or sessions spent from the same plan "
              "meanwhile. Worked by: model, effort (provider).", "",
