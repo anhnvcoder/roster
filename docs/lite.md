@@ -48,7 +48,7 @@ profile (`claude-sub`, `codex-sub`, `agy`, your own), so a ChatGPT-only or Gemin
 Lite keeps what earns most: every card is still reviewed, security cards and the final check too, and
 every check roster makes in code still runs.
 
-If you also hold a Google AI Pro plan, `claude-agy` moves dev and tester to agy (Gemini), so the work
+If you also hold a Google AI Pro plan, `claude-agy` moves dev (all but the expert tier) and tester to agy (Gemini), so the work
 that costs the most comes out of the Gemini quota instead of the Claude one; lite works with it too.
 
 ## Other settings

@@ -42,7 +42,7 @@ paid key, only security cards reviewed on their own:
 | `staffing` | model, the `roles` that get a tier, `question`, `choices` (a description of each tier), `floor` by tag, `review_floor` by the card's `review:` line |
 | `review.borderline` | the probability range counted as judgment |
 | `model_guards` | keeps a model off a role or tag; `instead` is who sits in its place |
-| `profiles` | each profile (or a mix: `plan`, `work`, `review` naming profiles): `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
+| `profiles` | each profile (or a mix: `plan`, `work`, `review`, optional `tiers.<tier>`, naming profiles): `judgment`, `pattern`, `overrides` (by role), `tiers`, `review` (`judgment`, `pattern`, `plan`, `security`, `final`), `fallback`, `sandbox`, `extends` |
 
 ## `.roster.json` (the project's)
 

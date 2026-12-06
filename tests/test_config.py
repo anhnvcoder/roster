@@ -406,16 +406,20 @@ class ShippedConfigTest(unittest.TestCase):
         self.assertEqual([f.model for f in config.resolve(data, "dev", seat=("tiers", "senior")).fallbacks],
                          ["terra", "luna"])
 
-    def test_claude_agy_plans_and_reviews_on_claude_and_builds_on_agy_at_every_tier(self):
+    def test_claude_agy_plans_reviews_and_takes_the_expert_tier_on_claude_and_builds_on_agy(self):
         # a per-role override alone loses to the tier staffing picks: the profile sets the tiers too
         data = config.deep_merge(config.read_json(config.GLOBAL_CONFIG), {"profile": "claude-agy"})
         for role, seat in (("lead", None), ("advisor", ("review", "plan")), ("reviewer", ("review", "judgment"))):
             with self.subTest(role=role):
                 self.assertEqual(config.resolve(data, role, seat=seat).engine, "claude")
         for role, seat in (("dev", None), ("tester", None), *(("dev", ("tiers", t)) for t in
-                           ("junior", "mid", "senior", "staff", "expert"))):
+                           ("junior", "mid", "senior", "staff"))):
             with self.subTest(role=role, seat=seat):
                 self.assertEqual(config.resolve(data, role, seat=seat).engine, "agy")
+        expert = config.resolve(data, "dev", seat=("tiers", "expert"))
+        self.assertEqual([expert.label] + [f.label for f in expert.fallbacks],
+                         ["claude/claude-sub/fable:high", "claude/claude-sub/opus:high", "claude/claude-sub/sonnet:high"])
+        self.assertEqual(config.section(data, "tiers")["expert"]["model"], "fable")  # what staffing and doctor list
 
     def test_a_mix_seats_each_part_of_a_run_on_its_own_profile(self):
         with tempfile.TemporaryDirectory() as tmp:

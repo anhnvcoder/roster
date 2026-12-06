@@ -109,7 +109,8 @@ def load(cwd: Path, profile: str | None = None, global_path: Path | None = None)
 
 
 # a mix profile seats each part of a run on another profile: {"plan": "claude-sub", "work": "agy",
-# "review": "claude-sub"}; each seat takes that profile's models, efforts and fallbacks
+# "review": "claude-sub"}; each seat takes that profile's models, efforts and fallbacks. A tier of
+# the work may sit elsewhere: "tiers.expert": "claude-sub"
 PARTS = ("plan", "work", "review")
 
 
@@ -143,12 +144,13 @@ def part_of(role: str, seat: tuple[str, str] | None) -> str:
     return {"lead": "plan", "advisor": "plan", "reviewer": "review"}.get(role, "work")
 
 
-def part_profile(data: dict, name: str, part: str) -> str:
-    """The profile a mix names for `part`; any other profile is its own."""
+def part_profile(data: dict, name: str, part: str, seat: tuple[str, str] | None = None) -> str:
+    """The profile a mix names for `part` (for a tier seat, its own `tiers.<tier>` first); any other
+    profile is its own."""
     own = (data.get("profiles") or {}).get(name)
     if not is_mix(own):
         return name
-    target = own.get(part)
+    target = (own.get(f"tiers.{seat[1]}") if seat and seat[0] == "tiers" else None) or own.get(part)
     if not target:
         raise ConfigError(f"profile '{name}' is a mix without '{part}': name a profile for each of {', '.join(PARTS)}")
     if is_mix((data.get("profiles") or {}).get(target)):
@@ -178,8 +180,12 @@ def section(data: dict, key: str, profile: str | None = None) -> dict:
     """A top-level section (`tiers`, `review`) with a profile's own version of it (the main
     profile's unless named) merged on top: a profile holds its own seats."""
     try:
-        name = part_profile(data, profile or chain(data)[0], "review" if key == "review" else "work")
+        mixed = profile or chain(data)[0]
+        name = part_profile(data, mixed, "review" if key == "review" else "work")
         own = profile_entries(data, name).get(key, {})
+        if key == "tiers":  # a tier a mix seats elsewhere
+            own = {tier: profile_entries(data, part_profile(data, mixed, "work", ("tiers", tier))).get("tiers", {}).get(tier, seat)
+                   for tier, seat in own.items()}
     except ConfigError:
         own = {}
     return deep_merge(data.get(key, {}), own)
@@ -309,7 +315,7 @@ def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags
     if role not in roles:
         raise ConfigError(f"role '{role}' is not in roles; known: {', '.join(sorted(roles))}")
     role_class = roles[role]
-    profile = part_profile(data, profile, part_of(role, seat))
+    profile = part_profile(data, profile, part_of(role, seat), seat)
     entries = profile_entries(data, profile)
     if role_class not in entries:
         raise ConfigError(f"profile '{profile}' has no '{role_class}' entry (role '{role}')")

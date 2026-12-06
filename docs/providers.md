@@ -26,13 +26,18 @@ A run can sit each of its three parts on a different profile:
 { "profile": { "plan": "codex-sub", "work": "agy", "review": "codex-sub" } }
 ```
 
+One tier of the work can sit apart: `"tiers.expert": "claude-sub"` puts the hardest cards on Claude while
+`work` keeps the rest on agy.
+
 Write it in place of a profile name in `.roster.json` or a run's `run.json` (it is named after its parts,
 `codex-sub+agy+codex-sub`), or name it under `profiles` to reuse it. Each part names a plain profile and takes
 its models, efforts and fallbacks; `lite` lowers it like any profile. `roster doctor` shows every seat.
-The shipped `claude-agy` is such a mix: `{"plan": "claude-sub", "work": "agy", "review": "claude-sub"}`.
+The shipped `claude-agy` is such a mix: `{"plan": "claude-sub", "work": "agy", "tiers.expert": "claude-sub",
+"review": "claude-sub"}`. Claude plans, reviews (the other model family than the code's) and takes the expert
+cards; agy does the volume: junior to staff dev and the tester.
 A seat on an engine keeps that engine's limits ([workers](workers.md)).
 
-A single seat of your own (a Fable lead, an API seat for the expert tier) still goes in a profile of the
+A single seat of your own (a Fable lead) still goes in a profile of the
 project's `.roster.json` with `extends` and `overrides`.
 
 ## Machine-only config
