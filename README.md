@@ -27,10 +27,11 @@ One Claude session that does a large task from start to finish usually runs into
 - **Checkpoints in code:** a card that edits files outside `owns`, changes git history on its own or runs out of
   its 2 fix rounds is stopped; no review means no final review; two cards that share a port or a cluster run one
   after the other.
-- **The right model for the right job:** who sits in which seat is configuration (engine `claude`, `codex` or
-  `pi`; which plan or key pays; model; effort). Routine work goes to a cheap model, money, security and
-  infrastructure work to a strong one; a card that fails review moves up a tier on its own. By default it uses
-  the Claude plan; reviews can move to Codex.
+- **The right model for the right job:** who sits in which seat is configuration (engine `claude`, `codex`,
+  `agy` or `pi`; which plan or key pays; model; effort). Routine work goes to a cheap model, money, security and
+  infrastructure work to a strong one; a card that fails review moves up a tier on its own. By default
+  everything runs on the Claude plan; the plan, the work and the reviews can each sit on another plan
+  ([pick a setup](#pick-a-setup)).
 - **Trackable:** `roster status` shows for each card who did it, how long it took, what it cost and what the
   review said; `roster watch` reports progress while it runs; `roster stats` gives statistics across all projects.
 
@@ -45,7 +46,7 @@ a small model that scores risk) are optional. Without Jev, cards run at tier `mi
 `review: judgment` cards from `senior`) and the review level follows the card's `review:` line.
 
 ```bash
-git clone <roster repository URL> ~/tools/roster
+git clone https://github.com/anhnvcoder/roster.git ~/tools/roster
 ln -s ~/tools/roster/bin/roster ~/.local/bin/roster
 roster doctor              # CLIs, logins, keys, whether each provider serves its models, who sits where
 python3 -m unittest        # run in the repository folder
@@ -53,6 +54,29 @@ python3 -m unittest        # run in the repository folder
 
 Providers only your machine uses (a company gateway, your own key) go in `~/.config/roster/roster.json`;
 do not edit the repo's `roster.json`: [this machine's own config](docs/providers.md#machine-only-config).
+
+## Pick a setup
+
+roster drives its workers through the CLIs you are already logged in to; it never takes a login's token out.
+Your main session (where you talk) is Claude Code or Codex. Pick the row for the plans you hold; the
+`profile` goes in the project's `.roster.json` (`roster init --profile <name>` writes it):
+
+| You hold | `profile` | Who works |
+|---|---|---|
+| a Claude plan (Pro, Max) | `claude-sub` (default) | every seat on Claude: Opus plans and reviews, dev from Haiku to Fable by how hard the card is |
+| a Claude plan and Google AI Pro | `claude-agy` | Claude plans, reviews and takes the hardest cards; agy (Gemini) does the rest of the dev work and the tests, so the bulk of the work comes out of the Gemini quota |
+| a ChatGPT plan | `codex-sub` | every seat on Codex (Sol, Astra, Terra, Luna); open the main session in Codex ([Codex only](#codex-only)) |
+| a ChatGPT plan and Google AI Pro | `{"plan": "codex-sub", "work": "agy", "review": "codex-sub"}` | Codex plans and reviews, agy builds |
+| an Anthropic API key | `claude-api` | as `claude-sub`, billed per token; also a backup: `["claude-sub", "claude-api"]` moves to the key only when the plan runs out |
+
+- Each part of a run can sit on its own plan: `plan` (the lead, the plan critique), `work` (dev, tester),
+  `review` (card, security and final reviews), and one dev tier apart, such as `"tiers.expert": "claude-sub"`
+  ([mixing profiles](docs/providers.md#mixing-profiles)).
+- Short of time or quota: add `"lite": true` to any of these. Same models, one effort lower, fewer
+  rounds; every card is still reviewed ([lite](docs/lite.md)).
+- Reviews read best from another model family than the one that wrote the code: in the mixes above the
+  code is agy's and the reviews are Claude's or Codex's.
+- `roster doctor` shows the seats of the profile you picked, and whether each login works.
 
 ## Turn it on for a project
 
@@ -94,6 +118,26 @@ holds only `codex-sub`. With no Claude provider allowed, the main session is the
   project (`~/.local/state/roster/`) and starts the `codex` workers itself.
 - Cost shows `$?` because codex runs on the ChatGPT plan's quota; `roster status` records the token counts.
 `roster remove` removes exactly what `init` created and keeps `.roster/runs`.
+
+## Your first run
+
+In the project's Claude Code (or Codex) session, describe the work and say to use roster:
+
+```text
+use roster to add CSV export to the orders page: owners only, at most 10,000 rows, a test for each case
+```
+
+1. The lead reads the code and writes a plan of cards in `.roster/runs/<run>/cards/`; it may ask you a few
+   questions first. An advisor critiques the plan; the main session fixes it until the advisor approves.
+2. **You read the plan and say go.** This is the one stop that always comes.
+3. The dev cards run (up to three side by side), each reviewed when done; a card the review rejects runs
+   again one tier up. At the end, a final review reads the run as a whole and a tester checks it.
+4. Read `.roster/runs/<run>/README.md`: every card with who did it, its reviews, the time and the spend.
+   Nothing is committed: you decide what to commit and push.
+
+A typical run (the middle half of 83 runs with two cards or more, 2026-11 to 2026-12) has about 10 dev cards
+and takes about 7 hours, 4 of them worker time; at API prices its work would cost $43 to $140, which a plan
+pays in quota instead. A small change does not need roster: plain Claude Code is quicker.
 
 ## Daily use
 
@@ -182,11 +226,12 @@ flowchart TD
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | the modules, the data, what code decides and what the model decides |
 | [docs/adr/](docs/adr/README.md) | architecture decisions and their reasons |
-| [docs/seats.md](docs/seats.md) | who sits in which seat at each step, why, the fallback when a model fails, changing who works in words |
-| [docs/providers.md](docs/providers.md) | providers, profiles, keys, engines, when a new model comes out |
+| [docs/seats.md](docs/seats.md) | who sits in which seat at each step, why, the fallback when a model fails |
+| [docs/who-works.md](docs/who-works.md) | changing who works in words: each phrase and what it sets |
+| [docs/providers.md](docs/providers.md) | providers, profiles, mixing profiles, keys, engines, when a new model comes out |
 | [docs/jev.md](docs/jev.md) | Jev tiers cards and the gate decides the review level |
 | [docs/cards.md](docs/cards.md) | naming cards, the files of a run, frontmatter, what roster takes care of itself |
-| [docs/review.md](docs/review.md) | plan critique, review of each card, cross review, final review, low-quota mode |
+| [docs/review.md](docs/review.md) | plan critique, review of each card, cross review, final review, leaving card reviews to the final one |
 | [docs/workers.md](docs/workers.md) | running in parallel, what a worker may do, what roster checks after each run |
 | [docs/config.md](docs/config.md) | config samples, `roster.json`, `.roster.json`, `run.json`, shared resources |
 | [docs/eval.md](docs/eval.md) | each role's eval, the event log, `roster stats` |

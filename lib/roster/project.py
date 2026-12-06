@@ -140,9 +140,9 @@ def next_steps(cwd: Path, out=print) -> None:
     if codex:
         steps.append("open a new Codex session here with full access (`codex --sandbox danger-full-access`: "
                      "roster writes its state outside the project and starts codex workers) and give the "
-                     "intent, e.g. \"Dùng roster cho …\"")
+                     "intent, e.g. \"use roster for …\"")
     else:
-        steps.append("open a new Claude Code session here and give the intent, e.g. \"Dùng roster cho …\"")
+        steps.append("open a new Claude Code session here and give the intent, e.g. \"use roster for …\"")
     out("next:")
     for i, step in enumerate(steps, 1):
         out(f"  {i}. {step}")
