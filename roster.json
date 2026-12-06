@@ -164,6 +164,25 @@
         "dev": {"engine": "pi", "provider": "openrouter", "model": "deepseek", "effort": "medium"}
       }
     },
+    "lite": {
+      "extends": "claude-sub",
+      "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
+      "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "medium"},
+      "tiers": {
+        "junior": {"engine": "claude", "provider": "claude-sub", "model": "haiku", "effort": "medium"},
+        "mid": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "medium"},
+        "senior": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "high"},
+        "staff": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
+        "expert": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"}
+      },
+      "review": {
+        "judgment": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
+        "pattern": {"engine": "claude", "provider": "claude-sub", "model": "sonnet", "effort": "medium"},
+        "plan": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"},
+        "security": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"},
+        "final": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "medium"}
+      }
+    },
     "claude-agy": {
       "extends": "claude-sub",
       "overrides": {

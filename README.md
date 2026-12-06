@@ -192,6 +192,7 @@ flowchart TD
 | [docs/workers.md](docs/workers.md) | chạy song song, worker được làm gì, roster kiểm gì sau mỗi lần chạy |
 | [docs/config.md](docs/config.md) | mẫu cấu hình, `roster.json`, `.roster.json`, `run.json`, tài nguyên dùng chung |
 | [docs/eval.md](docs/eval.md) | eval của từng vai, sổ sự kiện, `roster stats` |
+| [docs/lite.md](docs/lite.md) | dùng roster khi ít thời gian, ít quota: khi nào không dùng, profile `lite`, các thứ có thể cắt |
 
 ## Trong repo
 
