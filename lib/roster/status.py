@@ -13,13 +13,16 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import active, card, config, runner
+import json
+
+from . import active, card, config, quota, runner
 from .config import Config, ConfigError
 from .review import unreviewed
 
 HEADER = re.compile(r"^# roster run \S+ \S+ · (\S+) \(profile [^)]*\) · (\S+)$")
 HOP = re.compile(r"^# fallback: \S+ → (\S+) · reason:")
 END = re.compile(r"^# roster: \w+ after (\d+)s$")
+QUOTA = re.compile(r"^# roster: quota (\S+) (\{.*\})$", re.M)
 
 
 def run_dir_of(cfg: Config, run: str | None) -> Path:
@@ -41,7 +44,7 @@ def facts(run_dir: Path, path: Path) -> dict:
     meta, body = card.read(path)
     cid = str(meta.get("id") or path.stem)
     f = {"meta": meta, "body": body, "id": cid, "ran": False, "runs": 0, "label": "?", "minutes": 0.0, "cost": None,
-         "tokens": {}, "reply": ""}
+         "tokens": {}, "reply": "", "quota": {}}
     log = run_dir / "logs" / f"{cid}.log"
     if not log.is_file():
         return f
@@ -68,6 +71,18 @@ def facts(run_dir: Path, path: Path) -> dict:
             f["cost"] = (f["cost"] or 0) + output.cost_usd
         for key, value in output.tokens.items():
             f["tokens"][key] = f["tokens"].get(key, 0) + value
+        # what it spent of its subscription: the line roster wrote, else (a run from before that
+        # line) the windows Claude or Codex reported themselves; an older agy run has nothing
+        engine = f["label"].split("/")[0]
+        kept = QUOTA.search(chunk)
+        used = (json.loads(kept.group(2)) if kept else
+                quota.windows_spent(output.windows, False) if output.windows else None)
+        if used:
+            engine = kept.group(1) if kept else engine
+            mine = f["quota"].setdefault(engine, {})
+            for window in ("5h", "week"):
+                if window in used:
+                    mine[window] = mine.get(window, 0) + used[window]
     f.update(ran=True, runs=len(runs))
     return f
 
@@ -77,6 +92,25 @@ OPEN_LINE = re.compile(r"^OPEN:\s*(?!none\b)(\S.*)$", re.M | re.I)
 
 def _count(n: int) -> str:
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e3 else str(n)
+
+
+spent_text = quota.spent_text
+
+
+def who(label: str) -> str:
+    """`claude/claude-sub/fable:high` → `fable high (claude-sub)`: the model first, as a person asks."""
+    parts = label.split("/")
+    if len(parts) != 3:
+        return label
+    model, _, effort = parts[2].partition(":")
+    return f"{model}{' ' + effort if effort else ''} ({parts[1]})"
+
+
+def add_quota(total: dict, used: dict) -> None:
+    for engine, q in used.items():
+        mine = total.setdefault(engine, {})
+        for window, pct in q.items():
+            mine[window] = mine.get(window, 0) + pct
 
 
 def tokens_text(tokens: dict) -> str:
@@ -110,6 +144,8 @@ def card_line(run_dir: Path, path: Path, width: int = 16) -> tuple[str, float, f
         parts.append(f"gate {runner.gate_of(body)}")
     parts.append(f"{f['minutes']:.1f} min")
     parts.append(f"${f['cost']:.2f}" if f["cost"] is not None else "$?")
+    if f["quota"]:
+        parts.append(spent_text(None, f["quota"]))
     unpriced = f["tokens"] if f["cost"] is None else {}
     if unpriced:
         parts.append(tokens_text(unpriced))
@@ -286,11 +322,13 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
         return None
     reviews = {p for p in cards if runner.role_of(p) in runner.REVIEW_ROLES}
     title = run_dir.name
-    rows, minutes, cost = [], 0.0, 0.0
+    rows, minutes, cost, used = [], {"work": 0.0, "review": 0.0}, 0.0, {}
+    found = {path: facts(run_dir, path) for path in cards}
     for path in cards:
-        f = facts(run_dir, path)
-        minutes += f["minutes"]
+        f = found[path]
+        minutes["review" if path in reviews else "work"] += f["minutes"]
         cost += f["cost"] or 0
+        add_quota(used, f["quota"])
         if path in reviews:
             continue
         meta = f["meta"]
@@ -301,14 +339,28 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
         mine = [r for r in sorted(reviews) if any(
             r.stem == base or r.stem.startswith(base + "-")
             for base in (f"{path.stem}{sep}{kind}" for sep in ".-" for kind in ("review", "final-review")))]
-        review = ", ".join(f"[{r.stem[len(path.stem) + 1:]}: {verdict(r)}](cards/{r.name})" for r in mine) or "—"
+        review = "<br>".join(f"[{r.stem[len(path.stem) + 1:]}: {verdict(r)}](cards/{r.name})"
+                             + (f" by {who(found[r]['label'])}" if found[r]["ran"] else "") for r in mine) or "—"
+        r_cost = [found[r]["cost"] for r in mine if found[r]["cost"] is not None]
+        r_used: dict = {}
+        for r in mine:
+            add_quota(r_used, found[r]["quota"])
+        r_minutes = sum(found[r]["minutes"] for r in mine)
         status_ = str(meta.get("status")) + (f" ({f['runs']} runs)" if f["runs"] > 1 else "")
         rows.append(f"| [{path.stem}](cards/{path.name}) | {meta.get('role')} | {status_} | "
-                    f"{f['label'] if f['ran'] else '—'} | {review} | {f['minutes']:.1f} min | "
-                    + (f"${f['cost']:.2f}" if f["cost"] is not None else "—") + " |")
+                    f"{who(f['label']) if f['ran'] else '—'} | {f['minutes']:.1f} min | {spent_text(f['cost'], f['quota'])} | "
+                    f"{review} | " + (f"{r_minutes:.1f} min | {spent_text(sum(r_cost) if r_cost else None, r_used)} |"
+                                      if mine else "— | — |"))
     lines = [f"# {title}", "", "<!-- written by roster from the cards and logs; do not edit -->", "",
-             "| Card | Role | Status | Worked by | Reviews | Time | Cost |", "|---|---|---|---|---|---|---|",
-             *rows, "", f"Total: {minutes:.1f} min of worker time · ${cost:.2f} (cards and reviews)"]
+             f"- Work: {minutes['work']:.1f} min · review: {minutes['review']:.1f} min (worker time, every run)",
+             f"- Spent: {spent_text(cost, used)}",
+             "", "Time and Spent cover every run of a card (fix rounds too); Review columns cover its reviews. "
+             "Spent is money where the engine reports it (claude), and the share of a subscription's 5-hour "
+             "and weekly windows where it reports them (agy, a claude or codex plan): `<1%` is under one "
+             "percent; the share is an upper bound when other workers or sessions spent from the same plan "
+             "meanwhile. Worked by: model, effort (provider).", "",
+             "| Card | Role | Status | Worked by | Time | Spent | Reviews | Review time | Review spent |",
+             "|---|---|---|---|---|---|---|---|---|", *rows]
     skipped = unreviewed(cfg.data, run_dir / "cards")
     if skipped:
         lines += ["", f"Not reviewed: {skipped}"]

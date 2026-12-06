@@ -129,9 +129,23 @@ def spent(before: dict | None, after: dict | None, alone: bool) -> dict | None:
             **{f"left_{k}": after[k] for k in WINDOWS.values()}, "alone": alone}
 
 
+def percent(pct: int) -> str:
+    """A whole-percent drop as a person reads it: under one percent is not nothing."""
+    return f"−{pct}%" if pct else "<1%"
+
+
+def spent_text(cost: float | None, used: dict) -> str:
+    """`$0.46 · claude week <1%`, `agy 5h −4% week −1%`, or `—`, from a cost and
+    {engine: {"5h": 4, "week": 1}}: money where the engine reports it, quota where it does."""
+    parts = [f"${cost:.2f}"] if cost is not None else []
+    parts += [f"{engine} " + " ".join(f"{w} {percent(q[w])}" for w in ("5h", "week") if w in q)
+              for engine, q in sorted(used.items())]
+    return " · ".join(parts) or "—"
+
+
 def note(used: dict | None, engine: str = "agy") -> str:
     """`agy 5h −3% week −1%`, with `(shared)` when another worker of the engine ran meanwhile."""
     if not used:
         return ""
-    windows = " ".join(f"{k} −{used[k]}%" for k in ("5h", "week") if k in used)
+    windows = " ".join(f"{k} {percent(used[k])}" for k in ("5h", "week") if k in used)
     return f"{engine} {windows}{'' if used['alone'] else ' (shared)'}"

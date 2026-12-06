@@ -25,7 +25,7 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
 | `logs/<id>.log` | mọi lần chạy, nối vào nhau |
 | `evidence/<id>/` | bằng chứng của card khi lead giao thư mục này trong `owns`: lệnh đã chạy và output, ảnh, script kiểm; reviewer đọc nó trước diff |
 | `run.json` | cấu hình riêng của run ([cấu hình](config.md)) |
-| `README.md` | do roster viết lại sau mỗi `run`/`review`/`status`: mọi card theo thứ tự kèm link, trạng thái, ai làm, kết luận review, thời gian, chi phí, tổng, và lời nhắc (thiếu review cuối, card chưa review, file bị sửa ngoài card). Không sửa tay |
+| `README.md` | do roster viết lại sau mỗi `run`/`review`/`status`: tổng giờ làm và giờ review, tổng tiền và % quota gói; rồi mọi card theo thứ tự kèm link, trạng thái, ai làm (model, effort, provider), thời gian và tốn gì (tiền, % quota 5 giờ/tuần), từng review kèm ai review, thời gian và tốn gì của review, và lời nhắc (thiếu review cuối, card chưa review, file bị sửa ngoài card). Không sửa tay |
 
 ## Frontmatter và các mục
 
@@ -48,7 +48,7 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
 
 ## roster tự lo những gì code làm được
 
-- **Trạng thái:** ghi `status`, `attempts`, `updated`, và `worker` (ai chạy card: `engine/provider/model:effort`, là ghế đã trả lời nếu có fallback); card mà worker bỏ dở thì đánh `failed`. Worker
+- **Trạng thái:** ghi `status`, `attempts`, `updated`, và `worker` (ai chạy card: `engine/provider/model:effort`, là ghế đã trả lời nếu có fallback) và `last_run` (lượt vừa chạy tốn gì, đọc được không cần lệnh: `3m48s · $0.46 · claude week <1%` hay `9m12s · agy 5h −4% week −1%`); card mà worker bỏ dở thì đánh `failed`. Worker
   xoá hay cắt cụt mục có sẵn trong card (thường do script ghi Result khớp nhầm chỗ Goal trích tên
   heading) thì roster đặt lại mục đó từ card lúc lượt chạy bắt đầu, kèm dòng `roster: put back …`; chỉ
   khi mất hẳn `## Result` thì card `failed`.

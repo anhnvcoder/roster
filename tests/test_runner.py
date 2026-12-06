@@ -2363,6 +2363,7 @@ class AgyTest(RunnerBase):
         self.assertIn("agy 5h −3% week −1%", out)
         event = json.loads(events.path().read_text().splitlines()[-1])
         self.assertEqual(event["quota"], {"5h": 3, "week": 1, "left_5h": 77, "left_week": 89, "alone": True})
+        self.assertRegex(self.meta()["last_run"], r"^\d+s · agy 5h −3% week −1%$")  # on the card a person opens
         # another agy ran meanwhile (here: the run above ended after this one began): marked shared
         with mock.patch.object(runner.quota, "others_running", return_value=False), \
                 mock.patch.object(runner.card, "now_utc", return_value="2000-01-01T00:00:00Z"):

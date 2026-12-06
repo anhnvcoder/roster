@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -88,6 +89,10 @@ def claude(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
                        "ANTHROPIC_AUTH_TOKEN": "$" + r.provider_cfg["key_env"]}
     else:
         cmd.env_unset = list(CLAUDE_AUTH_VARS)
+    if r.sandbox:
+        # the sandbox lets a worker write only in the project and temp: uv's cache under ~/.cache
+        # fails with "Could not acquire lock" and every `uv run` / `make test` with it
+        cmd.env_set["UV_CACHE_DIR"] = os.path.join(tempfile.gettempdir(), "roster-uv-cache")
     return cmd
 
 

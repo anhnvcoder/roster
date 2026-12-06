@@ -1653,6 +1653,12 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     used = quota.spent(quota_before, quota.left(), agy_alone(begun)) if quota_before else None
     if r.engine in ("claude", "codex") and output.windows:
         used = quota.windows_spent(output.windows, not quota.others_running(r.engine))
+    if used:  # the run's index reads it from the log (an agy figure is nowhere else in it)
+        with open(paths.log, "a", encoding="utf-8") as log:
+            log.write(f"# roster: quota {r.engine} {json.dumps(used)}\n")
+    # what this run took, on the card a person opens (the run's README adds up every run)
+    card.set_fields(job.card_path, {"last_run": f"{duration(seconds)} · " + quota.spent_text(
+        output.cost_usd, {r.engine: {k: used[k] for k in ("5h", "week") if k in used}} if used else {})})
     if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
         events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
                       model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,

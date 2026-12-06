@@ -26,7 +26,9 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
 - A fact you write into a doc, a comment or a note (what an outside tool or service does, a
   figure, a price) is one you checked in this run: the page you cite says it in so many words, or
   your own measurement shows it. A link next to a claim it does not support is no source. One you
-  could not check you leave out, or mark as not checked.
+  could not check you leave out, or mark as not checked. The same holds for why a result came out
+  as it did (a query missed, a number moved): give the cause your data shows, or write it as a
+  guess and name what would confirm it.
 - Done means every Definition of Done item holds and the tests you ran pass. In "## Result" list
   each DoD item with how you checked it (command and outcome). If you could not run a check, say
   so; never report a check you did not run. When your card owns an evidence folder

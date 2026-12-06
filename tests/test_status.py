@@ -457,17 +457,24 @@ class RunIndexTest(unittest.TestCase):
         (self.run_dir / "logs" / "01-adr.log").write_text(
             "# roster run dev .roster/runs/261012-feed/cards/01-adr.md · claude/max/opus:high (profile default) · "
             "2026-10-12T01:00:00Z\n" + json.dumps({"type": "result", "total_cost_usd": 1.5}) + "\n# roster: done after 120s\n")
+        (self.run_dir / "logs" / "01-adr-review.log").write_text(
+            "# roster run reviewer .roster/runs/261012-feed/cards/01-adr-review.md · agy/agy/neon:high (profile default) · "
+            "2026-10-12T01:05:00Z\n# roster: done after 180s\n"
+            '# roster: quota agy {"5h": 4, "week": 0, "left_5h": 90, "left_week": 96, "alone": true}\n')
         out = []
         status.status(self.cfg, "261012-feed", out.append)
-        self.assertIn("  01-adr-review    reviewer done    attempts 2 · not run", out)
+        self.assertIn("agy 5h −4% week <1%", next(line for line in out if "01-adr-review" in line))
         text = (self.run_dir / "README.md").read_text()
         self.assertTrue(text.startswith("# 261012-feed — title of 00-plan\n"))
-        self.assertIn("| [00-plan](cards/00-plan.md) | lead | done | — | [review: approve](cards/00-plan-review.md) | 0.0 min | — |", text)
-        self.assertIn("| [01-adr](cards/01-adr.md) | dev | done | claude/max/opus:high | "
-                      "[review: approve (round 2)](cards/01-adr-review.md) | 2.0 min | $1.50 |", text)
-        self.assertIn("| [02-review-page](cards/02-review-page.md) | dev | todo | — | — | 0.0 min | — |", text)
+        self.assertIn("| [00-plan](cards/00-plan.md) | lead | done | — | 0.0 min | — | "
+                      "[review: approve](cards/00-plan-review.md) | 0.0 min | — |", text)
+        self.assertIn("| [01-adr](cards/01-adr.md) | dev | done | opus high (max) | 2.0 min | $1.50 | "
+                      "[review: approve (round 2)](cards/01-adr-review.md) by neon high (agy) | 3.0 min | "
+                      "agy 5h −4% week <1% |", text)
+        self.assertIn("| [02-review-page](cards/02-review-page.md) | dev | todo | — | 0.0 min | — | — | — | — |", text)
         self.assertNotIn("[00-plan-review](", text)  # review cards are columns, not rows
-        self.assertIn("Total: 2.0 min of worker time · $1.50", text)
+        self.assertIn("- Work: 2.0 min · review: 3.0 min", text)
+        self.assertIn("- Spent: $1.50 · agy 5h −4% week <1%", text)
 
     def test_runs_named_the_old_way_get_none(self):
         self.card("L-1", "lead", "done")

@@ -37,13 +37,13 @@ class EngineTest(unittest.TestCase):
             "--output-format", "stream-json", "--verbose",
             "--append-system-prompt-file", str(PROMPT_FILE), f"Card: {CARD}"])
         self.assertEqual(cmd.env_unset, ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"])
-        self.assertEqual(cmd.env_set, {})
+        self.assertEqual({k: v for k, v in cmd.env_set.items() if k != "UV_CACHE_DIR"}, {})
 
     def test_claude_on_gateway_points_the_worker_at_it(self):
         cmd = self.build("claude", "company", "opus")
         self.assertIn("claude-opus-x", cmd.argv)
         self.assertEqual(cmd.env_unset, ["ANTHROPIC_API_KEY"])
-        self.assertEqual(cmd.env_set, {"ANTHROPIC_BASE_URL": "https://gw/claude",
+        self.assertEqual({k: v for k, v in cmd.env_set.items() if k != "UV_CACHE_DIR"}, {"ANTHROPIC_BASE_URL": "https://gw/claude",
                                        "ANTHROPIC_AUTH_TOKEN": "$GW_KEY"})
 
     def settings_of(self, cmd):
@@ -60,6 +60,8 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(settings["sandbox"], {"enabled": True, "allowUnsandboxedCommands": False,
                                                "failIfUnavailable": True,
                                                "network": {"allowLocalBinding": True}})
+        # uv's cache moves to temp, the one place outside the project the sandbox lets it write
+        self.assertTrue(self.build("claude", "max", "sonnet").env_set["UV_CACHE_DIR"].endswith("roster-uv-cache"))
 
     def test_sandbox_can_be_turned_off_for_a_role_but_git_stays_denied(self):
         data = config.deep_merge(self.data, {"profiles": {"default": {"overrides": {"dev": {"sandbox": False}}}}})
@@ -67,6 +69,7 @@ class EngineTest(unittest.TestCase):
         cmd = engines.build(r, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE,
                             last_message=LAST)
         self.assertNotIn("sandbox", self.settings_of(cmd))
+        self.assertNotIn("UV_CACHE_DIR", cmd.env_set)
         self.assertIn("permissions", self.settings_of(cmd))
         self.assertTrue(config.resolve(data, "lead").sandbox)
         codex = config.resolve(data, "dev", {"engine": "codex", "provider": "company-codex", "model": "sol"})
@@ -92,7 +95,7 @@ class EngineTest(unittest.TestCase):
             "models": {"opus": "claude-opus-x"}}}})
         r = config.resolve(data, "lead", {"provider": "direct"})
         cmd = engines.build(r, project=Path("/proj"), card=CARD, prompt="", prompt_file=PROMPT_FILE, last_message=LAST)
-        self.assertEqual(cmd.env_set, {"ANTHROPIC_BASE_URL": "https://api.anthropic.com", "ANTHROPIC_API_KEY": "$DK"})
+        self.assertEqual({k: v for k, v in cmd.env_set.items() if k != "UV_CACHE_DIR"}, {"ANTHROPIC_BASE_URL": "https://api.anthropic.com", "ANTHROPIC_API_KEY": "$DK"})
         self.assertEqual(cmd.env_unset, ["ANTHROPIC_AUTH_TOKEN"])
         self.assertIn('ANTHROPIC_API_KEY="$DK"', engines.render(cmd))
         req = engines.build(config.resolve(data, "lead", {"engine": "http", "provider": "direct"}), project=Path("/proj"),
