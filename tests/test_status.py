@@ -362,6 +362,9 @@ class FinalReviewReminderTest(unittest.TestCase):
 
         self.assertEqual(len(lines({})), 1)
         self.assertEqual(lines({"lite": True}), [])  # three dev cards, each reviewed on its own
+        out = []
+        status.status(config.Config({"lite": True}, root, None), "r2", out.append)
+        self.assertTrue(out[0].endswith("· lite"), out[0])
         write_card(cards / "40-d.md", "40-d", "dev", "done")
         self.assertEqual(len(lines({"lite": True})), 1)
 
@@ -496,6 +499,11 @@ class RunIndexTest(unittest.TestCase):
         self.assertNotIn("[00-plan-review](", text)  # review cards are columns, not rows
         self.assertIn("- Work: 2.0 min · review: 3.0 min", text)
         self.assertIn("- Spent: $1.50 · agy 5h −4% week <1%", text)
+        self.assertNotIn("Lite run", text)
+        (self.run_dir / "run.json").write_text('{"lite": true}')
+        status.status(self.cfg, "261012-feed", out.append)
+        self.assertIn("- Lite run: every seat one effort lower, judgment review from gate p 0.7, at most 2 plan "
+                      "critiques, no final review for 3 dev cards or fewer", (self.run_dir / "README.md").read_text())
 
     def test_runs_named_the_old_way_get_none(self):
         self.card("L-1", "lead", "done")

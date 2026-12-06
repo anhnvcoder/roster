@@ -10,3 +10,4 @@ ADR replaces it, and the old ADR's status changes to `Superseded by NNNN`.
 | [0002](0002-finding-kinds-and-lessons.md) | Findings have a kind; mistakes repeated across runs are grouped into lessons | Accepted |
 | [0003](0003-run-budget.md) | Each run can have a cap on cost and worker hours | Accepted |
 | [0004](0004-lead-questions-hold-the-plan.md) | Unanswered lead questions hold every card of the plan | Accepted |
+| [0005](0005-profiles-are-ways-in-lite-and-mixes-compose.md) | Profiles are ways in; lite and mixes compose them | Accepted |

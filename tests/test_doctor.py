@@ -67,6 +67,12 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("Seats (profile default)\n  lead      claude/max/opus:high", text)
         self.assertNotIn("=k", text)
 
+    def test_a_mix_names_its_parts_and_each_seat_its_own_engine(self):
+        code, text = self.doctor({"plan": "fable", "work": "ext", "review": "default"})
+        self.assertIn("Seats (profile fable+ext+default = plan fable · work ext · review default)", text)
+        self.assertIn("  lead      claude/max/fable:high", text)
+        self.assertIn("  dev       pi/", text)
+
     def test_reports_whether_the_review_gate_runs(self):
         _, text = self.doctor()
         self.assertIn("Review gate after dev cards: off", text)
