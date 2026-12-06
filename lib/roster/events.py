@@ -7,7 +7,9 @@ before the ledger.
 
 Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `card`:
 - run: role, engine, provider, model, effort, profile, tier, staffing, start, status, attempts,
-  seconds, cost (null when the engine gives none), tokens, owns, reply, fallbacks; a reviewer's
+  seconds, cost (null when the engine gives none), tokens, owns, reply, fallbacks; an agy run adds
+  quota ({"5h": 3, "week": 1, "left_5h": 62, "left_week": 85, "alone": true}: percent of the
+  account's Gemini windows it spent, see quota.py); a reviewer's
   or advisor's run adds verdict and p0, p1, p2 (the findings in its Result), and labels
   ({"P1:concurrency": 2, …}: the kind each finding names); a blocked run adds why (its STATUS line)
 - gate: level, p, on
@@ -267,6 +269,17 @@ def stats(project: Path | None = None, since: str | None = None, out=print, by: 
                          _money([e for _, rs in group for e in rs])])
         _table(out, ["profile", "first seat", "cards", "needed a fix round", "cost of all their runs"], rows)
 
+    metered = [e for e in runs if e.get("quota")]
+    if metered:
+        out("\nagy quota: percent of the account's windows spent per run (alone: no other agy ran meanwhile)")
+        rows = []
+        for (role, seat), rs in sorted(_group(metered, lambda e: (e.get("role"), _seat(e))),
+                                       key=lambda kv: -len(kv[1])):
+            alone = [e for e in rs if e["quota"].get("alone")]
+            rows.append([role, seat, len(rs), len(alone), _quota(alone, "5h"), _quota(alone, "week"),
+                         _quota(rs, "5h", total=True), _quota(rs, "week", total=True)])
+        _table(out, ["role", "seat", "runs", "alone", "avg 5h", "avg week", "all 5h", "all week"], rows)
+
     checks = defaultdict(int)
     for e in runs:
         for mark in ("OUTSIDE owns", "HEAD MOVED", "REPOSITORY GONE"):
@@ -316,9 +329,12 @@ def _by(out, runs: list[dict], by: str) -> int:
         cards = {(e["project"], e["run"], e["card"]) for e in rs if e.get("role") in ("dev", "tester")}
         firsts = [f for f in first.values() if key(f) == name]
         approved = sum(f["verdict"] == "approve" for f in firsts)
+        metered = [e for e in rs if e.get("quota")]
         rows.append([name, len(cards), len(rs), f"{_hours(rs):.1f}", _money(rs),
+                     f"{_quota(metered, '5h', total=True)} / {_quota(metered, 'week', total=True)}"
+                     if metered else "-",
                      f"{approved}/{len(firsts)} ({100 * approved // len(firsts)}%)" if firsts else "-"])
-    _table(out, [by, "cards", "runs", "hours", "cost", "first review approved"], rows)
+    _table(out, [by, "cards", "runs", "hours", "cost", "agy 5h / week", "first review approved"], rows)
     return 0
 
 
@@ -351,6 +367,15 @@ def _money(events: list[dict]) -> str:
     guessed = sum(e["cost"] for e in events if e.get("estimated"))
     return (f"${sum(priced):.2f}" + (f" (~${guessed:.2f} from tokens)" if guessed else "")
             + (f" (+{len(events) - len(priced)} unpriced)" if len(priced) < len(events) else ""))
+
+
+def _quota(events: list[dict], window: str, total: bool = False) -> str:
+    """Percent of an agy window the runs spent: their average, or their sum (runs that overlapped
+    each count what the account spent meanwhile, so a sum over them is an upper bound)."""
+    if not events:
+        return "-"
+    spent = sum(e["quota"][window] for e in events)
+    return f"{spent}%" if total else f"{spent / len(events):.1f}%"
 
 
 def _table(out, head: list[str], rows: list[list]) -> None:

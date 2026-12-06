@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 
-from . import active, card, config, engines, events, staffing
+from . import active, card, config, engines, events, quota, staffing
 from .config import ROOT, Config, ConfigError, Resolved
 
 ROLES_DIR = ROOT / "roles"
@@ -153,6 +153,7 @@ class Outcome:
     output: Output
     fallbacks: list = field(default_factory=list)  # (from Resolved, to Resolved, reason)
     stopped: bool = False  # roster stopped a worker that kept running after finishing its card
+    quota: dict | None = None  # what an agy worker spent of the account's windows (quota.spent)
 
     @property
     def cost(self) -> str:
@@ -169,6 +170,8 @@ class Outcome:
         elif self.exit_code:
             parts.append(f"exit {self.exit_code}")
         parts += [self.reply, self.owns, duration(self.seconds), self.cost]
+        if self.quota:
+            parts.append(quota.note(self.quota))
         total = sum(self.output.tokens.values())
         if total:
             parts.append(f"{total / 1000:.1f}k tok")
@@ -1413,6 +1416,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     own_repos = owned_repos(root, owns)  # taken now: one may be gone by the end
     tree_repos = own_repos if job.role in PLANNED_ROLES else []
     tree_before = trees_of(root, tree_repos)
+    quota_before = quota.left() if job.resolved.engine == "agy" else None
     started = time.monotonic()
     r, cmd, hops, reason, stopped = job.resolved, job.cmd, [], None, False
     log_start = paths.log.stat().st_size if paths.log.is_file() else 0
@@ -1638,15 +1642,31 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     with open(paths.log, "a", encoding="utf-8") as log:
         log.write(f"\n# roster: {status} after {seconds:.0f}s\n")
     reply = check_reply(output.reply, status)
+    used = quota.spent(quota_before, quota.left(), agy_alone(begun)) if quota_before else None
     if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
         events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
                       model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,
                       start=begun, status=status, attempts=attempts_of(card.read(job.card_path)[0]),
                       seconds=round(seconds), cost=output.cost_usd, tokens=output.tokens, owns=owns_note,
-                      reply=reply, fallbacks=len(hops),
+                      reply=reply, fallbacks=len(hops), **({"quota": used} if used else {}),
                       **({"why": blocked_why(output.reply, job.card_path)} if status == "blocked" else {}),
                       **(events.review_of(job.card_path) if job.role in events.REVIEWING else {}))
-    return Outcome(job, r, status, proc.returncode, reply, owns_note, seconds, output, hops, stopped)
+    return Outcome(job, r, status, proc.returncode, reply, owns_note, seconds, output, hops, stopped, used)
+
+
+def agy_alone(begun: str) -> bool:
+    """No other agy worked from `begun` until now: none is running, and no agy run in the ledger
+    (any project) overlapped. The quota is the account's, so another one's spending lands in ours."""
+    if quota.others_running():
+        return False
+    since = dt.datetime.fromisoformat(begun.replace("Z", "+00:00"))
+    for e in events.read():
+        if e.get("kind") != "run" or e.get("engine") != "agy" or not e.get("start"):
+            continue
+        end = dt.datetime.fromisoformat(e["ts"].replace("Z", "+00:00"))
+        if end > since:
+            return False
+    return True
 
 
 def blocked_why(reply: str, card_path: Path) -> str:

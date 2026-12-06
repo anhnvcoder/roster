@@ -2247,6 +2247,12 @@ if __name__ == "__main__":
 FAKE_AGY = r'''#!/usr/bin/env python3
 import json, os, re, sys
 from pathlib import Path
+if sys.argv[1:] == ["usage"]:  # what is left of the account's windows; each card spends 3% and 1%
+    spent = Path(os.environ["AGY_ARGV"]).with_name("agy-spent")
+    n = int(spent.read_text()) if spent.exists() else 0
+    print(f"Gemini Models\tWeekly Limit Remaining\t{90 - n}%\t2026-12-13T01:26:27Z")
+    print(f"Gemini Models\tFive Hour Limit Remaining\t{80 - 3 * n}%\t2026-12-06T06:26:27Z")
+    sys.exit(0)
 message = sys.argv[-1]
 Path(os.environ["AGY_ARGV"]).write_text(json.dumps(sys.argv[1:]))
 say = lambda e: print(json.dumps(e), flush=True)
@@ -2265,6 +2271,8 @@ tool(1, "view_file", {"AbsolutePath": str(card)})
 tool(2, "run_command", {"CommandLine": "python3 -m pytest -q src"})
 tool(3, "write_to_file", {"TargetFile": str(Path("src/a.py").resolve()), "CodeContent": "changed by agy"})
 Path("src/a.py").write_text("changed by agy\n")
+spent = Path(os.environ["AGY_ARGV"]).with_name("agy-spent")
+spent.write_text(str(int(spent.read_text()) + 1 if spent.exists() else 1))
 text = card.read_text().replace("status: doing", "status: done")
 card.write_text(text.replace("## Result\n", "## Result\nchanged a.py\n"))
 say({"event": "result", "result": {"conversation_id": "c1", "status": "SUCCESS",
@@ -2301,6 +2309,27 @@ class AgyTest(RunnerBase):
         event = json.loads(events.path().read_text().splitlines()[-1])
         self.assertEqual((event["engine"], event["model"]), ("agy", "flash"))
         self.assertEqual(event["tokens"]["output"], 25)  # thinking counts as output
+
+    def test_an_agy_card_records_what_it_spent_of_the_accounts_quota(self):
+        from roster import events
+        with mock.patch.object(runner.quota, "others_running", return_value=False):
+            code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        self.assertEqual(code, 0, err)
+        self.assertIn("agy 5h −3% week −1%", out)
+        event = json.loads(events.path().read_text().splitlines()[-1])
+        self.assertEqual(event["quota"], {"5h": 3, "week": 1, "left_5h": 77, "left_week": 89, "alone": True})
+        # another agy ran meanwhile (here: the run above ended after this one began): marked shared
+        with mock.patch.object(runner.quota, "others_running", return_value=False), \
+                mock.patch.object(runner.card, "now_utc", return_value="2000-01-01T00:00:00Z"):
+            self.card.write_text(self.card.read_text().replace("status: done", "status: todo"))
+            code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        self.assertIn("agy 5h −3% week −1% (shared)", out, err)
+
+    def test_a_quota_window_that_reset_during_the_card_gives_no_figure(self):
+        from roster import quota
+        self.assertIsNone(quota.spent({"5h": 10, "week": 50}, {"5h": 100, "week": 49}, True))
+        self.assertIsNone(quota.spent(None, {"5h": 100, "week": 49}, True))
+        self.assertEqual(quota.note(None), "")
 
     def test_what_agy_asked_its_tools_for_is_read_from_its_stream(self):
         self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")

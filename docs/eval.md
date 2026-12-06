@@ -25,7 +25,12 @@
 - `roster lessons` và `roster retro <run>` đọc finding của các card review (theo loại) cộng lần phiên
   chính sửa tay, để biết lỗi nào lặp lại và nên thành check ([review](review.md#loại-finding-và-roster-lessons)).
 - `roster stats --by run` / `--by week` (cùng `--project`, `--since`): mỗi run hay mỗi tuần một dòng: số card,
-  lượt chạy, giờ, chi phí, và tỉ lệ card được approve ngay review đầu (thước đo chất lượng lần làm đầu).
+  lượt chạy, giờ, chi phí, % quota agy, và tỉ lệ card được approve ngay review đầu (thước đo chất lượng lần làm đầu).
+- agy không cho chi phí: roster đọc `agy usage` trước và sau mỗi lượt agy, ghi % cửa sổ 5 giờ và tuần đã
+  tốn (`quota` trong sổ, cuối dòng kết quả `agy 5h −3% week −1%`). Quota là của tài khoản: lượt nào có
+  agy khác chạy cùng lúc (card khác, phiên agy của bạn) bị đánh `(shared)`, con số là cận trên; cửa sổ
+  hồi giữa chừng thì không ghi. `roster stats` có bảng "agy quota" theo vai và ghế: trung bình chỉ tính
+  lượt chạy một mình.
 - So cách mô tả ghế: profile nào có `staffing.choices` riêng thì Jev đọc mô
   tả đó. `roster eval staffing --profile <p>` chấm nó trên các card có nhãn; chạy thật bằng `run.json`
   = profile đó rồi so cột "needed a fix round" với `claude-sub` trong `roster stats`. Đo bằng số card
