@@ -5,20 +5,20 @@ của run < cờ dòng lệnh. Dict trộn theo từng khoá; giá trị khác (
 
 ## Mẫu
 
-Một repo, chỉ dùng gói Claude và cho Jev đọc card, diff (ticket-booking):
+Một repo, chỉ dùng gói Claude và cho Jev đọc card, diff :
 
 ```json
 {"allow_providers": ["claude-sub", "openrouter-decisions"]}
 ```
 
 Thư mục nhiều repo, công cụ bị sandbox chặn, một runtime dùng chung giữa các worktree và các file mà
-phiên khác cũng sửa (svp):
+phiên khác cũng sửa:
 
 ```json
 {
   "allow_providers": ["claude-sub", "openrouter-decisions"],
   "sandbox": false,
-  "resources": {"svp-runtime": "cluster k3d, stack compose và các port cố định của svp"},
+  "resources": {"dev-runtime": "cluster k3d, stack compose và các port cố định của dự án"},
   "shared": ["backend/.env", "frontend/*.tsbuildinfo", "frontend/next-env.d.ts"]
 }
 ```
@@ -85,10 +85,10 @@ giẫm lên nhau.
 - Khai trong `.roster.json`, mỗi tên kèm một dòng mô tả:
 
   ```json
-  "resources": {"k3d-svp": "cluster k3d svp và registry của nó", "compose": "stack compose của repo"}
+  "resources": {"k3d-dev": "cluster k3d dev và registry của nó", "compose": "stack compose của repo"}
   ```
 
-- Card dùng tài nguyên nào thì ghi `uses: [k3d-svp]`. Lead được roster đưa danh sách này và tự ghi;
+- Card dùng tài nguyên nào thì ghi `uses: [k3d-dev]`. Lead được roster đưa danh sách này và tự ghi;
   card review thừa hưởng `uses` của card dev. Tên phải có trong `resources`, gõ sai là exit 2.
 - Trong lúc card chạy, roster giữ các tên đó trong sổ chung của cả máy (`~/.local/state/roster/uses/`)
   và từ chối (exit 2, nêu card đang giữ) mọi card khác ở bất kỳ project hay worktree nào cần cùng tên.

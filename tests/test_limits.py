@@ -94,7 +94,7 @@ class OverTest(unittest.TestCase):
                          ["docs/a.md:1: line of 200 characters, over the 140 of `*.md`"])
 
     def test_a_line_that_was_over_before_and_the_change_only_touched_is_not_the_cards(self):
-        # svp 2026-12-05: a card added a few words to a 583-character ADR line; told to wrap it, it
+        # 2026-12-05: a card added a few words to a 583-character ADR line; told to wrap it, it
         # had to move half the ADR into an appendix to stay under the file's line cap
         import subprocess
         git = lambda *a: subprocess.run(["git", *a], cwd=self.root, check=True, capture_output=True, text=True)

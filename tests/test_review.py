@@ -202,13 +202,13 @@ class ReviewCommandTest(RunnerBase):
 
     def test_a_review_holds_what_its_dev_card_uses(self):
         data = json.loads((self.w.project / ".roster.json").read_text())
-        (self.w.project / ".roster.json").write_text(json.dumps({**data, "resources": {"k3d-svp": "the cluster"}}))
-        self.card.write_text(self.card.read_text().replace("owns:", "uses: [k3d-svp]\nowns:"))
+        (self.w.project / ".roster.json").write_text(json.dumps({**data, "resources": {"k3d-dev": "the cluster"}}))
+        self.card.write_text(self.card.read_text().replace("owns:", "uses: [k3d-dev]\nowns:"))
         _, out, _ = self.roster("review", str(self.card), "--dry-run")
-        self.assertIn("# uses: k3d-svp (held machine-wide while it runs)", out)
+        self.assertIn("# uses: k3d-dev (held machine-wide while it runs)", out)
         code, _, err = self.roster("review", str(self.card))
         self.assertEqual(code, 0, err)
-        self.assertEqual(card.read(self.review_card)[0]["uses"], ["k3d-svp"])
+        self.assertEqual(card.read(self.review_card)[0]["uses"], ["k3d-dev"])
 
     def test_a_security_risk_the_gate_found_gets_the_security_seat(self):
         meta = self.card.read_text()
@@ -278,7 +278,7 @@ class ReviewCommandTest(RunnerBase):
 
     def test_a_review_runs_out_of_the_sandbox_when_its_dev_card_does(self):
         # the dev card needed it for its checks (a test runner's IPC socket, a headless browser):
-        # a sandboxed reviewer could not run them again (markdown-preview, 2026-12-01)
+        # a sandboxed reviewer could not run them again (2026-12-01)
         meta = {"id": "T-1", "owns": ["src/"], "sandbox": "false"}
         path = review.review_card(self.card, meta)
         self.assertEqual(card.read(path)[0].get("sandbox"), "false")

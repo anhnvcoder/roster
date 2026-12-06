@@ -47,7 +47,7 @@ class EventsTest(RunnerBase):
         self.assertEqual((e["status"], e["why"]), ("blocked", "x"))
         self.assertEqual(events.blocked_kind("waiting on CI run 42"), "waiting")
         self.assertEqual(events.blocked_kind("which table should the job read?"), "question")
-        self.assertEqual(events.blocked_kind("the cluster svp is not running"), "environment")
+        self.assertEqual(events.blocked_kind("the dev cluster is not running"), "environment")
         self.assertEqual(events.blocked_kind(None), "unknown")
         _, text = self.stats()
         self.assertIn("blocked runs, by why", text)

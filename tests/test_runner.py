@@ -311,7 +311,7 @@ class RunnerTest(RunnerBase):
         self.assertIn("roster: the worker removed `## Result` from this card", self.card.read_text())
 
     def test_sections_a_worker_cut_off_its_card_are_put_back(self):
-        # family-tree, twice on 2026-12-02: a docs worker's script rewrote its card from the first
+        # twice on 2026-12-02: a docs worker's script rewrote its card from the first
         # `## Result` it found, which the Goal quoted, and the Goal's end, Edge cases and DoD were gone
         spec = ("## Goal\nWrite the ADR. Put the grep output under `## Result`\nso the reviewer sees it.\n\n"
                 "## Edge cases\n- none\n\n## Definition of Done\n- [ ] `grep -c 0008 docs/adr/README.md` is 1\n\n")
@@ -366,16 +366,16 @@ class RunnerTest(RunnerBase):
         self.card.write_text(self.card.read_text().replace("owns:", f"uses: [{uses}]\nowns:"))
 
     def test_a_card_waits_for_what_a_card_of_another_project_uses(self):
-        self.uses({"k3d-svp": "the cluster svp", "compose": "the compose stack"}, "k3d-svp")
+        self.uses({"k3d-dev": "the dev cluster", "compose": "the compose stack"}, "k3d-dev")
         holder = subprocess.Popen(["sleep", "30"])
         self.addCleanup(holder.wait)
         self.addCleanup(holder.kill)
         other = Path("/elsewhere/web/.roster/runs/w1/cards/20-web.md")
         (active.machine_directory() / "other.json").write_text(json.dumps(
-            {"card": str(other), "uses": ["compose", "k3d-svp"], "pid": holder.pid, "start": 1.0}))
+            {"card": str(other), "uses": ["compose", "k3d-dev"], "pid": holder.pid, "start": 1.0}))
         code, _, err = self.run_card("done")
         self.assertEqual(code, 2)
-        self.assertIn(f"T-1 not started: k3d-svp is in use by {other}, which is running", err)
+        self.assertIn(f"T-1 not started: k3d-dev is in use by {other}, which is running", err)
         self.assertEqual(self.meta()["status"], "todo")  # refused before the card is touched
         holder.kill()
         holder.wait()
@@ -384,10 +384,10 @@ class RunnerTest(RunnerBase):
         self.assertEqual(list(active.machine_directory().glob("*.json")), [])  # released at the end
 
     def test_a_card_uses_only_resources_the_project_lists(self):
-        self.uses({"k3d-svp": "the cluster svp"}, "cluster")
+        self.uses({"k3d-dev": "the dev cluster"}, "cluster")
         code, _, err = self.run_card("done")
         self.assertEqual(code, 2)
-        self.assertIn("T-1.md uses cluster, which `resources` in .roster.json does not list (known: k3d-svp)", err)
+        self.assertIn("T-1.md uses cluster, which `resources` in .roster.json does not list (known: k3d-dev)", err)
 
     def test_several_paths_on_one_owns_line_stop_the_card_before_it_runs(self):
         self.card.write_text(self.card.read_text().replace("  - src/", "  - src/ README.md"))
@@ -401,7 +401,7 @@ class RunnerTest(RunnerBase):
         holder = subprocess.Popen(["sleep", "30"])
         self.addCleanup(holder.wait)
         self.addCleanup(holder.kill)
-        other = Path("/elsewhere/svp/.roster/runs/s1/cards/40a-csp.md")
+        other = Path("/elsewhere/shop/.roster/runs/s1/cards/40a-csp.md")
         (active.machine_directory() / "other.json").write_text(json.dumps(
             {"card": str(other), "uses": ["port:3002"], "pid": holder.pid, "start": 1.0}))
         code, _, err = self.run_card("done")
@@ -414,10 +414,10 @@ class RunnerTest(RunnerBase):
         self.assertIn("uses port:abc, which", self.run_card("done")[2])
 
     def test_the_lead_is_told_the_resources_cards_can_use(self):
-        (self.w.project / ".roster.json").write_text(json.dumps({"resources": {"k3d-svp": "the cluster svp"}}))
+        (self.w.project / ".roster.json").write_text(json.dumps({"resources": {"k3d-dev": "the dev cluster"}}))
         self.card.write_text(self.card.read_text().replace("role: dev", "role: lead"))
         job = runner.prepare(self.w.load(), "lead", self.card)
-        self.assertIn("names a card's `uses:` takes:\n- `k3d-svp`: the cluster svp\n", job.prompt)
+        self.assertIn("names a card's `uses:` takes:\n- `k3d-dev`: the dev cluster\n", job.prompt)
 
     def test_every_card_of_a_run_is_pointed_at_its_definitions(self):
         lead = self.card.parent / "00-plan.md"
@@ -887,7 +887,7 @@ class RunnerTest(RunnerBase):
 
     def test_a_file_a_reviewer_never_named_is_someone_elses_change(self):
         # a reviewer only reads: the main session copied design files in while a final review ran
-        # (family-tree, 2026-12-01), and the review failed for them
+        # (2026-12-01), and the review failed for them
         self.card.write_text(self.card.read_text().replace("role: dev", "role: reviewer"))
         for scenario, code_wanted, said in (
                 ("outside", 0, "owns ok · changed meanwhile, not by this read-only worker: README.md"),
@@ -1249,7 +1249,7 @@ class PlanReviewTest(RunnerBase):
 
     def test_a_card_that_changes_a_file_but_not_its_own_test_or_owns_a_missing_path_is_a_plan_problem(self):
         # 6 of 15 blocked stops (2026-12-01..03) were a change breaking the changed file's own test the
-        # card did not own; svp's 91-runbook-drift owned scripts/preflight-test.sh, which lives in tests/
+        # card did not own; a 91-runbook-drift card owned scripts/preflight-test.sh, which lives in tests/
         self.plan(cards=2)
         root = self.w.project
         for f in ("src/SelectionButton.tsx", "tests/components/selection-button.test.tsx", "src/engine.py",
@@ -1277,7 +1277,7 @@ class PlanReviewTest(RunnerBase):
         self.assertNotIn("README.md, which", found)  # a name too common to point anywhere
 
     def test_a_diff_grep_that_keeps_only_added_or_removed_lines_is_no_plan_problem(self):
-        # family-tree 2026-12-01: `grep -c '^-|'` counts removed table rows on purpose
+        # 2026-12-01: `grep -c '^-|'` counts removed table rows on purpose
         for line, bad in (("`git diff | grep -c TODO` is 0", True),
                           ("`git diff -U0 -- a.md | grep -c '^+|'` prints 1", False),
                           ("`git diff -U0 -- docs/adr/README.md | grep -c '^-|'` prints 0", False),
@@ -1976,7 +1976,7 @@ class GitHistoryTest(unittest.TestCase):
 
     def test_git_in_the_text_a_heredoc_writes_is_no_command(self):
         # a lead writes its cards with heredocs, and a card's Rollout says how to undo a step
-        # (markdown-preview, 2026-12-02: "Undo: `git revert` step A's commits" failed the lead)
+        # (2026-12-02: "Undo: `git revert` step A's commits" failed the lead)
         card_text = ("cat > 50-deploy.md <<'EOF'\n---\nid: 50-deploy\n---\n"
                      "Undo: `git revert` step A's commits on the branch and push.\nEOF\n"
                      "python3 - <<EOF2\np = 'x.md'  # git reset --hard is not run here\nEOF2\nls")
@@ -1987,7 +1987,7 @@ class GitHistoryTest(unittest.TestCase):
         self.assertTrue(self.moved("cat > a.md <<'EOF'\ntext\nEOF\ngit commit -qam w"))
 
     def test_git_in_a_folder_outside_the_repository_does_not_move_it(self):
-        ran = ("cd /tmp/rc85 && git clone -q https://github.com/o/svp-backend.git be"
+        ran = ("cd /tmp/rc85 && git clone -q https://github.com/o/shop-backend.git be"
                " && git -C be checkout -q 9d4a73a && cd be && bash run.sh")
         for repo in ("backend", "gitops"):
             self.assertFalse(runner.moved_by_worker(Path("/p"), Path("/p") / repo, [("Bash", ran, None)]), repo)
@@ -2066,7 +2066,7 @@ class FailureReasonTest(unittest.TestCase):
         return runner.failure_reason("\n".join(lines), reply)
 
     def test_a_claude_stream_that_ends_without_its_result_was_cut_off(self):
-        # markdown-preview 2026-12-01: a reviewer's stream stopped mid-thought, exit 0, no result
+        # 2026-12-01: a reviewer's stream stopped mid-thought, exit 0, no result
         init = {"type": "system", "subtype": "init", "session_id": "s"}
         thinking = {"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 2100}
         self.assertEqual(self.reason(init, thinking), "cut off")

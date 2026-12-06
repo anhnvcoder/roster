@@ -49,7 +49,7 @@ Mọi file của card trong `.roster/runs/<run>/` mang cùng id:
 | `attempts` | lead `0`; roster | số lượt chạy (lượt sửa sau review cũng tính) | `2` |
 | `owns` | lead | đường dẫn card được sửa | `src/app/`, `tests/` |
 | `tags` | lead, tuỳ chọn | `security` cho card về xác thực, phân quyền, lỗ hổng | `[security]` |
-| `uses` | lead, tuỳ chọn | tài nguyên dùng chung card giữ ([cấu hình](config.md#tài-nguyên-dùng-chung)) | `[k3d-svp, port:3002]` |
+| `uses` | lead, tuỳ chọn | tài nguyên dùng chung card giữ ([cấu hình](config.md#tài-nguyên-dùng-chung)) | `[k3d-dev, port:3002]` |
 | `sandbox` | lead, tuỳ chọn | `false`: tắt sandbox cho card này (server lắng nghe port, trình duyệt, cài package) | `false` |
 | `tier` | lead, tuỳ chọn | ghim hạng, lượt sửa không nâng | `senior` |
 | `worker` | roster | ai chạy lượt gần nhất: `engine/provider/model:effort` | `agy/agy/neon:high` |

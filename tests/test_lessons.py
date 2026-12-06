@@ -43,7 +43,7 @@ class LessonsTest(unittest.TestCase):
         self.assertEqual(lessons.kind_of(None, "README still says port 8080"), "docs")
 
     def test_a_finding_a_later_round_marks_resolved_is_not_counted_again(self):
-        # family-tree phase7: round 2's Result listed round 1's P1 as "— resolved", and the retro
+        # a retro: round 2's Result listed round 1's P1 as "— resolved", and the retro
         # counted it as a new P1 of the run
         self.review("261101-a", "10-x", "No new findings. Previous review:\n"
                                         "- P1 [logic] queries.ts:84 onlineManager — resolved: seeded at :95\n"

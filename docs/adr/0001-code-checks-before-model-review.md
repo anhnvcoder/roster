@@ -7,7 +7,7 @@
 
 Đo trên sổ sự kiện (4.302 lượt, 10/10 tới 25/11/2026): critique plan đòi sửa ở 81% vòng (671 P1),
 review card judgment đòi sửa ở 27% (1.579 P2), phiên chính sửa tay 361 lần. Đọc lại khoảng 1.400 finding
-của một dự án khách hàng nhiều repo và svp thấy một phần lặp lại theo mẫu mà máy bắt được: hai card sở hữu cùng file mà không có
+của hai dự án nhiều repo thấy một phần lặp lại theo mẫu mà máy bắt được: hai card sở hữu cùng file mà không có
 `after:`, final check không chạy sau mọi card dev, DoD grep cả `git diff`, script bằng chứng thiếu
 `pipefail` nên không thể fail, luật lệnh của project (`docker` thiếu `env -u`, `kubectl` thiếu
 `--context`). Mỗi lỗi như vậy tốn một vòng model để tìm và một vòng nữa để sửa; viết thêm một dòng
@@ -34,7 +34,7 @@ Cách làm này theo "Code over prose": lỗi cần sửa lần thứ hai thì c
 - Mỗi lỗi máy bắt được không còn tốn vòng review; chi phí là thời gian chạy check sau mỗi card (giới hạn
   bằng `timeout` từng check).
 - Một check báo nhầm sẽ làm worker sửa thứ không sai. Vì vậy chỉ thêm check khi lỗi đã lặp lại và đã đo
-  số lần báo nhầm trên code hiện có (ví dụ `plan_rules` cho svp bị bỏ vì DoD hợp lệ dùng
+  số lần báo nhầm trên code hiện có (ví dụ một bộ `plan_rules` bị bỏ vì DoD hợp lệ dùng
   `env -u … docker run` và `go test -count=50`).
 - Plan có `after:` vòng tròn trước đây làm roster đệ quy tới crash; bước kiểm plan nay báo nó thành
   finding.

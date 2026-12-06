@@ -5,7 +5,7 @@
 
 ## Bối cảnh
 
-Một số run tiêu nhiều hơn dự kiến mà không ai dừng lại hỏi: svp `stage7-aws` qua 10 vòng critique,
+Một số run tiêu nhiều hơn dự kiến mà không ai dừng lại hỏi: một run hạ tầng qua 10 vòng critique,
 `gitops-split` 19 lượt critique. Trần số vòng sửa (2) chặn từng card, không chặn cả run.
 
 ## Quyết định

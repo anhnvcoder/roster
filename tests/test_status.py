@@ -236,7 +236,7 @@ class OpenP2Test(unittest.TestCase):
         self.assertTrue(out[0].startswith("wrote .roster/runs/r1/cards/91-p2-followup.md"))
 
     def test_a_follow_up_card_runs_where_the_cards_it_takes_files_from_ran(self):
-        # markdown-preview 2026-12-04: the follow-up took an e2e spec from cards out of the sandbox
+        # 2026-12-04: the follow-up took an e2e spec from cards out of the sandbox
         # (Docker) and blocked twice on "the sandbox denied Docker"
         (self.root / "tests").mkdir()
         (self.root / "tests" / "a.spec.ts").write_text("x\n")
