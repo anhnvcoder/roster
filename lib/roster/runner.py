@@ -1384,23 +1384,50 @@ TUNNEL_PROGRAMS = {"ssh", "autossh", "kubectl", "cloud-sql-proxy", "cloud_sql_pr
                    "session-manager-plugin", "sshuttle", "gcloud"}
 
 
-def listening_tunnels() -> list[str]:
-    """`<program> :<port>` for each local port a tunnel program listens on now."""
+def open_tunnels() -> list[dict]:
+    """{"program", "port", "pid", "started"} for each local port a tunnel program listens on now."""
     tool = shutil.which("lsof")
     if not tool:
         return []
     try:
-        out = subprocess.run([tool, "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "cn"], capture_output=True,
+        out = subprocess.run([tool, "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"], capture_output=True,
                              text=True, timeout=5).stdout
     except subprocess.TimeoutExpired:
         return []
-    found, program = set(), ""
+    found, pid, program = {}, 0, ""
     for line in out.splitlines():
-        if line.startswith("c"):
+        if line.startswith("p"):
+            pid = int(line[1:])
+        elif line.startswith("c"):
             program = line[1:]
         elif line.startswith("n") and program in TUNNEL_PROGRAMS:
-            found.add(f"{program} :{line.rsplit(':', 1)[-1]}")
-    return sorted(found)
+            port = line.rsplit(":", 1)[-1]
+            found[(program, port, pid)] = {"program": program, "port": port, "pid": pid, "started": _started(pid)}
+    return [found[k] for k in sorted(found)]
+
+
+def _started(pid: int) -> str:
+    """When the process began: with its pid it names one tunnel, not a later process given the same pid."""
+    proc = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True)
+    return proc.stdout.strip()
+
+
+def allowed_tunnels_path() -> Path:
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "roster" / "tunnels-allowed.json"
+
+
+def allowed_tunnels() -> list[dict]:
+    try:
+        return json.loads(allowed_tunnels_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def listening_tunnels() -> list[str]:
+    """`<program> :<port>` for each open tunnel the user has not allowed (`roster tunnel allow`). An
+    allowance names one tunnel process: once it ends, a new tunnel on the same port is refused again."""
+    allowed = allowed_tunnels()
+    return [f"{t['program']} :{t['port']}" for t in open_tunnels() if t not in allowed]
 
 
 def tunnel_problem(r: Resolved) -> str | None:
@@ -1414,7 +1441,8 @@ def tunnel_problem(r: Resolved) -> str | None:
     if not tunnels:
         return None
     return (f"not started: a tunnel is open ({', '.join(tunnels)}) and engine {r.engine} runs this card "
-            f"without a sandbox; close the ssh session or port-forward, then run the card again")
+            f"without a sandbox; close the ssh session or port-forward, then run the card again. A tunnel "
+            f"the user knows to be safe: the user runs `roster tunnel allow` in their own terminal (not an agent)")
 
 
 @contextmanager

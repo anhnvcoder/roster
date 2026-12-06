@@ -246,8 +246,9 @@ When a staffing or gate decision turned out wrong, or a card is a good example, 
   let them choose; `--another-round` runs one more round only when the user said so.
 - `roster run` or `roster review` says `not started: a tunnel is open`: a worker with no sandbox (agy, pi, or
   a card with `sandbox: false`) waits while an ssh session or port-forward listens on a local port. Tell
-  the user which one and wait for them to close it; never close it yourself, and do not move the card
-  to another engine or turn its sandbox on just to get past this.
+  the user which one, and that they can close it or, if they know it is safe, run `roster tunnel allow`
+  in their own terminal (it asks there; you cannot answer it). Then wait; never close the tunnel
+  yourself, and do not move the card to another engine or turn its sandbox on just to get past this.
 - The summary says `OUTSIDE owns` or `HEAD MOVED`, or a reviewer returns `changes-requested` for
   the second time on the same work. Before a second fix round, check whether the failure repeats
   the first one; if it does, stop and ask instead of spending the round.

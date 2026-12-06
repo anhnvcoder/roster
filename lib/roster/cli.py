@@ -139,6 +139,10 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("gate", help="ask the review gate (Jev) whether a card's change needs a judgment review")
     p.add_argument("card", type=Path)
 
+    p = sub.add_parser("tunnel", help="list open tunnels; `allow` (in your own terminal) lets workers without a "
+                                      "sandbox start while the tunnels open now stay open")
+    p.add_argument("action", nargs="?", choices=["allow"])
+
     p = sub.add_parser("doctor", help="check CLIs, keys, providers and what the profile resolves to")
     p.add_argument("--profile", help="check this profile instead of the configured one")
     p.add_argument("--live", action="store_true",
@@ -172,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.dry_run:
                     status.refresh_index(cfg, args.card)
                     note_session(cfg, args.card)
+        if args.cmd == "tunnel":
+            return tunnel(args.action)
         if args.cmd == "accept":
             cfg = config.load(Path.cwd())
             try:
@@ -272,4 +278,34 @@ def main(argv: list[str] | None = None) -> int:
     except http_call.HttpError as exc:
         print(f"roster: {exc}", file=sys.stderr)
         return 1
+    return 0
+
+
+def tunnel(action: str | None, ask=input) -> int:
+    """The tunnels open now and whether workers without a sandbox may start beside them. Allowing is
+    the user's own decision: it asks at a terminal, so an agent's shell (no terminal) cannot give it."""
+    tunnels = runner.open_tunnels()
+    allowed = [t for t in runner.allowed_tunnels() if t in tunnels]  # a closed tunnel's allowance is gone
+    for t in tunnels:
+        print(f"{t['program']} :{t['port']} (pid {t['pid']}) · " + ("allowed" if t in allowed else "refuses agy, pi "
+              "and sandbox: false workers"))
+    if not tunnels:
+        print("no tunnel open")
+    runner.allowed_tunnels_path().parent.mkdir(parents=True, exist_ok=True)
+    if action != "allow" or not tunnels:
+        runner.allowed_tunnels_path().write_text(json.dumps(allowed), encoding="utf-8")
+        return 0
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        print("roster: `roster tunnel allow` asks the user at a terminal; an agent cannot answer it. "
+              "Run it yourself in your own terminal.", file=sys.stderr)
+        return 2
+    for t in tunnels:
+        if t in allowed:
+            continue
+        answer = ask(f"Workers without a sandbox (agy, pi) can reach {t['program']} :{t['port']} and the "
+                     f"machine behind it. Allow them while this tunnel stays open? [y/N] ")
+        if answer.strip().lower() in ("y", "yes"):
+            allowed.append(t)
+    runner.allowed_tunnels_path().write_text(json.dumps(allowed), encoding="utf-8")
+    print(f"{len(allowed)} tunnel(s) allowed until they close")
     return 0

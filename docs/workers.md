@@ -74,7 +74,11 @@ card and its `owns` sit in `.roster/active/`.
   `sandbox: false`). roster still counts pi as unsandboxed, since it cannot tell whether the extension is there.
 - A worker with no sandbox (any engine with `sandbox: false`, and agy or pi always) does not start while an
   SSH tunnel or port-forward is listening on the machine: nothing else would stand between it and the
-  server behind the tunnel. Close the tunnel, then run the card again.
+  server behind the tunnel. Close the tunnel, then run the card again. A tunnel you know to be safe (it
+  leads nowhere a worker could harm): run `roster tunnel allow` yourself, in your own terminal. It asks about
+  each tunnel open now and lets such workers start beside it until that tunnel process ends; a new tunnel,
+  even on the same port, is refused again. It needs a terminal, so an agent cannot answer it.
+  `roster tunnel` lists the open tunnels and which are allowed.
 
 ## What roster checks after each run (every engine)
 

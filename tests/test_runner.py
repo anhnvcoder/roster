@@ -1730,6 +1730,29 @@ class SessionCostTest(unittest.TestCase):
         self.assertAlmostEqual(runner.read_output("claude", json.dumps(listed), Path("/nonexistent")).cost_usd, 0.19)
 
 
+class TunnelAllowTest(unittest.TestCase):
+    def test_a_tunnel_the_user_allowed_lets_them_start_until_it_closes(self):
+        ssh = {"program": "ssh", "port": "4" * 5, "pid": 4242, "started": "Sun Dec  6 09:00:00 2026"}
+        with tempfile.TemporaryDirectory() as state, mock.patch.dict(os.environ, {"XDG_STATE_HOME": state}), \
+                mock.patch.object(runner, "open_tunnels", return_value=[ssh]):
+            self.assertEqual(runner.listening_tunnels(), ["ssh :44444"])
+            out = io.StringIO()
+            with mock.patch("sys.stdin.isatty", return_value=False), contextlib.redirect_stderr(out), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.tunnel("allow"), 2)  # an agent's shell has no terminal
+            self.assertIn("Run it yourself", out.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()), mock.patch("sys.stdin.isatty", return_value=True), \
+                    mock.patch("sys.stdout.isatty", return_value=True):
+                self.assertEqual(cli.tunnel("allow", ask=lambda _: "y"), 0)
+            self.assertEqual(runner.listening_tunnels(), [])
+            again = {**ssh, "pid": 5151}  # the tunnel closed and another opened on the same port
+            with mock.patch.object(runner, "open_tunnels", return_value=[again]):
+                self.assertEqual(runner.listening_tunnels(), ["ssh :44444"])
+                with contextlib.redirect_stdout(io.StringIO()):
+                    cli.tunnel(None)  # listing forgets allowances of tunnels that closed
+            self.assertEqual(runner.allowed_tunnels(), [])
+
+
 class OutcomeCostTest(unittest.TestCase):
     def test_an_estimate_shows_with_a_tilde_and_never_hides_an_engines_own_cost(self):
         outcome = lambda output: runner.Outcome(None, None, "done", 0, "", "", 1.0, output)
