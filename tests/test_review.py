@@ -47,6 +47,8 @@ class LevelTest(unittest.TestCase):
         self.assertEqual(self.level(tags=["security"], review="pattern", review_p="0.02"),
                          ("judgment", "review judgment (tag security)"))
         self.assertEqual(self.level(review="pattern", review_p="0.02"), ("pattern", "review pattern (gate 0.02)"))
+        self.assertEqual(self.level(tags=["docs"], review="pattern", review_p="0.02"),
+                         ("judgment", "review judgment (tag docs)"))
         self.assertEqual(self.level(review="pattern", review_p="0.49"),
                          ("judgment", "review judgment (gate 0.49 is borderline)"))
         self.assertEqual(self.level(review="judgment", review_p="0.97"), ("judgment", "review judgment (gate 0.97)"))

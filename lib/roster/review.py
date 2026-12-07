@@ -1,7 +1,7 @@
 """`roster review <card>`: a dev card's change reviewed on the seat its risk calls for, or a lead
 card's plan critiqued by the advisor on the `plan` seat.
 
-The level comes from facts already on the card: a `security` tag means judgment; otherwise
+The level comes from facts already on the card: a `security` or `docs` tag means judgment; otherwise
 the higher of the review gate's answer (`review`, `review_p`; a probability inside
 `review.borderline` counts as judgment) and the `review:` line the lead or the main session
 wrote in the card, so the gate can raise a review but never lower one. With neither, judgment.
@@ -42,8 +42,10 @@ SECURITY_RISKS = ("auth", "privacy", "secrets", "untrusted")
 def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
     """The review level for a dev card and why."""
     tags = meta.get("tags") or []
-    if "security" in ([tags] if isinstance(tags, str) else tags):
-        return "judgment", "review judgment (tag security)"
+    tags = [tags] if isinstance(tags, str) else tags
+    for tag in ("security", "docs"):  # a docs card's claims need checking against its sources
+        if tag in tags:
+            return "judgment", f"review judgment (tag {tag})"
     found = []
     if meta.get("review") in LEVELS:
         # a lite run takes the gate's verdict at its own threshold: no borderline band widens it

@@ -53,7 +53,7 @@ Every file of a card in `.roster/runs/<run>/` carries the same id:
 | `updated` | worker, roster | last change, UTC | `2026-12-05T19:48:36Z` |
 | `attempts` | lead `0`; roster | number of runs (fix rounds after a review count too) | `2` |
 | `owns` | lead | paths the card may change, one per `- ` line; roster fails a card that changes anything else | `src/app/`, `tests/` |
-| `tags` | lead, optional | `security` for a card about authentication, authorization, vulnerabilities; `docs` for a card whose work is writing for readers (notes, documentation, eval or test data written by hand), which a project may give to another model ([config](config.md#rosterjson-the-projects)) | `[security]` |
+| `tags` | lead, optional | `security` for a card about authentication, authorization, vulnerabilities; `docs` for a card whose work is writing for readers (notes, documentation, eval or test data written by hand), reviewed at judgment like `security`; a project may give its seat to another model ([config](config.md#rosterjson-the-projects)) | `[security]` |
 | `uses` | lead, optional | shared resources the card holds ([config](config.md#shared-resources)) | `[k3d-dev, port:3002]` |
 | `sandbox` | lead, optional | `false`: turns the sandbox off for this card (a server listening on a port, a browser, installing packages) | `false` |
 | `tier` | lead, optional | pins the tier; fix rounds do not raise it | `senior` |

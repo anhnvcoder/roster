@@ -68,6 +68,8 @@ the seat:
 
 - a card tagged `security`, or one the gate rates `judgment` for a security risk (`auth`, `privacy`,
   `secrets`, `untrusted`) → the `security` seat (Opus xhigh in `claude-sub`);
+- a card tagged `docs` (writing for readers: notes, docs, hand-written eval or test data) → `judgment`,
+  whatever the gate says: such cards fail on claims their sources do not hold, which a pattern review misses;
 - otherwise → the higher of the gate and the card's `review:` line (a gate probability inside
   `review.borderline`, 0.35–0.65, counts as judgment, except in a lite run); with neither, `judgment`;
 - `review: none` skips it, unless the gate or `--level` asks for one.
