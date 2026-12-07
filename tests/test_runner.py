@@ -2416,6 +2416,11 @@ if os.environ.get("FAKE_AGY") == "quota":
     say({"event": "result", "result": {"status": "ERROR", "response": "",
          "error": "429 RESOURCE_EXHAUSTED: quota exceeded", "usage": {}}})
     sys.exit(1)
+if os.environ.get("FAKE_AGY") == "lost":  # the service loses the session mid-turn
+    print("AGY_ERROR: " + json.dumps({"status": "NOT_FOUND", "error_code": 404, "retryable": False}))
+    say({"event": "result", "result": {"status": "ERROR", "response": "",
+         "error": "NOT_FOUND (code 404): Requested entity was not found.", "usage": {}}})
+    sys.exit(3)
 if os.environ.get("FAKE_AGY") == "cut":  # the stream stops mid-turn
     sys.exit(0)
 card = Path(re.search(r"Card: (\S+)", message).group(1))
@@ -2508,6 +2513,13 @@ class AgyTest(RunnerBase):
             code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
         self.assertEqual(self.meta()["status"], "doing", out + err)  # an engine stop: no fix round counted
         self.assertIn("cut off", self.card.read_text())
+
+    def test_an_agy_service_error_mid_turn_is_an_engine_stop(self):
+        with mock.patch.dict(os.environ, {"FAKE_AGY": "lost"}):
+            code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        self.assertEqual(self.meta()["status"], "doing", out + err)  # not failed: no fix round, same seat
+        self.assertIn("api error", self.card.read_text())
+        self.assertIn("may hold this cut-off run's partial change", self.card.read_text())
 
     def test_agy_out_of_quota_is_a_quota_stop(self):
         with mock.patch.dict(os.environ, {"FAKE_AGY": "quota"}):

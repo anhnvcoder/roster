@@ -2503,8 +2503,9 @@ def failure_reason(segment: str, reply: str) -> str | None:
     session cut off before its result, or no network
     (offline: no fallback, every model needs the same network). None when
     nothing says so (then the card simply failed and no fallback runs)."""
-    errors = []
+    errors, agy_failed = [], False
     for event in map(_agy_result, _events(segment)):
+        agy_failed = agy_failed or event.get("status") == "ERROR"
         message = event.get("message") if isinstance(event.get("message"), dict) else {}
         status, error = event.get("api_error_status"), event.get("error")
         if "refusal" in (event.get("stop_reason"), message.get("stop_reason"), message.get("stopReason")):
@@ -2534,6 +2535,8 @@ def failure_reason(segment: str, reply: str) -> str | None:
     if RATE_LIMIT.search(text):
         return "rate limit or quota"
     if errors and API_ERROR.search(text):
+        return "api error"
+    if agy_failed:  # agy ended its turn on an error of its own service (e.g. NOT_FOUND mid-session), not the card's
         return "api error"
     if REFUSAL.search(reply) and check_reply(reply, "") == "reply malformed":
         return "refusal"
