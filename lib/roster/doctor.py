@@ -7,6 +7,7 @@ values are never printed, only whether the variable is set.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
@@ -22,6 +23,9 @@ from .config import Config, ConfigError
 
 CLIS = ("claude", "codex", "pi", "agy")
 ROSTER_FILES = (".roster/", ".roster.json")
+# roster's files are yours, not the project's: ignore them once for every repo on this machine
+IGNORE_WHERE = ("your global git excludes (`git config --global core.excludesfile`), or "
+                ".git/info/exclude for this repo alone; the project's .gitignore only when the whole team uses roster")
 
 
 def unignored(root: Path, data: dict) -> list[str] | None:
@@ -29,20 +33,22 @@ def unignored(root: Path, data: dict) -> list[str] | None:
     commit them (run logs hold whole worker transcripts); None outside a git repository."""
     if not runner._toplevel(root):
         return None
-    agents = [str(p.relative_to(root)) for p in sorted((root / ".claude" / "agents").glob("roster-*.md"))]
+    agents = [str(p.relative_to(root)) for p in sorted([*(root / ".claude" / "agents").glob("roster-*.md"),
+                                                        *(root / ".codex" / "agents").glob("roster-*.toml")])]
     paths = [*ROSTER_FILES, config.session_file(data), *agents]
     ignored = subprocess.run(["git", "check-ignore", "--stdin"], cwd=root, input="\n".join(paths),
                              capture_output=True, text=True).stdout.splitlines()
     tracked = subprocess.run(["git", "ls-files", "--", *paths], cwd=root,
                              capture_output=True, text=True).stdout.splitlines()
     left = [p for p in paths if p not in ignored and not any(t == p or t.startswith(p) for t in tracked)]
-    return [p for p in left if p not in agents] + ([".claude/agents/roster-*.md"] if set(left) & set(agents) else [])
+    return ([p for p in left if p not in agents]
+            + [g for g in (".claude/agents/roster-*.md", ".codex/agents/roster-*.toml")
+               if any(fnmatch.fnmatch(p, g) for p in set(left) & set(agents))])
 
 
 def ignore_problem(root: Path, data: dict) -> str | None:
     left = unignored(root, data)
-    return (f"not ignored by git: {', '.join(left)} (add to .git/info/exclude in a client's repo, "
-            f"or .gitignore)") if left else None
+    return (f"not ignored by git: {', '.join(left)} (add to {IGNORE_WHERE})") if left else None
 
 
 def _run(argv: list[str], env: dict | None = None) -> tuple[int, str]:

@@ -102,8 +102,10 @@ roster init     # writes .roster.json and the in-session agents, prints who sits
 
 Then do what `init` prints:
 
-1. **Keep roster's files out of git:** add `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`,
-   `CLAUDE.local.md` to `.git/info/exclude` (a client repo) or `.gitignore` (your own repo). The logs in
+1. **Keep roster's files out of git:** they are yours, not the project's, so ignore them once for every repo
+   on the machine: add `.roster/`, `.roster.json`, `.claude/agents/roster-*.md`, `.codex/agents/roster-*.toml`,
+   `CLAUDE.local.md` to your global git excludes (`git config --global core.excludesfile`). Use
+   `.git/info/exclude` for one repo alone, and the project's `.gitignore` only when the whole team uses roster. The logs in
    `.roster/` hold the workers' whole sessions; `roster doctor` reports an error while any file is left that git
    would commit.
 2. **Tell the main session about roster:** `echo '@~/tools/roster/session.md' >> CLAUDE.local.md` (with the path

@@ -124,7 +124,7 @@ def next_steps(cwd: Path, out=print) -> None:
     left = doctor.unignored(cwd, data)
     if left:
         steps.append(f"keep roster's files out of git: add {', '.join(f'`{p}`' for p in left)} to "
-                     f".git/info/exclude (a client's repo) or .gitignore (your own)")
+                     f"{doctor.IGNORE_WHERE}")
     codex = config.session_file(data) == OVERRIDE
     local = cwd / config.session_file(data)
     if local.is_file() and "roster/session.md" in local.read_text(encoding="utf-8"):

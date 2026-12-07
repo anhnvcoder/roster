@@ -241,9 +241,11 @@ class DoctorTest(unittest.TestCase):
         (root / ".roster.json").write_text("{}")
         code, lines = self.summary()
         self.assertEqual(code, 1)
-        self.assertIn("  not ignored by git: .roster/, .roster.json, CLAUDE.local.md (add to .git/info/exclude "
-                      "in a client's repo, or .gitignore)", lines)
-        (root / ".git" / "info" / "exclude").write_text(".roster/\nCLAUDE.local.md\n")
+        self.assertIn(f"  not ignored by git: .roster/, .roster.json, CLAUDE.local.md (add to {doctor.IGNORE_WHERE})", lines)
+        (root / ".codex" / "agents").mkdir(parents=True)
+        (root / ".codex" / "agents" / "roster-dev.toml").write_text("")  # Codex Desktop's copy of a role
+        self.assertIn(".codex/agents/roster-*.toml", " ".join(self.summary()[1]))
+        (root / ".git" / "info" / "exclude").write_text(".roster/\nCLAUDE.local.md\n.codex/agents/\n")
         subprocess.run(["git", "add", ".roster.json"], cwd=root, check=True)  # committed on purpose: fine
         code, lines = self.summary()
         self.assertEqual(code, 0, lines)
