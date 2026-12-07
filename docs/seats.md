@@ -115,7 +115,9 @@ You: "use roster for …"
 Out of quota, rate limit, a model or API error, a refusal: roster switches to the fallback step within
 that same run. A fallback is not a fix round.
 
-- Claude: Fable → Opus → Sonnet, Opus → Sonnet, Haiku → Sonnet.
+- Claude: Fable → Opus → Sonnet, Opus → Sonnet, Haiku → Sonnet. On a Claude plan Fable may use at most half
+  of the weekly limit, inside it; Claude Code reports only the whole week, so a Fable seat that hits its
+  own cap falls back to Opus while `claude week` still shows room.
 - Codex: Astra → Sol, Sol → Terra → Luna, Terra ↔ Luna.
 - agy: none (its models share one quota).
 - When `profile` is a list (`["claude-sub", "claude-api"]`), the next profile's seat comes after the
