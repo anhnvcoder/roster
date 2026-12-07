@@ -519,6 +519,15 @@ def plan_seen(critique: Path) -> dict | None:
 AFTER = re.compile(r"\bafter:\s*(.+?)(?:\s+—|$)")
 
 
+def card_id(name: str, ids) -> str | None:
+    """The card a Result line names: its full id, or its number alone (`10b` for `10b-docs`) when
+    exactly one card of the run has that number. None when it names no card, or several."""
+    if name in ids:
+        return name
+    found = [i for i in ids if i.startswith(f"{name}-")]
+    return found[0] if len(found) == 1 else None
+
+
 def misnumbered(card_path: Path) -> str | None:
     """Why a card's number says the wrong thing about when it runs. 80 is the final check, the last
     step of the work; a number under it is work the final check covers, 9x a follow-up (of a review,
@@ -548,6 +557,7 @@ def not_yet(card_path: Path) -> str | None:
     card_path = card_path.resolve()
     cid = card_path.stem
     waiting = []
+    ids = {p.stem for p in card_path.parent.glob("*.md")}
     for path in sorted(card_path.parent.glob("*.md")):
         try:
             meta, body = card.read(path)
@@ -557,11 +567,13 @@ def not_yet(card_path: Path) -> str | None:
             continue
         for line in card.section(body, "## Result").splitlines():
             found = AFTER.search(line)
-            if not found or not re.match(rf"[-*\s`]*{re.escape(cid)}\b", line):
+            head = re.match(r"[-*\s`]*([\w.-]+)", line)
+            if not found or not head or card_id(head.group(1), ids) != cid:
                 continue
-            for other in re.split(r"[,\s`]+", found.group(1)):
+            for name in re.split(r"[,\s`]+", found.group(1)):
+                other = card_id(name, ids) if name else None
                 dep = card_path.parent / f"{other}.md"
-                if other and other != cid and dep.is_file() and card.read(dep)[0].get("status") != "done":
+                if other and other != cid and card.read(dep)[0].get("status") != "done":
                     waiting.append(other)
     if waiting:
         return (f"{cid} runs after {', '.join(waiting)} (the lead's Result line), which are not done yet: "
@@ -623,7 +635,8 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
     that does not run after every dev card that is not planned after it. `pending` keeps only what
     can still go wrong: pairs whose cards are both not done. Only cards the Result list names
     count: one added after the plan (a fix card, a follow-up) runs once what it fixes is done."""
-    planned, after, listed, definitions = {}, {}, set(), ""
+    planned, after, listed, definitions, unknown = {}, {}, set(), "", set()
+    ids = {p.stem for p in cards_dir.glob("*.md")}
     for path in sorted(cards_dir.glob("*.md")):
         try:
             meta, body = card.read(path)
@@ -637,11 +650,13 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
             for line in card.section(body, "## Result").splitlines():
                 head = re.match(r"[-*\s`]*([\w.-]+)", line)
                 found = AFTER.search(line)
-                if head:
-                    listed.add(head.group(1))
-                if head and found:
-                    after.setdefault(head.group(1), set()).update(
-                        d for d in re.split(r"[,\s`]+", found.group(1)) if d)
+                cid = card_id(head.group(1), ids) if head else None
+                if cid:
+                    listed.add(cid)
+                if cid and found:
+                    names = [d for d in re.split(r"[,\s`]+", found.group(1)) if d and d != "none"]
+                    unknown.update(d for d in names if not card_id(d, ids))
+                    after.setdefault(cid, set()).update(card_id(d, ids) for d in names if card_id(d, ids))
 
     @functools.cache
     def before(cid: str) -> frozenset:
@@ -660,6 +675,9 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
              for cid in after if cid in planned and cid in before(cid)}
     problems = [f"`after:` loops through {', '.join(loop)}: none of them can start; break the loop in the "
                 f"lead's Result line" for loop in sorted(loops)]
+    if unknown:
+        problems.append(f"`after:` names {', '.join(sorted(unknown))}, which is no card of the run (or the number "
+                        f"of several): write the card's id, or a number only one card has")
     ids = sorted(c for c in planned if c in listed)  # a card written after the plan runs when written
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:

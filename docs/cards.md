@@ -74,7 +74,8 @@ Every file of a card in `.roster/runs/<run>/` carries the same id:
 - Sections: Goal, Read first, Edge cases, Definition of Done, Result, Blockers / Questions.
 - Two lines the lead writes in text, not in the frontmatter: `review: judgment|pattern|none` at the end of a
   dev card's Goal (the review level it asks for, [review](review.md#per-card-review)), and the run order as
-  `after: <ids>` on each card's line in the lead card's Result list (cards have no `after:` field).
+  `after: <ids>` on each card's line in the lead card's Result list (cards have no `after:` field); a card's
+  number alone (`10b`) names it when no other card of the run has that number.
 - The result is read from the card's Result and Blockers, not from the worker's reply.
 - `role: human`: a step only you can do (accounts, keys, commands that touch the cloud). roster does not run
   it; the main session hands you the steps and marks it `done` when you report back.

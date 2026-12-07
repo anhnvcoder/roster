@@ -1197,6 +1197,20 @@ class PlanReviewTest(RunnerBase):
         lead.write_text(lead.read_text().replace("beside — after: none", "beside — after: T-2"))
         self.assertEqual([p for p in runner.plan_problems(self.card.parent) if "no `after:`" in p], [])
 
+    def test_a_result_line_may_name_a_card_by_its_number_alone(self):
+        cards = self.card.parent
+        (cards / "L-1.md").write_text("---\nid: L-1\nrole: lead\nstatus: done\nowns: []\n---\n## Result\n"
+                                      "- `10-base` dev — base — after: none\n"
+                                      "- `20` dev — on top — after: 10\n"
+                                      "- 30-side dev — beside — after: 10, 2x, 9\n")
+        for cid, status in (("10-base", "todo"), ("20-top", "todo"), ("30-side", "todo")):
+            (cards / f"{cid}.md").write_text(f"---\nid: {cid}\nrole: dev\nstatus: {status}\nowns: [src/]\n---\n")
+        problems = runner.plan_problems(cards)
+        self.assertFalse([p for p in problems if "no `after:` orders" in p and "10-base" in p], problems)
+        self.assertIn("`after:` names 2x, 9, which is no card of the run (or the number of several): write the "
+                      "card's id, or a number only one card has", problems)
+        self.assertIn("20-top runs after 10-base", runner.not_yet(cards / "20-top.md"))
+
     def test_an_after_loop_is_a_plan_problem_not_a_crash(self):
         self.plan(cards=2)
         lead = self.card.parent / "L-1.md"
