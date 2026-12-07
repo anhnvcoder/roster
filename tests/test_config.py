@@ -272,6 +272,13 @@ class GuardAndFallbackTest(unittest.TestCase):
                          "claude/max/fable:high")  # no security tag: the seat stays Fable
         self.assertEqual(config.resolve(data, "reviewer", {"model": "fable"}).label, "claude/max/fable:high")
 
+    def test_a_project_guard_moves_a_docs_card_to_another_engine(self):
+        data = config.deep_merge(self.data, {"profile": "ext", "model_guards": {"deepseek": {"tags": ["docs"],
+            "instead": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"}}}})
+        self.assertEqual(config.resolve(data, "dev", tags=["docs"]).label, "claude/max/opus:high")
+        self.assertEqual(config.resolve(data, "dev").label, "pi/openrouter/deepseek:medium")
+        self.assertIn("fable", data["model_guards"])  # the shared guards stay
+
     def test_guarded_without_fallback_says_how_to_override(self):
         data = self.w.load(profile="all-fable").data
         with self.assertRaisesRegex(ConfigError, "guarded for role 'reviewer'.*pass --model"):

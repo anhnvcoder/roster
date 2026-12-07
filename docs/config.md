@@ -71,6 +71,7 @@ Usually holds only:
 | `plan_rules` | `[{"pattern": "\\bgo test\\b", "why": "Go checks run through make"}]`: a Definition of Done line that matches `pattern` is a plan critique finding (a command the project forbids calling directly) |
 | `feature_map` | path to the project's feature map document (`docs/feature-map.md`): what each feature has, how a user gets there, what proves it works. The lead, tester and reviewer are pointed to it so they share one vocabulary; `roster explore` follows it |
 | `checks` | the project's check commands roster runs after each dev card, before review ([below](#project-checks)) |
+| `model_guards` | moves a seat off a model for some card tags, for example the `docs` cards of an agy profile to Opus: `{"neon": {"tags": ["docs"], "instead": {"engine": "claude", "provider": "claude-sub", "model": "opus", "effort": "high"}}}` (one entry per model the profile uses); the shared guards stay |
 | `limits` | the project's numeric limits (lines per comment block, characters per comment line, lines per file): roster counts them on what the dev card just added, before review ([below](#project-limits)) |
 
 `roster init` pins a profile only when given `--profile`; otherwise the project follows the shared

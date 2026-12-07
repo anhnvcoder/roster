@@ -12,6 +12,7 @@ uses: []
 sandbox: true
 # optional, write only when it applies:
 #   tags: [security]        the card is about auth, permissions or a vulnerability
+#   tags: [docs]            the card's work is writing for readers: notes, docs, eval or test data
 #   uses: [k3d-dev, port:3002]  shared resources its commands start, stop or change
 #   sandbox: false          its tools cannot work in the sandbox (a listening server, a browser)
 #   tier: senior            pin the seat; a fix round does not escalate it
