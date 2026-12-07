@@ -54,7 +54,9 @@ suggest it in one line.
 
 ## Install
 
-Python 3.11+, standard library only. Needs `claude` (logged in to a Claude plan) or `codex` (logged in to
+macOS or Linux (CI runs the tests on Linux; Windows is not supported). Python 3.11+, standard library
+only. roster sends no telemetry: it talks only to the model CLIs and providers you configure, and
+`roster doctor` asks this repository's remote whether a newer roster is out. Needs `claude` (logged in to a Claude plan) or `codex` (logged in to
 ChatGPT, see [Codex only](#codex-only)); `pi` and `OPENROUTER_API_KEY` (for [Jev](docs/jev.md),
 a small model that scores risk) are optional. Without Jev, cards run at tier `mid` (`security` or
 `review: judgment` cards from `senior`) and the review level follows the card's `review:` line.

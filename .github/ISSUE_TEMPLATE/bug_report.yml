@@ -1,0 +1,44 @@
+name: Bug report
+description: roster did something wrong or failed
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Leave out anything private: project names, code, card contents, keys. A worker's log under
+        `.roster/runs/` holds a whole session; quote only the lines that show the problem.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: the commands you ran, in order
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: roster --version
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: roster doctor
+      description: run it in the project where the problem happened
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: macOS 26.1 / Ubuntu 24.04
+    validations:
+      required: true
