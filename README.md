@@ -66,6 +66,12 @@ roster doctor              # CLIs, logins, keys, whether each provider serves it
 python3 -m unittest        # run in the repository folder
 ```
 
+### Update
+
+`roster doctor` shows the version you run and whether a newer one is out. `roster update` pulls it
+(a fast-forward of the clone; it waits until no roster run is working). What each release changed is in
+[CHANGELOG.md](CHANGELOG.md); to hear of releases, watch the repository's releases on GitHub.
+
 Providers only your machine uses (a company gateway, your own key) go in `~/.config/roster/roster.json`;
 do not edit the repo's `roster.json`: [this machine's own config](docs/providers.md#machine-only-config).
 

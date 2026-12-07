@@ -8,10 +8,15 @@ promise of support or a release schedule.
 - **Python 3.11+, standard library only.** A change that needs a new package needs a strong reason.
 - **Tests:** `python3 -m unittest` from the repository root must pass. CI runs it on Python 3.11
   and 3.13 for every push to `main` and every pull request. The tests create throwaway git
-  repositories and commit in them, so git needs a `user.name` and `user.email`. A bug fix comes
-  with a test that fails without it.
+  repositories with their own git config, not yours. A bug fix comes with a test that fails
+  without it.
 - **Style:** match the code around your change; keep diffs small and focused. Comments say why,
   not what.
+- **Changelog:** a user-visible change adds its line under `## [Unreleased]` in
+  [CHANGELOG.md](CHANGELOG.md) in the same pull request.
+- **Release:** move `[Unreleased]` to a new version section, set `__version__` in
+  `lib/roster/__init__.py` to match, commit, tag `vX.Y.Z`, and publish a GitHub release with that
+  section as its notes.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) (`feat(review): …`,
   `fix(runner): …`).
 - **Docs:** docs, role prompts (`roles/`, `templates/`) and code are in English. Update the doc a

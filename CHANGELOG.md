@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to roster are written here, in the shape of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). roster follows
+[Semantic Versioning](https://semver.org/): while it is 0.x, a minor version may change the
+config, the card format or a command's behaviour; the line here says how to move over.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-08
+
+First versioned release; earlier work is in the git history.
+
+### Added
+
+- `roster --version` prints the release and the commit it runs from.
+- `roster doctor` says whether a newer roster is out (it asks the remote at most once a day).
+- `roster update` brings a git-clone install up to date; it refuses while roster runs work or
+  while the clone has changes of its own.
+
+[Unreleased]: https://github.com/anhnvcoder/roster/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/anhnvcoder/roster/releases/tag/v0.1.0

@@ -38,6 +38,7 @@ class DoctorTest(unittest.TestCase):
         self.w = World()
         self.addCleanup(self.w.close)
         for patch in (mock.patch.object(doctor, "_run", fake_run),
+                      mock.patch.object(doctor.update, "behind", lambda: 0),  # never the network
                       mock.patch.object(doctor.shutil, "which", lambda name: f"/bin/{name}"),
                       mock.patch.object(http_call, "list_models",
                                         lambda cfg, env: ["claude-opus-x", "gpt-sol"]),

@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, doctor, engines, evals, events, gate, http_call, project, review, runner, status
+from . import config, doctor, engines, evals, events, gate, http_call, project, review, runner, status, update
 from .card import CardError
 from .config import ConfigError
 
@@ -26,6 +26,7 @@ def override_of(args: argparse.Namespace) -> dict:
 
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="roster", description="Run fixed roles on swappable models.")
+    ap.add_argument("--version", action="version", version=f"roster {update.version()}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("run", help="run one role on one task card")
@@ -143,6 +144,7 @@ def parser() -> argparse.ArgumentParser:
                                       "sandbox start while the tunnels open now stay open")
     p.add_argument("action", nargs="?", choices=["allow"])
 
+    sub.add_parser("update", help="update roster itself (a fast-forward pull of its clone); refused while runs work")
     p = sub.add_parser("doctor", help="check CLIs, keys, providers and what the profile resolves to")
     p.add_argument("--profile", help="check this profile instead of the configured one")
     p.add_argument("--live", action="store_true",
@@ -178,6 +180,8 @@ def main(argv: list[str] | None = None) -> int:
                     note_session(cfg, args.card)
         if args.cmd == "tunnel":
             return tunnel(args.action)
+        if args.cmd == "update":
+            return update.update()
         if args.cmd == "accept":
             cfg = config.load(Path.cwd())
             try:

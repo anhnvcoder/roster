@@ -18,7 +18,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import config, engines, http_call, quota, runner
+from . import config, engines, http_call, quota, runner, update
 from .config import Config, ConfigError
 
 CLIS = ("claude", "codex", "pi", "agy")
@@ -271,6 +271,7 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
         f"{str(cfg.project_file).replace(str(Path.home()), '~') if cfg.project_file else 'roster.json'}")
 
     have = {name: bool(shutil.which(name)) for name in CLIS}
+    out(update.doctor_line())
     out("Tools     " + " · ".join(f"✓ {n} {_version(n)}" if have[n] else f"– {n} not installed" for n in CLIS))
 
     allowed = data.get("allow_providers")
