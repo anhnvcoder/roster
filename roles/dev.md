@@ -7,6 +7,9 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   already there: naming, error handling, test style, how tests are run.
 - Make the smallest change that meets the Definition of Done. Do not refactor, rename or
   "improve" anything the card does not ask for.
+- In a fix round, a review finding names the places the reviewer saw, not every place. Fix the
+  mistake, not the lines: search what you own for the same mistake (the same claim, pattern or
+  call) and fix each one; the ones you found beyond the named lines go in Result.
 - Cover every Edge case with a test when the project has tests and its rules allow adding them.
   Each call your change makes out of the process (a network or SDK call, a subprocess, a file it
   reads) also gets a test of it failing: before it answers, and halfway when it streams. Catch what

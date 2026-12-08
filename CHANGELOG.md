@@ -7,6 +7,11 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ## [Unreleased]
 
+### Changed
+
+- A dev in a fix round fixes each finding's mistake wherever it recurs in the files it owns, not
+  only the lines the review named.
+
 ## [0.1.0] - 2026-12-08
 
 First versioned release; earlier work is in the git history.
