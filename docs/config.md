@@ -65,7 +65,7 @@ Usually holds only:
 | `profiles` | the project's own profiles (for example one that sends routine work through a gateway) |
 | `gate`, `staffing` | the project's own gate questions, its own tier descriptions |
 | `review_profile` | every review of the project on one profile (for example `claude-api`) |
-| `shared` | paths that other sessions or you also change, delete, commit, amend while a card runs (for example every non-code folder such as `plans/`, `docs/`, `infra/`, every ticket's notes). There, changes outside `owns` and a moved HEAD count against the worker only when its own commands mention them, and `roster status` does not treat them as edits after the run |
+| `shared` | paths that other sessions or you also change, delete, commit, amend while a card runs (for example every non-code folder such as `work/`, `docs/`, `infra/`, every ticket's notes). There, changes outside `owns` and a moved HEAD count against the worker only when its own commands mention them, and `roster status` does not treat them as edits after the run |
 | `resources` | shared resources (below) |
 | `prices` | `{"codex-sub/sol": {"input": 1.25, "output": 10, "cache_read": 0.125}}` (USD per million tokens; these numbers are only an example, fill in the real prices of the plan you use): `roster stats` estimates cost from tokens for runs whose engine reports no price (Codex; Claude Code on a model it cannot price, [other models](providers.md#other-models-openrouter-deepseek-)), written `~$… from tokens`; left empty, those runs stay `unpriced` |
 | `plan_rules` | `[{"pattern": "\\bgo test\\b", "why": "Go checks run through make"}]`: a Definition of Done line that matches `pattern` is a plan critique finding (a command the project forbids calling directly) |
