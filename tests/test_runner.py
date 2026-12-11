@@ -2181,6 +2181,10 @@ class FailureReasonTest(unittest.TestCase):
                                       "result": "API Error: 401"}), "login failed")
         self.assertEqual(self.reason({"type": "result", "is_error": True, "terminal_reason": "api_error",
                                       "result": "Failed to authenticate: OAuth session expired"}), "login failed")
+        # 2026-12-11: agy signed in to another Google account mid-run
+        self.assertEqual(self.reason({"event": "result", "result": {"conversation_id": "", "status": "ERROR", "error":
+                                      "Eligibility check failed: Your current account is not eligible for Antigravity. "
+                                      "Verify your account to continue."}}), "login failed")
 
     def test_refusal(self):
         self.assertEqual(self.reason({"type": "assistant", "message": {"stop_reason": "refusal"}}), "refusal")

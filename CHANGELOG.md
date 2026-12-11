@@ -21,6 +21,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 - A lead card that stopped `blocked` on its questions no longer stays `blocked` once every question
   is answered: the first card of its plan to start marks it `done`.
+- agy refusing an account ("not eligible for Antigravity") stops a card as a failed login, not an API
+  error.
 
 ## [0.1.0] - 2026-12-08
 

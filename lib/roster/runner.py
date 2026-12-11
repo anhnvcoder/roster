@@ -2499,7 +2499,8 @@ RATE_LIMIT = re.compile(r"rate.?limit|usage limit|quota|too many requests|\b429\
                         r"payment required|insufficient (credits|funds|balance)|credit balance is too low|"
                         r"deactivated_workspace", re.I)
 LOGIN = re.compile(r"failed to authenticate|oauth (session|token)[^\n]{0,40}expired|not logged in|"
-                   r"please run /login|invalid (api key|x-api-key)|unauthorized", re.I)
+                   r"please run /login|invalid (api key|x-api-key)|unauthorized|"
+                   r"not eligible for antigravity", re.I)  # agy on an account Google will not serve
 # reasons a model could not work at all; refusal is not one (another seat may answer differently)
 ENGINE_STOPS = ("model unavailable", "login failed", "rate limit or quota", "api error", "offline", "cut off")
 # this machine cannot reach the API at all: every model is out of reach alike, so no fallback
