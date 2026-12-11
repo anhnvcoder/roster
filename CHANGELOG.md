@@ -7,6 +7,11 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ## [Unreleased]
 
+### Added
+
+- A mix profile can seat the work on cards with a tag apart (`"tags.docs": "claude-sub"`); the shipped
+  `claude-agy` writes its docs cards on Claude.
+
 ### Changed
 
 - A dev in a fix round fixes each finding's mistake wherever it recurs in the files it owns, not

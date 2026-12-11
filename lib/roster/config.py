@@ -111,7 +111,8 @@ def load(cwd: Path, profile: str | None = None, global_path: Path | None = None)
 
 # a mix profile seats each part of a run on another profile: {"plan": "claude-sub", "work": "agy",
 # "review": "claude-sub"}; each seat takes that profile's models, efforts and fallbacks. A tier of
-# the work may sit elsewhere: "tiers.expert": "claude-sub"
+# the work may sit elsewhere: "tiers.expert": "claude-sub"; so may the work on cards with a tag:
+# "tags.docs": "claude-sub"
 PARTS = ("plan", "work", "review")
 
 
@@ -145,13 +146,16 @@ def part_of(role: str, seat: tuple[str, str] | None) -> str:
     return {"lead": "plan", "advisor": "plan", "reviewer": "review"}.get(role, "work")
 
 
-def part_profile(data: dict, name: str, part: str, seat: tuple[str, str] | None = None) -> str:
-    """The profile a mix names for `part` (for a tier seat, its own `tiers.<tier>` first); any other
-    profile is its own."""
+def part_profile(data: dict, name: str, part: str, seat: tuple[str, str] | None = None,
+                 tags: list[str] = ()) -> str:
+    """The profile a mix names for `part` (for the work on a card with a tag, its own `tags.<tag>`
+    first, then for a tier seat its own `tiers.<tier>`); any other profile is its own."""
     own = (data.get("profiles") or {}).get(name)
     if not is_mix(own):
         return name
-    target = (own.get(f"tiers.{seat[1]}") if seat and seat[0] == "tiers" else None) or own.get(part)
+    by_tag = next((own[f"tags.{t}"] for t in tags if own.get(f"tags.{t}")), None) if part == "work" else None
+    target = (by_tag or (own.get(f"tiers.{seat[1]}") if seat and seat[0] == "tiers" else None)
+              or own.get(part))
     if not target:
         raise ConfigError(f"profile '{name}' is a mix without '{part}': name a profile for each of {', '.join(PARTS)}")
     if is_mix((data.get("profiles") or {}).get(target)):
@@ -339,7 +343,7 @@ def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags
     if role not in roles:
         raise ConfigError(f"role '{role}' is not in roles; known: {', '.join(sorted(roles))}")
     role_class = roles[role]
-    profile = part_profile(data, profile, part_of(role, seat), seat)
+    profile = part_profile(data, profile, part_of(role, seat), seat, list(tags))
     entries = profile_entries(data, profile)
     if role_class not in entries:
         raise ConfigError(f"profile '{profile}' has no '{role_class}' entry (role '{role}')")

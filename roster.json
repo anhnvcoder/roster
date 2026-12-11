@@ -135,7 +135,8 @@
       },
       "fallback": {"astra": ["sol"], "sol": ["terra", "luna"], "terra": ["luna"], "luna": ["terra"]}
     },
-    "claude-agy": {"plan": "claude-sub", "work": "agy", "tiers.expert": "claude-sub", "review": "claude-sub"},
+    "claude-agy": {"plan": "claude-sub", "work": "agy", "tiers.expert": "claude-sub", "tags.docs": "claude-sub",
+                   "review": "claude-sub"},
     "agy": {
       "judgment": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
       "pattern": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},

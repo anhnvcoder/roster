@@ -68,7 +68,7 @@ You: "use roster for …"
 - `agy` seats the lead, the advisor and every review on Gemini 4 Neon high (security and final reviews
   xhigh); dev `junior` on Hydrogen medium, `mid` on Hydrogen high, `senior` on Neon high, `staff` and
   `expert` on Neon xhigh. `claude-agy` seats the plan and the reviews like the Claude column, dev and
-  tester on agy, and only the `expert` tier on Claude ([mixing profiles](providers.md#mixing-profiles)).
+  tester on agy, and only the `expert` tier and the cards tagged `docs` on Claude ([mixing profiles](providers.md#mixing-profiles)).
 - A lite run keeps these models and lowers each effort one step ([lite](lite.md#lite-runs)).
 - Without Jev (no `OPENROUTER_API_KEY`, or the project does not allow `openrouter-decisions`): dev and tester
   cards start at tier `mid` (`senior` for a `security` card or one marked `review: judgment`), and the review

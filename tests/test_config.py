@@ -427,6 +427,12 @@ class ShippedConfigTest(unittest.TestCase):
         self.assertEqual([expert.label] + [f.label for f in expert.fallbacks],
                          ["claude/claude-sub/fable:high", "claude/claude-sub/opus:high", "claude/claude-sub/sonnet:high"])
         self.assertEqual(config.section(data, "tiers")["expert"]["model"], "fable")  # what staffing and doctor list
+        # a docs card is written on Claude at its tier (agy's docs drifted from the code, 2026-12-10); its review stays
+        self.assertEqual(config.resolve(data, "dev", tags=["docs"], seat=("tiers", "mid")).label, "claude/claude-sub/sonnet:high")
+        self.assertEqual(config.resolve(data, "dev", tags=["docs"], seat=("tiers", "senior")).label, "claude/claude-sub/opus:high")
+        self.assertEqual(config.resolve(data, "dev", tags=["api"], seat=("tiers", "mid")).engine, "agy")
+        self.assertEqual(config.resolve(data, "reviewer", tags=["docs"], seat=("review", "judgment")).label,
+                         "claude/claude-sub/opus:high")
 
     def test_a_mix_seats_each_part_of_a_run_on_its_own_profile(self):
         with tempfile.TemporaryDirectory() as tmp:

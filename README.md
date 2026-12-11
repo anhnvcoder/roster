@@ -93,7 +93,8 @@ Your main session (where you talk) is Claude Code or Codex. Pick the row for the
 | an Anthropic API key | `claude-api` | as `claude-sub`, billed per token; also a backup: `["claude-sub", "claude-api"]` moves to the key only when the plan runs out |
 
 - Each part of a run can sit on its own plan: `plan` (the lead, the plan critique), `work` (dev, tester),
-  `review` (card, security and final reviews), and one dev tier apart, such as `"tiers.expert": "claude-sub"`
+  `review` (card, security and final reviews), and one dev tier apart, such as `"tiers.expert": "claude-sub"`,
+  or the work on cards with a tag, such as `"tags.docs": "claude-sub"`
   ([mixing profiles](docs/providers.md#mixing-profiles)).
 - Short of time or quota: add `"lite": true` to any of these. Same models, one effort lower, fewer
   rounds; every card is still reviewed ([lite](docs/lite.md)).
