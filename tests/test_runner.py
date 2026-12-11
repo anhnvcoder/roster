@@ -1310,9 +1310,10 @@ class PlanReviewTest(RunnerBase):
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("todo", "0"))
         lead.write_text(lead.read_text() + "- A1: yes (user, 2026-12-04)\n")
         self.assertIn("no answer: Q2", self.run_card("done")[2])
-        lead.write_text(lead.read_text() + "* A2: as recommended\n")
+        lead.write_text(lead.read_text().replace("status: done", "status: blocked") + "* A2: as recommended\n")
         code, _, err = self.run_card("done")
         self.assertEqual(code, 0, err)
+        self.assertIn("status: done", lead.read_text())  # answered: the plan's first card settles its lead
 
     def test_free_form_questions_of_older_leads_hold_nothing(self):
         self.plan(cards=1)

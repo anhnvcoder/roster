@@ -12,6 +12,11 @@ config, the card format or a command's behaviour; the line here says how to move
 - A dev in a fix round fixes each finding's mistake wherever it recurs in the files it owns, not
   only the lines the review named.
 
+### Fixed
+
+- A lead card that stopped `blocked` on its questions no longer stays `blocked` once every question
+  is answered: the first card of its plan to start marks it `done`.
+
 ## [0.1.0] - 2026-12-08
 
 First versioned release; earlier work is in the git history.

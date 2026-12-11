@@ -419,6 +419,7 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
             why = unreviewed_plan(cfg.project_root, card_path)
             if why:
                 raise ConfigError(why)
+        settle_answered_leads(card_path)
     job = prepare(cfg, role, card_path, override, seat=seat)
     if note:
         job.staffing = f"{note} · {job.staffing}" if job.staffing else note
@@ -805,6 +806,23 @@ def unanswered_questions(root: Path, card_path: Path) -> str | None:
                     f"the user and write each answer under them as `- A<n>: …` in {rel(path, root)}; change "
                     f"the cards an answer changes, or run the lead again when it changes which cards exist")
     return None
+
+
+def settle_answered_leads(card_path: Path) -> None:
+    """A lead that stopped `blocked` on its questions is settled once every `Q<n>` has its `A<n>` and
+    a card of its plan starts: the main session applied the answers to the cards itself (the lead
+    runs again only when an answer changes which cards exist), and a lead left `blocked` would show
+    a finished run as stuck (2026-12-10)."""
+    for path in sorted(card_path.resolve().parent.glob("*.md")):
+        try:
+            meta, body = card.read(path)
+        except card.CardError:
+            continue
+        if meta.get("role") != "lead" or meta.get("status") != "blocked":
+            continue
+        notes = card.section(body, card.BLOCKERS)
+        if QUESTION.findall(notes) and set(QUESTION.findall(notes)) <= set(ANSWER.findall(notes)):
+            card.set_fields(path, {"status": "done", "updated": card.now_utc()})
 
 
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:

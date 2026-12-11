@@ -115,7 +115,8 @@ Every file of a card in `.roster/runs/<run>/` carries the same id:
   the lead card's Blockers / Questions; if an answer would change the set of cards, the lead does not write
   dev cards yet but stops `blocked`. The main session asks you round by round and writes `- A<n>: …` below.
   While a `Q<n>` has no `A<n>`, `roster run` refuses every dev and tester card of the run (exit 2), even with
-  `--skip-plan-review` ([ADR 0004](adr/0004-lead-questions-hold-the-plan.md)).
+  `--skip-plan-review` ([ADR 0004](adr/0004-lead-questions-hold-the-plan.md)). Once every `Q<n>` has its
+  `A<n>`, the first card of the plan to start marks a `blocked` lead `done`.
 - **Plan check before the critique:** the `after:` order (two cards with overlapping `owns`, the final check,
   cycles) and the wording of each card (missing Goal/DoD, a DoD that greps the whole `git diff`, the project's
   `plan_rules`, restating `## Definitions`) go into the critique card as findings
