@@ -84,9 +84,11 @@ def review_findings(project: Path) -> list[dict]:
         run = path.parent.parent.name
         seen = set()
         for section in ("## Result", "## Previous review"):
-            for m in FINDING_LINE.finditer(card.section(body, section)):
+            lines = list(FINDING_LINE.finditer(card.section(body, section)))
+            named = any(m.group(2) for m in lines)
+            for m in lines:
                 severity, label, text = m.group(1), m.group(2), m.group(3).strip()
-                if text in seen or RESOLVED.search(text[:200]):
+                if text in seen or RESOLVED.search(text[:200]) or (named and not label):
                     continue  # a later round restating an earlier finding as fixed: no new one
                 seen.add(text)
                 out.append({"run": run, "card": path.stem, "severity": severity,

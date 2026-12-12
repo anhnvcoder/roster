@@ -80,15 +80,18 @@ def read() -> list[dict]:
 
 
 def findings(text: str) -> dict:
-    """A review's verdict and how many findings of each severity its text holds."""
+    """A review's verdict and how many findings of each severity its text holds. Once a review
+    names kinds (`P1 [logic] …`), a severity line without one is not a finding: it is the status of
+    an earlier one (`P1 cũ … đã sửa`), as reviewers write it whatever the role asks."""
     found = VERDICT.search(text)
+    labelled = LABEL.findall(text)
     counts = {p: 0 for p in ("p0", "p1", "p2")}
-    for severity in FINDING.findall(text):
+    for severity in (s for s, _ in labelled) if labelled else FINDING.findall(text):
         counts[severity.lower()] += 1
     labels = defaultdict(int)
-    for severity, label in LABEL.findall(text):
+    for severity, label in labelled:
         labels[f"{severity}:{label if label in LABELS else 'other'}"] += 1
-    items = [_finding(*m) for m in WHERE.findall(text)]
+    items = [_finding(*m) for m in WHERE.findall(text) if m[1] or not labelled]
     return {"verdict": found.group(1) if found else None, **counts, **({"labels": dict(labels)} if labels else {}),
             **({"findings": items} if items else {})}
 

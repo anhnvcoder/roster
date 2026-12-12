@@ -51,7 +51,10 @@ def pick(data: dict, role: str, meta: dict, card_text: str, override: dict | Non
         # the card is back for a fix: whoever sat there last time did not get it right
         previous = meta["tier_used"]
         name = order[min(order.index(previous) + 1, len(order) - 1)]
-        note = (f"escalated {previous} → {name} (fix round {fix_round})" if name != previous
+        # a profile may seat two tiers alike (agy: staff and expert both neon xhigh): say so, so the
+        # main session does not take a third round for a stronger worker
+        same = "; the same seat as before" if name != previous and tiers[name] == tiers[previous] else ""
+        note = (f"escalated {previous} → {name} (fix round {fix_round}{same})" if name != previous
                 else f"tier {name}, already the top (fix round {fix_round})")
     elif meta.get("tier_used") in tiers:
         # runs so far all stopped blocked: the question was the problem, not whoever sat there

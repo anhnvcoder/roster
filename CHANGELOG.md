@@ -36,6 +36,11 @@ config, the card format or a command's behaviour; the line here says how to move
   is answered: the first card of its plan to start marks it `done`.
 - agy refusing an account ("not eligible for Antigravity") stops a card as a failed login, not an API
   error.
+- A review that names kinds no longer counts its status lines on earlier findings (`P1 … resolved`,
+  in any language) as new findings in the ledger and `roster lessons`; the reviewer role asks for
+  `Resolved:` / `Still open:` lines.
+- A fix round escalated to a tier seated like the one before says so (`; the same seat as before`),
+  instead of reading as a stronger worker.
 
 ## [0.1.0] - 2026-12-08
 

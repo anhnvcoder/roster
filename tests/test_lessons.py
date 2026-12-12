@@ -53,6 +53,11 @@ class LessonsTest(unittest.TestCase):
         self.assertEqual([(f["severity"], f["text"][:12]) for f in found], [("P1", "queries.ts:8")])
         self.assertNotIn("resolved", found[0]["text"])
 
+    def test_a_status_line_without_a_kind_beside_named_findings_is_not_counted(self):
+        self.review("261212-p", "10b", "P1 [errors] capture.py:218 — SIGINT before the run dir\n"
+                                       "P1 cũ khi Popen vừa tạo con đã sửa.")
+        self.assertEqual([f["kind"] for f in lessons.review_findings(self.root)], ["errors"])
+
     def test_a_kind_found_in_two_runs_is_a_lesson_with_its_examples(self):
         self.review("261101-a", "10-x", "P1 [concurrency] a.ts:3 — lock held over the HTTP call — 2 requests → deadlock\n"
                                         "P2 [style] a.ts:9 — name")
@@ -138,7 +143,8 @@ class LessonsTest(unittest.TestCase):
 
     def test_labels_go_into_the_ledger_with_the_counts(self):
         found = events.findings("Verdict: changes-requested\nP1 [query] a:1 — x\n- P2 [weird] b:2 — y\nP2 c:3 — z\n")
-        self.assertEqual((found["p1"], found["p2"]), (1, 2))
+        # beside named findings an unnamed line is a status line: in 11 such reviews of 367, all 19 were
+        self.assertEqual((found["p1"], found["p2"]), (1, 1))
         self.assertEqual(found["labels"], {"P1:query": 1, "P2:other": 1})
         self.assertNotIn("labels", events.findings("Verdict: approve\n"))
 

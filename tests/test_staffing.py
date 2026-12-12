@@ -176,6 +176,14 @@ class StaffingTest(RunnerBase):
                              .replace("owns:", "tier_used: staff\nowns:"))
         self.assertEqual(self.pick(), ("expert", "escalated staff → expert (fix round 1)"))
 
+    def test_an_escalation_to_a_seat_alike_says_so(self):
+        # the agy profile seats staff and expert both on neon xhigh: round 2 got no stronger worker
+        self.settings["tiers"]["expert"] = dict(self.settings["tiers"]["senior"])
+        self.write_settings()
+        self.card.write_text(self.card.read_text().replace("attempts: 0", "attempts: 2")
+                             .replace("owns:", "tier_used: senior\nowns:"))
+        self.assertEqual(self.pick(), ("expert", "escalated senior → expert (fix round 2; the same seat as before)"))
+
     def test_the_top_seat_stays_the_top(self):
         self.card.write_text(self.card.read_text().replace("attempts: 0", "attempts: 1")
                              .replace("owns:", "tier_used: expert\nowns:"))

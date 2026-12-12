@@ -49,20 +49,30 @@ class EventsTest(RunnerBase):
                                 "- P2 [weird] `web/a.ts:3-9` — y\n"
                                 "P0 [security] /etc/app.conf:1 — z\n"
                                 "P1 [docs] ../other/README.md:2 — w\n"
-                                "P2 ~/notes.md — v\n"
-                                "P1 Missing check on the handler\n"
+                                "P2 [docs] ~/notes.md — v\n"
+                                "P1 [errors] Missing check on the handler\n"
                                 "P1 [plan-card] 10a-api — card\n")
         self.assertEqual(found["findings"], [
             {"severity": "P1", "label": "logic", "path": "api/x.go", "line": 12},
             {"severity": "P2", "label": "other", "path": "web/a.ts", "line": 3},
             {"severity": "P0", "label": "security"},
             {"severity": "P1", "label": "docs"},
-            {"severity": "P2"},
-            {"severity": "P1"},
+            {"severity": "P2", "label": "docs"},
+            {"severity": "P1", "label": "errors"},
             {"severity": "P1", "label": "plan-card", "path": "10a-api"}])
         self.assertEqual(len(found["findings"]), found["p0"] + found["p1"] + found["p2"])
         self.assertNotIn("abc", json.dumps(found))
         self.assertNotIn("findings", events.findings("Verdict: approve\n"))
+
+    def test_a_line_on_an_earlier_findings_status_is_no_new_finding(self):
+        # a review wrote "P1 cũ … đã sửa" (fixed) under its two new findings: the ledger counted 4 P1
+        found = events.findings("Verdict: changes-requested\n"
+                                "P1 [errors] capture.py:1151 — wait() interrupted\n"
+                                "P1 [test] tests/test_capture.py:2556 — depends on machine speed\n"
+                                "P1 cũ khi Popen vừa tạo con đã sửa.\n"
+                                "P2 old join finding resolved.\n")
+        self.assertEqual((found["p0"], found["p1"], found["p2"]), (0, 2, 0))
+        self.assertEqual([f.get("label") for f in found["findings"]], ["errors", "test"])
 
     def test_the_gate_table_takes_each_cards_first_gate_and_the_level_its_review_ran_at(self):
         root = str(self.w.project.resolve())

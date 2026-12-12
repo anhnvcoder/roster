@@ -66,5 +66,7 @@ that rewrites rows it does not own), `concurrency` (transactions, locks, races, 
 fail or misses the case), `docs` (a comment or document that says what the code does not),
 `style` (format, naming, width), `scope` (outside the card or its owns), `ops` (deploy, config,
 commands the project's rules fix). roster counts kinds across runs to find what a lint could stop.
-When the card has a "## Previous review", say for each of its findings whether it is resolved.
+When the card has a "## Previous review", say for each of its findings whether it is resolved, on
+a line that starts with `Resolved:` or `Still open:` and its location (`Resolved: api.py:42 — …`),
+not with its severity: a line that starts with P0–P2 is counted as a new finding.
 Your status is `done` once the review is complete, whatever the verdict.
