@@ -175,6 +175,61 @@ class GateTest(RunnerBase):
         _, out, _ = self.run_card("done")
         self.assertNotIn("gate", out)
 
+    def trial_run(self, p, project_questions=None):
+        """A run that opted into the trial questions, with the trial set as roster.json ships it."""
+        self.settings["gate"]["trial"] = {
+            "contract": {"text": "Does it break a contract?", "threshold": 0.5, "borderline": False},
+            "failure": {"text": "Does it change failure handling?", "threshold": 0.7, "borderline": False}}
+        self.settings["gate"]["questions"].update(project_questions or {})
+        self.settings["review"] = {"borderline": [0.35, 0.65]}
+        self.write_settings()
+        (self.card.parent.parent / "run.json").write_text('{"gate_trial": true}')
+        FakeDecisions.p = p
+        _, out, _ = self.run_card("done")
+        meta, body = card.read(self.card)
+        return out, meta, review.level_of(self.settings, meta, body)[0]
+
+    def test_trial_questions_are_asked_only_in_a_run_that_opts_in(self):
+        self.run_card("done")
+        self.assertEqual(FakeDecisions.asked[-1], ["auth", "money"])
+        self.trial_run({"auth": 0.1})
+        self.assertEqual(sorted(FakeDecisions.asked[-1]), ["auth", "contract", "failure", "money"])
+
+    def test_a_trial_question_below_its_own_threshold_and_out_of_the_band_stays_pattern(self):
+        out, meta, level = self.trial_run({"failure": 0.65, "auth": 0.2, "money": 0.1, "contract": 0.1})
+        self.assertEqual((meta["review"], meta["review_p"], meta["review_on"], level), ("pattern", "0.20", "failure", "pattern"))
+        self.assertIn("review pattern (jev 0.65 failure)", out)
+
+    def test_a_trial_question_past_its_threshold_decides_even_when_not_the_top_one(self):
+        # failure is the most likely but below 0.7; contract fired at 0.55: judgment on contract
+        out, meta, level = self.trial_run({"failure": 0.68, "contract": 0.55, "auth": 0.1, "money": 0.1})
+        self.assertEqual((meta["review"], meta["review_p"], meta["review_on"], level), ("judgment", "0.10", "contract", "judgment"))
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertEqual((g["p"], g["on"], g["band_p"]), (0.55, "contract", 0.1))
+
+    def test_the_nine_keep_their_band_beside_the_trial_questions(self):
+        _, meta, level = self.trial_run({"failure": 0.6, "auth": 0.4, "money": 0.1, "contract": 0.1})
+        self.assertEqual((meta["review"], meta["review_p"], level), ("pattern", "0.40", "judgment"))  # auth 0.4 is borderline
+        _, meta, level = self.trial_run({"failure": 0.75, "auth": 0.2, "money": 0.1, "contract": 0.1})
+        self.assertEqual((meta["review"], meta["review_p"], meta["review_on"], level), ("judgment", "0.20", "failure", "judgment"))
+
+    def test_a_projects_own_question_of_the_same_name_wins_over_the_trial_one(self):
+        self.trial_run({"contract": 0.4, "auth": 0.1, "money": 0.1, "failure": 0.1},
+                       project_questions={"contract": "The project's own contract question?"})
+        self.assertEqual(sorted(FakeDecisions.asked[-1]), ["auth", "contract", "failure", "money"])
+        meta, body = card.read(self.card)
+        self.assertEqual((meta["review_p"], review.level_of(self.settings, meta, body)[0]), ("0.40", "judgment"))
+
+    def test_decide_matches_the_old_rule_without_per_question_settings(self):
+        qs = {"auth": "a?", "money": "m?"}
+        self.assertEqual(gate.decide(qs, {"auth": 0.5, "money": 0.2}, 0.5), ("judgment", "auth", 0.5))
+        self.assertEqual(gate.decide(qs, {"auth": 0.49, "money": 0.2}, 0.5), ("pattern", "auth", 0.49))
+        self.assertEqual(gate.decide(qs, {"auth": 0.3, "money": 0.3}, 0.5), ("pattern", "money", 0.3))
+        strict = {"failure": {"text": "f?", "threshold": 0.7, "borderline": False}, "auth": "a?"}
+        self.assertEqual(gate.decide(strict, {"failure": 0.7, "auth": 0.0}, 0.5), ("judgment", "failure", 0.0))
+        loose = {"contract": {"text": "c?", "threshold": 0.5}}  # a lite run's 0.7 still holds
+        self.assertEqual(gate.decide(loose, {"contract": 0.6}, 0.7)[0], "pattern")
+
 
 if __name__ == "__main__":
     unittest.main()

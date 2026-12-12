@@ -45,7 +45,7 @@ paid key, only security cards reviewed on their own:
 | `profile` | default profile (or a list in order of preference) |
 | `roles` | role → class `judgment` or `pattern` |
 | `providers` | ways in: `api` (`anthropic`, `openai`, `agy`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → real id), `models_url` (where the provider lists its models, when not under `base_url`), `max_budget_usd` (a cap per worker run, engine `claude` only) |
-| `gate` | the gate's model and `questions`, `threshold`, `lite_threshold` (for lite runs) |
+| `gate` | the gate's model and `questions` (text, or `{"text", "threshold", "borderline"}`), `threshold`, `lite_threshold` (for lite runs), `trial` (questions a run adds with `"gate_trial": true`) |
 | `staffing` | model, the `roles` that get a tier, `question`, `choices` (a description of each tier), `floor` by tag, `review_floor` by the card's `review:` line |
 | `review.borderline` | the gate's probability range that still counts as a judgment review |
 | `review.cross` | cross review: the `levels` it covers by default and, by the engine that wrote the code, the `profiles` that review it ([review](review.md#cross-review)) |

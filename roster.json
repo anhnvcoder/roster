@@ -57,7 +57,15 @@
       "untrusted": "Does this change run external programs or shell commands on data that users send, or parse files, archives or media that users upload?"
     },
     "threshold": 0.5,
-    "lite_threshold": 0.7
+    "lite_threshold": 0.7,
+    "trial": {
+      "contract": {"text": "Does this change remove, rename, or change the type or meaning of a field, parameter, or route that another app or service already uses: API requests or responses, events, or shared files?",
+                    "threshold": 0.5, "borderline": false},
+      "concurrency": {"text": "Does this change add or alter code that runs at the same time as other code: goroutines, threads, async workers or queue consumers, locks, shared state written from several places, or the order in which messages are acknowledged? A log line, a comment or a test added to code that already ran concurrently does not count.",
+                    "threshold": 0.5, "borderline": false},
+      "failure": {"text": "Does this change alter what the running software does when an operation fails: errors caught, ignored or retried, timeouts, fallbacks, or work left half done? A build script run by hand, or a log line beside an error that is still handled the same way, does not count.",
+                    "threshold": 0.7, "borderline": false}
+    }
   },
   "staffing": {
     "model": "jev",

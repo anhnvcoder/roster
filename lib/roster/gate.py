@@ -78,11 +78,42 @@ def _cut(state: str) -> str:
     return state
 
 
+def _text(question) -> str:
+    """A gate question is its text, or {"text", "threshold", "borderline"} when it decides apart."""
+    return question.get("text", "") if isinstance(question, dict) else question
+
+
+def _opt(question, key: str, default):
+    return question.get(key, default) if isinstance(question, dict) else default
+
+
+def questions_for(settings: dict, card_path: Path) -> dict:
+    """The questions asked about a card: `gate.questions`, plus `gate.trial` when its run's run.json
+    says `"gate_trial": true`. A question the project already asks under the same name is kept as
+    the project wrote it, so nothing is asked twice."""
+    questions = {name: q for name, q in settings["questions"].items() if q}
+    if runner.run_setting(card_path, "gate_trial"):
+        questions = {**{name: q for name, q in (settings.get("trial") or {}).items() if q}, **questions}
+    return questions
+
+
+def decide(questions: dict, answers: dict, threshold: float) -> tuple[str, str, float]:
+    """The review level, the question that decided it and the probability the borderline band reads.
+    A question fires at its own `threshold` (never below the gate's, so a lite run stays stricter);
+    the deciding question is the most likely of those that fired, else the most likely of all. A
+    question with `"borderline": false` is left out of the band: its probability can raise the
+    level only past its own threshold."""
+    fired = [q for q, p in answers.items() if p >= max(_opt(questions[q], "threshold", threshold), threshold)]
+    on = max(fired or answers, key=lambda q: (answers[q], q))  # a tie goes as it always did
+    band = max((p for q, p in answers.items() if _opt(questions[q], "borderline", True)), default=0.0)
+    return ("judgment" if fired else "pattern"), on, band
+
+
 def ask(settings: dict, r: config.Resolved, state: str) -> tuple[float, str, dict]:
     """The highest yes-probability over the gate's questions, which risk it is, and the response.
     A project drops a question it has no use for by setting it to null in its .roster.json."""
-    questions = {name: {"type": "noul", "instructions": text}
-                 for name, text in settings["questions"].items() if text}
+    questions = {name: {"type": "noul", "instructions": _text(q)}
+                 for name, q in settings["questions"].items() if q}
     resp = http_call.send(http_call.build_request(r, "", state, questions), os.environ, timeout=60)
     p, risk = max((resp["answers"][name]["noul"], name) for name in questions)
     return p, risk, resp
@@ -105,19 +136,23 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
         return f"gate skipped: {exc}"
     if not os.environ.get(r.provider_cfg["key_env"]):
         return f"gate skipped: ${r.provider_cfg['key_env']} is not set"
+    questions = questions_for(settings, card_path)
     try:
-        p, risk, resp = ask(settings, r, state)
+        _, _, resp = ask({**settings, "questions": questions}, r, state)
+        answers = {q: resp["answers"][q]["noul"] for q in questions}
     except (http_call.HttpError, KeyError, TypeError) as exc:
         return f"gate failed: {exc}"
     lite = runner.lite(cfg.data, card_path)
     threshold = settings.get("lite_threshold", 0.7) if lite else settings.get("threshold", 0.5)
-    review = "judgment" if p >= threshold else "pattern"
-    card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}", "review_on": risk})
+    review, risk, band = decide(questions, answers, threshold)
+    p = answers[risk]
+    # review_p is what review.level_of reads against the borderline band: the questions under it only
+    card.set_fields(card_path, {"review": review, "review_p": f"{band:.2f}", "review_on": risk})
     cid = str(meta.get("id") or card_path.stem)
     events.record("gate", cfg.project_root, runner.run_paths(cfg.project_root, card_path, cid).run_id, cid,
-                  level=review, p=round(p, 2), on=risk,
-                  signals={q: round(a["noul"], 2) for q, a in resp["answers"].items() if "noul" in a},
+                  level=review, p=round(p, 2), on=risk, signals={q: round(a, 2) for q, a in answers.items()},
+                  **({"band_p": round(band, 2)} if round(band, 2) != round(p, 2) else {}),
                   **({"cut": True} if state.endswith(CUT_MARK) else {}))
     low, high = [1, 0] if lite else config.section(cfg.data, "review").get("borderline", [0.5, 0.5])
-    flag = ", borderline: reviewed as judgment" if low <= p <= high else ""
+    flag = ", borderline: reviewed as judgment" if low <= band <= high else ""
     return f"review {review} ({settings['model']} {p:.2f} {risk}{flag})"

@@ -17,6 +17,10 @@ config, the card format or a command's behaviour; the line here says how to move
   (not its words), every gate question's probability, not only the highest, and whether the gate
   read a diff cut at 60,000 characters.
 
+- A gate question can carry its own threshold and stay out of the borderline band
+  (`{"text", "threshold", "borderline"}`), and `gate.trial` adds `contract`, `concurrency` (0.5) and
+  `failure` (0.7) to a run whose `run.json` says `"gate_trial": true`; off by default.
+
 ### Changed
 
 - The codex `astra` alias runs GPT-6.3 Astra (`gpt-6.3-astra`).
