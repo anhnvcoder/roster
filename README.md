@@ -1,11 +1,17 @@
 # roster
 
-**roster turns one Claude Code (or Codex) session into the coordinator of an AI team with clear roles**: one AI
-plans, another AI critiques the plan, several AIs each do a part of the work, another AI reviews each part,
-and one AI does the final check. You talk to the main session in Claude Code or Codex; the workers it starts
-can run on Claude, Codex, Gemini (through the Antigravity CLI, `agy`) or other vendors' models (OpenRouter,
-DeepSeek). Each task runs in its own process with a clean context, and whatever can be checked in code roster
-checks in code, rather than relying on the model's promise.
+**roster turns a Claude Code or Codex session into the coordinator of an AI team with fixed roles, swappable
+models and checks done in code.**
+
+- **Fixed roles:** one AI plans (lead), another critiques the plan (advisor), several each do a part of the
+  work (dev, tester), another reviews each part (reviewer), and one does the final check. You talk only to the
+  main session.
+- **Swappable models:** each role runs on the model you seat there: Claude, Codex, Gemini (through the
+  Antigravity CLI, `agy`) or other vendors' models (OpenRouter, DeepSeek). Each task runs in its own process
+  with a clean context.
+- **Checks done in code:** whatever can be checked in code, roster checks in code (the files a task may edit,
+  git history, fix rounds, a review before the final one), rather than relying on the model's promise.
+
 Python 3.11+, standard library only. MIT licensed.
 
 ## Why
