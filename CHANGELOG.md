@@ -14,6 +14,7 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- The codex `astra` alias runs GPT-6.3 Astra (`gpt-6.3-astra`).
 - A dev in a fix round fixes each finding's mistake wherever it recurs in the files it owns, not
   only the lines the review named.
 
