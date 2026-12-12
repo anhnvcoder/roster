@@ -166,7 +166,9 @@ def _order_problems(lead_path: Path) -> str:
         return ""
     lines = "\n".join(f"- {p}" for p in found)
     return ("\n\nroster checked the plan without a model and found these; list each as a finding (P1 unless "
-            f"the line says otherwise), unless the plan says why it does not apply:\n{lines}")
+            "the line says otherwise), unless the plan says why it does not apply. One you confirm in the code "
+            "does not apply here (the test it names asserts nothing the change touches, say) is a P2 that "
+            f"names what you checked, so the lead writes that reason into the card:\n{lines}")
 
 
 def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:

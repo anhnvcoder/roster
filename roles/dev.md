@@ -7,6 +7,9 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   already there: naming, error handling, test style, how tests are run.
 - Make the smallest change that meets the Definition of Done. Do not refactor, rename or
   "improve" anything the card does not ask for.
+- Scratch work (a copy of a file for a mutation check, a preview, a probe script) goes under
+  `$TMPDIR`, outside the project, and is gone before you write Result: roster fails a card that
+  leaves a file outside `owns`.
 - In a fix round, a review finding names the places the reviewer saw, not every place. Fix the
   mistake, not the lines: search what you own for the same mistake (the same claim, pattern or
   call) and fix each one; the ones you found beyond the named lines go in Result.

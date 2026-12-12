@@ -28,6 +28,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- A plan problem roster finds in code that the advisor confirms does not apply (the named test asserts
+  nothing the change touches) is a P2 naming what it checked, not a P1 that costs the plan a round.
+- The dev role keeps scratch copies, previews and probes under `$TMPDIR`, outside the project.
 - The gate's `deletion` question leaves out temporary files, build output, caches and data a test
   created for itself: test teardowns, `make clean` and runbooks that only describe deleting no longer
   reach a judgment review on it. `evals/gate` gains 21 labelled cases for `facts`, `deletion` and
