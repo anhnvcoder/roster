@@ -34,7 +34,9 @@ card and its `owns` sit in `.roster/active/`.
   after the plan (follow-up, fix) have no line in Result, so they are not checked. In the same pass
   roster checks the text of each card: a missing `## Goal` or `## Definition of Done`, a DoD that greps
   the whole `git diff` without filtering `^+`, a DoD line matching the project's `plan_rules`, and a card
-  that copies a line of the lead's `## Definitions`. In the same pass, roster checks `owns` against the
+  that copies a line of the lead's `## Definitions`, and a plan with dev cards whose Definitions have no
+  `threat model` line (who runs the change, who can reach it, what a failure costs; reviewers rate
+  security and robustness findings against it). In the same pass, roster checks `owns` against the
   file tree: a card that edits a file without taking that file's own test (`x.test.ts`, `test_x.py`,
   `x_test.go`…, same language, same area of the tree) when no card takes it, or that takes a file that
   does not exist while the repo has a file of the same name elsewhere (wrong folder).

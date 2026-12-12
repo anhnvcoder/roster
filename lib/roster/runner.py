@@ -596,6 +596,8 @@ def not_yet(card_path: Path) -> str | None:
     return None
 
 
+# the lead's Definition that says how hard the change must defend itself (roles/lead.md)
+THREAT_MODEL = re.compile(r"^[-*\s`]*\**threat model\b", re.I | re.M)
 # a grep of a `git diff` that keeps only added (`^+`) or removed (`^-`) lines is right
 GREP_DIFF = re.compile(r"git diff\b[^\n|]*\|\s*(?:e|r|f)?grep\b(?![^\n]*\^(?:\\?[+-]|\[[+-]))")
 
@@ -694,6 +696,10 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
         if missing:
             problems.append(f"{check} checks the whole run but is not `after:` {', '.join(missing)}: add them "
                             f"(or a card that runs after them) to its `after:` in the lead's Result line")
+    if any(planned[c][0].get("role") == "dev" and open_(c) for c in ids) and not THREAT_MODEL.search(definitions):
+        problems.append("the lead's `## Definitions` has no `threat model` line: who runs the change, who can reach "
+                        "its inputs, files and network, and what a failure costs; reviewers rate security and "
+                        "robustness findings against it")
     return (problems + card_problems(cards_dir, [c for c in ids if open_(c)], planned, definitions, rules)
             + owned_file_problems(cards_dir, [c for c in ids if open_(c)], planned))
 

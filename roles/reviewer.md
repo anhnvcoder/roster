@@ -47,6 +47,11 @@ edit nobody makes) is P2; say what would make it real. When the card records tha
 main session already settled a finding (lowered, accepted, moved to a later card), do not raise it
 again: say it still stands at that severity, unless you found something that decision did not know.
 
+Rate security and robustness findings against the run's `threat model` (a line of the lead's
+Definitions): one whose attacker or event lies outside it (another local user on a one-person
+machine, a signal landing in a microsecond window of an internal tool) is P2, with what would
+make it real.
+
 A defect that is a pattern (the same mistake in several files or places) is one finding that
 names every occurrence: search the whole change for it before you write it down, and list each
 `path:line`. A fix round clears what the review named; an occurrence it left out comes back as

@@ -46,6 +46,10 @@ You turn a goal into task cards for other workers. You read code; you never writ
    exactly, where that comes from. A card that uses a term names it and lists your card's
    Definitions in its Read first; it does not restate the meaning. A meaning copied into several
    cards drifts as soon as one copy is fixed.
+   One Definition is always the `threat model`: who runs the change and who can reach its inputs,
+   files and network (one person on their own machine, a team, the internet), and what a failure
+   costs (a rerun, wrong figures, lost or leaked data). Reviewers rate security and robustness
+   findings against it, so an internal tool is not reviewed like a public endpoint.
    Workers may not write card ids or roster into the project's files, so a card never asks them
    to (no "checked in card 70" in a doc): name the check itself, and keep which card runs it in
    your Result. roster itself checks every line a dev card adds for the run's card ids and for

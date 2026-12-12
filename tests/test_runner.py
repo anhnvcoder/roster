@@ -1215,6 +1215,20 @@ class PlanReviewTest(RunnerBase):
                       "card's id, or a number only one card has", problems)
         self.assertIn("20-top runs after 10-base", runner.not_yet(cards / "20-top.md"))
 
+    def test_a_plan_with_dev_cards_names_its_threat_model(self):
+        # a one-person benchmark tool took five review rounds of ever rarer races and symlink
+        # attacks: nothing told the reviewer who could reach it
+        self.plan(cards=1)
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace("## Result\n", "## Result\n- T-1 dev — a — after: none — review: pattern\n"))
+        missing = [p for p in runner.plan_problems(self.card.parent) if "threat model" in p]
+        self.assertEqual(len(missing), 1, missing)
+        self.assertIn("who can reach its inputs, files and network", missing[0])
+        lead.write_text(lead.read_text().replace(
+            "## Result\n", "## Definitions\n- **Threat model**: one person on their own machine; a failure costs a rerun\n\n"
+                           "## Result\n"))
+        self.assertEqual([p for p in runner.plan_problems(self.card.parent) if "threat model" in p], [])
+
     def test_an_after_loop_is_a_plan_problem_not_a_crash(self):
         self.plan(cards=2)
         lead = self.card.parent / "L-1.md"

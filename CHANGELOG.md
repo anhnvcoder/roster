@@ -22,6 +22,10 @@ config, the card format or a command's behaviour; the line here says how to move
   `failure` (0.7) when `"gate_trial": true` is in a run's `run.json` or the project's `.roster.json`; off by
   default.
 
+- The lead writes a `threat model` Definition (who runs the change, who can reach it, what a failure
+  costs), and reviewers rate security and robustness findings against it: an attacker or event outside
+  it is P2. A plan with dev cards and no such line goes to its critique as a P1.
+
 ### Changed
 
 - The gate's `deletion` question leaves out temporary files, build output, caches and data a test
