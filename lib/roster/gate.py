@@ -105,7 +105,7 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
     if not os.environ.get(r.provider_cfg["key_env"]):
         return f"gate skipped: ${r.provider_cfg['key_env']} is not set"
     try:
-        p, risk, _ = ask(settings, r, state)
+        p, risk, resp = ask(settings, r, state)
     except (http_call.HttpError, KeyError, TypeError) as exc:
         return f"gate failed: {exc}"
     lite = runner.lite(cfg.data, card_path)
@@ -114,7 +114,8 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
     card.set_fields(card_path, {"review": review, "review_p": f"{p:.2f}", "review_on": risk})
     cid = str(meta.get("id") or card_path.stem)
     events.record("gate", cfg.project_root, runner.run_paths(cfg.project_root, card_path, cid).run_id, cid,
-                  level=review, p=round(p, 2), on=risk)
+                  level=review, p=round(p, 2), on=risk,
+                  signals={q: round(a["noul"], 2) for q, a in resp["answers"].items() if "noul" in a})
     low, high = [1, 0] if lite else config.section(cfg.data, "review").get("borderline", [0.5, 0.5])
     flag = ", borderline: reviewed as judgment" if low <= p <= high else ""
     return f"review {review} ({settings['model']} {p:.2f} {risk}{flag})"

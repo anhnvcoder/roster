@@ -8,7 +8,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
-from roster import card, cli, config, gate, review
+from roster import card, cli, config, events, gate, review
 from tests.test_runner import RunnerBase
 
 
@@ -86,6 +86,8 @@ class GateTest(RunnerBase):
         _, out, _ = self.run_card("done")
         self.assertIn("review judgment (jev 0.97 auth)", out)
         self.assertEqual(card.read(self.card)[0]["review_on"], "auth")
+        [g] = [e for e in events.read() if e["kind"] == "gate"]  # every risk, not only the top one
+        self.assertEqual((g["p"], g["on"], g["signals"]), (0.97, "auth", {"auth": 0.97, "money": 0.1}))
         self.assertEqual(self.meta()["review"], "judgment")
 
     def test_new_untracked_files_are_part_of_the_diff(self):

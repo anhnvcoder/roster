@@ -13,12 +13,16 @@ config, the card format or a command's behaviour; the line here says how to move
   `claude-agy` writes its docs cards on Claude.
 - A claude worker stops after 500 turns, and the worker rules say to wait on a long command in one call
   instead of checking on it turn after turn.
+- The ledger keeps each review finding's severity, kind and the relative path and line it names
+  (not its words), and every gate question's probability, not only the highest.
 
 ### Changed
 
 - The codex `astra` alias runs GPT-6.3 Astra (`gpt-6.3-astra`).
 - A dev in a fix round fixes each finding's mistake wherever it recurs in the files it owns, not
   only the lines the review named.
+- `roster stats` reads each card's first gate (a later one reads the change after a fix round), puts
+  the level its review ran at beside the gate's, and counts the gated cards that had no review.
 
 ### Fixed
 

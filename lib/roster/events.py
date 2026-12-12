@@ -12,8 +12,13 @@ Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `ca
   "left_5h": 62, "left_week": 85, "alone": true}: percent of each window it spent, see quota.py;
   a claude run may name only some windows); a reviewer's
   or advisor's run adds verdict and p0, p1, p2 (the findings in its Result), and labels
-  ({"P1:concurrency": 2, …}: the kind each finding names); a blocked run adds why (its STATUS line)
-- gate: level, p, on
+  ({"P1:concurrency": 2, …}: the kind each finding names) and findings ([{"severity": "P1",
+  "label": "logic", "path": "api/x.go", "line": 12}, …]: one per finding, in the Result's order;
+  label, path and line only when the line names them, the path only when it is relative and plain,
+  the card id for an advisor; never the finding's text. Two findings with the same path and label
+  are not the same problem); a blocked run adds why (its STATUS line)
+- gate: level, p, on, signals (every question's probability, {"auth": 0.12, …}; lines from
+  before 2026-12-12 and imported ones have none)
 - accept: status, why
 - fixed: what
 - outside: what, review (`roster done`: a card's work done outside roster)
@@ -36,6 +41,9 @@ LABEL = re.compile(r"^[-*]?\s*\**(P[012])\**\s*\[([a-z-]+)\]", re.M)
 LABELS = ("security", "data", "concurrency", "query", "contract", "logic", "errors", "test", "docs",
           "style", "scope", "ops", "plan-order", "plan-dod", "plan-card", "plan-spec")
 VERDICT = re.compile(r"^Verdict:\s*([\w-]+)", re.M)
+# one finding's line: severity, the kind if named, then where (`path:line`, a path, or a card id)
+WHERE = re.compile(r"^[-*]?\s*(P[012])\b[ \t]*\**[ \t]*(?:\[([a-z-]+)\])?[ \t]*`?([^\s`]*)", re.M)
+PLAIN_PATH = re.compile(r"[\w@+.-]+(?:/[\w@+.-]+)*")
 REVIEWING = ("reviewer", "advisor")
 
 
@@ -78,7 +86,27 @@ def findings(text: str) -> dict:
     labels = defaultdict(int)
     for severity, label in LABEL.findall(text):
         labels[f"{severity}:{label if label in LABELS else 'other'}"] += 1
-    return {"verdict": found.group(1) if found else None, **counts, **({"labels": dict(labels)} if labels else {})}
+    items = [_finding(*m) for m in WHERE.findall(text)]
+    return {"verdict": found.group(1) if found else None, **counts, **({"labels": dict(labels)} if labels else {}),
+            **({"findings": items} if items else {})}
+
+
+def _finding(severity: str, label: str, where: str) -> dict:
+    """What the ledger keeps of one finding: severity, kind, and where it points when that is a
+    relative path with plain characters (no `..`, nothing absolute or under ~; a file, a `path:line`
+    or a card id like `10a-api`) and its line number; the finding's words stay in the card."""
+    item = {"severity": severity}
+    if label:
+        item["label"] = label if label in LABELS else "other"
+    where = where.rstrip(",;:.")
+    path, _, line = where.partition(":")
+    line = re.match(r"\d+", line)
+    pointer = bool(line) or "/" in path or "." in path.strip(".") or re.fullmatch(r"\d+[a-z]?-[\w-]+", path)
+    if pointer and PLAIN_PATH.fullmatch(path) and ".." not in path.split("/") and len(path) <= 200:
+        item["path"] = path
+        if line:
+            item["line"] = int(line.group())
+    return item
 
 
 def review_of(card_path: Path) -> dict:
@@ -245,22 +273,11 @@ def stats(project: Path | None = None, since: str | None = None, out=print, by: 
                          sum(e.get("p1", 0) for e in rs), sum(e.get("p2", 0) for e in rs), _money(rs)])
         _table(out, ["review", "rounds", "asked changes", "P0", "P1", "P2", "cost"], rows)
 
-    gates = {(e["project"], e["run"], e["card"]): e for e in events if e["kind"] == "gate"}
+    gates = {}  # a card's first gate: a later one reads the change after a fix round
+    for g in sorted((e for e in events if e["kind"] == "gate"), key=lambda e: str(e.get("ts") or "")):
+        gates.setdefault((g["project"], g["run"], g["card"]), g)
     if gates:
-        asked = defaultdict(bool)
-        for e in reviews:
-            base = re.sub(r"[.-]review(-[\w-]+)?$", "", e["card"])
-            asked[(e["project"], e["run"], base)] |= e["verdict"] == "changes-requested"
-        out("\ngate risk against what the card's reviews found")
-        buckets = defaultdict(lambda: [0, 0])
-        for key, g in gates.items():
-            if any(e["card"].startswith(key[2] + ".review") or e["card"].startswith(key[2] + "-review")
-                   for e in reviews if (e["project"], e["run"]) == key[:2]):
-                b = buckets[min(int(g["p"] * 5), 4)]
-                b[0] += 1
-                b[1] += asked[key]
-        _table(out, ["gate p", "reviewed cards", "a review asked changes"], [
-            [f"{i / 5:.1f}-{(i + 1) / 5:.1f}", n, f"{c} ({100 * c / n:.0f}%)"] for i, (n, c) in sorted(buckets.items())])
+        _gate_table(out, gates, reviews)
 
     # how well a profile's seat descriptions seat cards: a card seated too low comes back for a fix
     cards = defaultdict(list)
@@ -360,6 +377,32 @@ def _review_kind(e: dict) -> str:
 
 def _seat(e: dict) -> str:
     return f"{e.get('engine')}/{e.get('provider')}/{e.get('model')}" + (f":{e['effort']}" if e.get("effort") else "")
+
+
+def _gate_table(out, gates: dict, reviews: list[dict]) -> None:
+    """Each gated card by its first gate's p and level, the level its own review ran at (which the
+    lead's `review:` line, a security or docs tag and the borderline band can raise), and whether a
+    round of that review asked for changes. Asking for changes is what a review found, not whether
+    the change needed a judgment review: the gate's p picks the reviewer, and the reviewer's level
+    moves how often it asks."""
+    own = defaultdict(list)
+    for e in sorted(reviews, key=lambda e: str(e.get("ts") or "")):
+        base = re.sub(r"[.-]review(-[\w-]+)?$", "", e["card"])
+        if base != e["card"]:
+            own[(e["project"], e["run"], base)].append(e)
+    buckets = defaultdict(lambda: [0, 0])
+    for key, g in gates.items():
+        rs = own.get(key, [])
+        ran = re.match(r"review (\w+)", str(rs[0].get("staffing") or "")) if rs else None
+        at = ran.group(1) if ran else ("unknown" if rs else "no review")
+        b = buckets[(min(int(g["p"] * 5), 4), g.get("level") or "?", at)]
+        b[0] += 1
+        b[1] += any(e["verdict"] == "changes-requested" for e in rs)
+    out("\ngate risk (each card's first gate) against its own review; asking for changes is not the same "
+        "as needing a judgment review")
+    _table(out, ["gate p", "gate said", "reviewed at", "cards", "a round asked changes"], [
+        [f"{i / 5:.1f}-{(i + 1) / 5:.1f}", said, at, n, "-" if at == "no review" else f"{c} ({100 * c / n:.0f}%)"]
+        for (i, said, at), (n, c) in sorted(buckets.items())])
 
 
 def _group(events: list[dict], key) -> list[tuple]:

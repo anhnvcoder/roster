@@ -39,7 +39,55 @@ class EventsTest(RunnerBase):
         e = self.ledger("run")[-1]
         self.assertEqual((e["card"], e["role"], e["verdict"]), ("T-1.review", "reviewer", "approve"))
         self.assertEqual(events.findings("Verdict: changes-requested\nP1 a.go:3 — x\n- P2 b.go:1 — y\nP2 c\n"),
-                         {"verdict": "changes-requested", "p0": 0, "p1": 1, "p2": 2})
+                         {"verdict": "changes-requested", "p0": 0, "p1": 1, "p2": 2,
+                          "findings": [{"severity": "P1", "path": "a.go", "line": 3},
+                                       {"severity": "P2", "path": "b.go", "line": 1}, {"severity": "P2"}]})
+
+    def test_each_finding_keeps_its_kind_and_a_plain_relative_path_but_not_its_words(self):
+        found = events.findings("Verdict: changes-requested\n"
+                                "P1 [logic] api/x.go:12 — token=abc leaks\n"
+                                "- P2 [weird] `web/a.ts:3-9` — y\n"
+                                "P0 [security] /etc/app.conf:1 — z\n"
+                                "P1 [docs] ../other/README.md:2 — w\n"
+                                "P2 ~/notes.md — v\n"
+                                "P1 Missing check on the handler\n"
+                                "P1 [plan-card] 10a-api — card\n")
+        self.assertEqual(found["findings"], [
+            {"severity": "P1", "label": "logic", "path": "api/x.go", "line": 12},
+            {"severity": "P2", "label": "other", "path": "web/a.ts", "line": 3},
+            {"severity": "P0", "label": "security"},
+            {"severity": "P1", "label": "docs"},
+            {"severity": "P2"},
+            {"severity": "P1"},
+            {"severity": "P1", "label": "plan-card", "path": "10a-api"}])
+        self.assertEqual(len(found["findings"]), found["p0"] + found["p1"] + found["p2"])
+        self.assertNotIn("abc", json.dumps(found))
+        self.assertNotIn("findings", events.findings("Verdict: approve\n"))
+
+    def test_the_gate_table_takes_each_cards_first_gate_and_the_level_its_review_ran_at(self):
+        root = str(self.w.project.resolve())
+
+        def gate(card, ts, p, level):
+            return {"kind": "gate", "project": root, "run": "r", "card": card, "ts": ts, "p": p, "level": level}
+
+        def review(card, ts, verdict, staffing):
+            return {"kind": "run", "project": root, "run": "r", "card": card, "ts": ts, "role": "reviewer",
+                    "verdict": verdict, "staffing": staffing, "status": "done", "seconds": 60}
+        ledger = [gate("a", "1", 0.1, "pattern"), gate("a", "3", 0.9, "judgment"),  # gated again after a fix
+                  review("a.review", "2", "changes-requested", "review judgment (gate 0.10 auth; card said pattern)"),
+                  review("a.review", "4", "approve", "review judgment (gate 0.90 auth)"),
+                  gate("b", "1", 0.3, "pattern"), review("b.review", "2", "approve", "review pattern (gate 0.30)"),
+                  gate("c", "1", 0.9, "judgment"),  # never reviewed: left to the final review
+                  gate("d", "1", 0.5, "judgment")]  # an old ledger line: no review either
+        with mock.patch.object(events, "read", lambda: ledger):
+            _, text = self.stats()
+        table = text.split("gate risk")[1].split("\n\n")[0]
+        self.assertIn("not the same as needing a judgment review", table)
+        self.assertRegex(table, r"0\.0-0\.2\s+pattern\s+judgment\s+1\s+1 \(100%\)")
+        self.assertRegex(table, r"0\.2-0\.4\s+pattern\s+pattern\s+1\s+0 \(0%\)")
+        self.assertRegex(table, r"0\.8-1\.0\s+judgment\s+no review\s+1\s+-")
+        self.assertRegex(table, r"0\.4-0\.6\s+judgment\s+no review\s+1\s+-")
+        self.assertNotRegex(table, r"0\.8-1\.0\s+judgment\s+judgment")
 
     def test_a_blocked_run_records_why_and_stats_group_the_reasons(self):
         self.run_card("blocked")  # STATUS: blocked — x
@@ -115,7 +163,7 @@ class EventsTest(RunnerBase):
         self.assertEqual(self.ledger("accept")[0]["why"], "a lock file make check rewrote")
         self.assertEqual(first["staffing"], "review judgment")
         self.assertIn("imported 0 events", self.stats("--import")[1])
-        self.assertIn("0.8-1.0  1               1 (100%)", out)
+        self.assertRegex(out, r"0\.8-1\.0\s+judgment\s+judgment\s+1\s+1 \(100%\)")
         self.assertIn("claude/claude-sub/opus:xhigh", out)
 
     def test_stats_tell_how_often_a_cards_first_seat_needed_a_fix_round(self):
