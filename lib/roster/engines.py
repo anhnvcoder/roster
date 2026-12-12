@@ -70,8 +70,13 @@ def build(r: Resolved, *, project: Path, card: Path, prompt: str, prompt_file: P
                               prompt_file=prompt_file, last_message=last_message)
 
 
+# a claude worker past this many turns is stuck in a loop (2026-12-12: a review polled a background
+# check 760 times, 858 turns, $52); the longest real run of 2216 took 220
+MAX_TURNS = 500
+
+
 def claude(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
-    cmd = Command(["claude", "-p", "--model", r.model_id])
+    cmd = Command(["claude", "-p", "--model", r.model_id, "--max-turns", str(MAX_TURNS)])
     if r.effort:
         cmd.argv += ["--effort", r.effort]
     if r.max_budget_usd:

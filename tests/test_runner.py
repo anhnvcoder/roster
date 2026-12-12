@@ -61,6 +61,10 @@ if scenario == "budget":
     print(json.dumps({"type": "result", "subtype": "error_max_budget_usd", "is_error": True,
                       "result": "", "total_cost_usd": 5.2}))
     sys.exit(1)
+if scenario == "turns":
+    print(json.dumps({"type": "result", "subtype": "error_max_turns", "is_error": True, "num_turns": 501,
+                      "result": "", "total_cost_usd": 3.1}))
+    sys.exit(1)
 if scenario == "refuse":
     print(json.dumps({"type": "result", "result": "I can't help with that request.", "total_cost_usd": 0.01}))
     sys.exit(0)
@@ -2305,6 +2309,14 @@ class FallbackTest(RunnerBase):
         self.assertIn("$5.20", out)
         _, body = card.read(self.card)
         self.assertIn("without updating this card: budget $5 reached", body)
+
+    def test_a_worker_past_the_turn_cap_stops_without_fallback(self):
+        code, out, _ = self.run_lead("fable=turns,opus=done")
+        self.assertEqual(code, 1)
+        self.assertIn("claude/max/fable:high → failed", out)
+        self.assertNotIn("fallback", out)
+        _, body = card.read(self.card)
+        self.assertIn("without updating this card: turn cap (500) reached", body)
 
     def test_no_network_stops_the_card_on_its_seat_instead_of_falling_back(self):
         # fable, then opus, then sonnet all failed in turn while the network was down, and the

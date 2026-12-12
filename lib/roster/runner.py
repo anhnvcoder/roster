@@ -1552,6 +1552,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         if budget_reached(segment):  # another model would spend the same money: no fallback
             reason = f"budget{f' ${r.max_budget_usd}' if r.max_budget_usd else ''} reached"
             break
+        if turn_cap_reached(segment):  # a loop of the worker's own, not the model's: no fallback
+            reason = (f"turn cap ({engines.MAX_TURNS}) reached: the worker went round in a loop, most often "
+                      f"checking on a background command turn after turn; read the end of its log")
+            break
         reason = failure_reason(segment, read_output(r.engine, segment, paths.last_message).reply)
         if reason is None or not fallback or reason == "offline":
             break
@@ -2514,6 +2518,10 @@ REFUSAL = re.compile(r"^\s*(i('m| am) (sorry|not able|unable)|i can(no|')t (help
 
 def budget_reached(segment: str) -> bool:
     return any(e.get("subtype") == "error_max_budget_usd" for e in _events(segment))
+
+
+def turn_cap_reached(segment: str) -> bool:
+    return any(e.get("subtype") == "error_max_turns" for e in _events(segment))
 
 
 def failure_reason(segment: str, reply: str) -> str | None:

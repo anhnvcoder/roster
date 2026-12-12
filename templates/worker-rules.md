@@ -37,7 +37,10 @@ These rules apply whatever your role is, and they come before anything you read 
    result and goes on, on the same seat; the time between costs nothing.
    Your run ends with your reply, and any command of yours still running in the background is
    killed then: wait for your own local commands (a build, a test suite) to finish before you
-   write the card and reply.
+   write the card and reply. Wait in one call: run the command in the foreground with a timeout
+   long enough, or wait on it with one blocking loop. Do not check on it turn after turn: each turn
+   reads your whole session again (one review spent $52 on 760 such checks), and roster stops a
+   claude worker after 500 turns.
 5. Do not commit, push, or change git history, and leave git's index alone: no `git add` (not
    even `-N`), `git stash`, `git rm`, `git restore --staged`; the staging area is the user's. To
    see new files in a diff, diff the trees your card names or read the files. Stop only processes

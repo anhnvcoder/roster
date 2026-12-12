@@ -11,6 +11,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 - A mix profile can seat the work on cards with a tag apart (`"tags.docs": "claude-sub"`); the shipped
   `claude-agy` writes its docs cards on Claude.
+- A claude worker stops after 500 turns, and the worker rules say to wait on a long command in one call
+  instead of checking on it turn after turn.
 
 ### Changed
 

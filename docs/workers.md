@@ -160,3 +160,6 @@ card and its `owns` sit in `.roster/active/`.
   does not set it, because cutting off a worker mid-run costs more than it saves. The cap for a whole run is
   `budget` in `run.json` (`{"usd": 60, "hours": 12}`): roster checks it before starting each worker and does
   not cut a running one ([ADR-0003](adr/0003-run-budget.md)).
+- **Turn cap:** a claude worker stops after 500 turns (the longest real run took 220). Past that it is
+  going round in a loop, most often checking on a background command turn after turn; the card fails with
+  that reason and no fallback runs.

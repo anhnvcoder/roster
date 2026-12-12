@@ -32,7 +32,7 @@ class EngineTest(unittest.TestCase):
         cmd = self.build("claude", "max", "sonnet", "medium")
         settings = cmd.argv[cmd.argv.index("--settings") + 1]
         self.assertEqual(cmd.argv, [
-            "claude", "-p", "--model", "sonnet", "--effort", "medium",
+            "claude", "-p", "--model", "sonnet", "--max-turns", "500", "--effort", "medium",
             "--permission-mode", "bypassPermissions", "--settings", settings,
             "--output-format", "stream-json", "--verbose",
             "--append-system-prompt-file", str(PROMPT_FILE), f"Card: {CARD}"])
