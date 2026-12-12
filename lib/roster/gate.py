@@ -18,6 +18,7 @@ from . import card, config, events, http_call, runner
 from .config import ConfigError
 
 MAX_STATE_CHARS = 60_000  # Jev reads at most 32k tokens of state and questions
+CUT_MARK = f"\n[diff cut at {MAX_STATE_CHARS} characters]"
 
 
 def owned_diff(root: Path, owns: list[str], trees: tuple[str, str] | None = None) -> str:
@@ -73,7 +74,7 @@ def _own_diff(root: Path, owns: list[str], base: dict[str, str], head: dict[str,
 
 def _cut(state: str) -> str:
     if len(state) > MAX_STATE_CHARS:
-        state = state[:MAX_STATE_CHARS] + "\n[diff cut at 60000 characters]"
+        state = state[:MAX_STATE_CHARS] + CUT_MARK
     return state
 
 
@@ -115,7 +116,8 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
     cid = str(meta.get("id") or card_path.stem)
     events.record("gate", cfg.project_root, runner.run_paths(cfg.project_root, card_path, cid).run_id, cid,
                   level=review, p=round(p, 2), on=risk,
-                  signals={q: round(a["noul"], 2) for q, a in resp["answers"].items() if "noul" in a})
+                  signals={q: round(a["noul"], 2) for q, a in resp["answers"].items() if "noul" in a},
+                  **({"cut": True} if state.endswith(CUT_MARK) else {}))
     low, high = [1, 0] if lite else config.section(cfg.data, "review").get("borderline", [0.5, 0.5])
     flag = ", borderline: reviewed as judgment" if low <= p <= high else ""
     return f"review {review} ({settings['model']} {p:.2f} {risk}{flag})"

@@ -88,7 +88,14 @@ class GateTest(RunnerBase):
         self.assertEqual(card.read(self.card)[0]["review_on"], "auth")
         [g] = [e for e in events.read() if e["kind"] == "gate"]  # every risk, not only the top one
         self.assertEqual((g["p"], g["on"], g["signals"]), (0.97, "auth", {"auth": 0.97, "money": 0.1}))
+        self.assertNotIn("cut", g)
         self.assertEqual(self.meta()["review"], "judgment")
+
+    def test_a_gate_that_read_a_cut_diff_says_so_in_the_ledger(self):
+        (self.w.project / "src" / "big.py").write_text("x = 1\n" * 20_000)  # > 60,000 characters
+        self.assertIn("review", gate.gate(config.load(self.w.project), self.card))
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertTrue(g["cut"])
 
     def test_new_untracked_files_are_part_of_the_diff(self):
         (self.w.project / "src" / "new.py").write_text("def login(): ...\n")

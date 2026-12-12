@@ -18,7 +18,8 @@ Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `ca
   the card id for an advisor; never the finding's text. Two findings with the same path and label
   are not the same problem); a blocked run adds why (its STATUS line)
 - gate: level, p, on, signals (every question's probability, {"auth": 0.12, …}; lines from
-  before 2026-12-12 and imported ones have none)
+  before 2026-12-12 and imported ones have none), cut (true when Jev read only the diff's first
+  60,000 characters)
 - accept: status, why
 - fixed: what
 - outside: what, review (`roster done`: a card's work done outside roster)

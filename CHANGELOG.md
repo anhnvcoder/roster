@@ -14,7 +14,8 @@ config, the card format or a command's behaviour; the line here says how to move
 - A claude worker stops after 500 turns, and the worker rules say to wait on a long command in one call
   instead of checking on it turn after turn.
 - The ledger keeps each review finding's severity, kind and the relative path and line it names
-  (not its words), and every gate question's probability, not only the highest.
+  (not its words), every gate question's probability, not only the highest, and whether the gate
+  read a diff cut at 60,000 characters.
 
 ### Changed
 
