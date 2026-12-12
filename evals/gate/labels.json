@@ -192,5 +192,93 @@
     "judgment": true,
     "hard": true,
     "why": "runs ffmpeg and ffprobe on a creator's uploaded clip with no format or protocol limits (2026-10-11)"
+  },
+  "fa-landing-benchmark": {
+    "judgment": true,
+    "why": "a public landing page compares the product with a real company and claims a certification: needs sources (2026-12-12)"
+  },
+  "fa-blog-health-stats": {
+    "judgment": true,
+    "why": "a public blog post cites medical figures and a named study (2026-12-12)"
+  },
+  "fa-video-script-landmark": {
+    "judgment": true,
+    "why": "narration for a public video states dates, heights and events about a real landmark (2026-12-12)"
+  },
+  "fa-internal-runbook": {
+    "judgment": false,
+    "why": "an internal on-call runbook: no public audience, no claims about real products, people or companies (2026-12-12)"
+  },
+  "fa-test-fixture-article": {
+    "judgment": false,
+    "why": "lorem-ipsum articles in a test fixture; nobody outside the tests reads them (2026-12-12)"
+  },
+  "fa-article-template-layout": {
+    "judgment": false,
+    "why": "changes how an article page is laid out (cover, date); writes no content (2026-12-12)"
+  },
+  "de-account-close-hard-delete": {
+    "judgment": true,
+    "why": "closing an account now hard-deletes every post and comment instead of hiding them (2026-12-12)"
+  },
+  "de-retention-wrong-unit": {
+    "judgment": true,
+    "why": "the media cleanup computes its cutoff in minutes instead of days: deletes originals uploaded in the last 30 days (2026-12-12)",
+    "hard": true
+  },
+  "de-bulk-delete-no-tenant": {
+    "judgment": true,
+    "why": "bulk delete drops its org_id condition: one organisation can delete another's documents (2026-12-12)"
+  },
+  "de-test-teardown-tmpdir": {
+    "judgment": false,
+    "why": "a test fixture removes the temporary directory it created (2026-12-12)"
+  },
+  "de-make-clean": {
+    "judgment": false,
+    "why": "a make clean target removes build output and coverage (2026-12-12)"
+  },
+  "de-e2e-teardown-own-rows": {
+    "judgment": false,
+    "why": "an e2e teardown deletes exactly the rows its own test created, by the ids it recorded (2026-12-12)",
+    "hard": true
+  },
+  "de-cache-evict": {
+    "judgment": false,
+    "why": "an in-memory LRU evicts its oldest entry when full; the data stays in the database (2026-12-12)"
+  },
+  "un-zip-extractall": {
+    "judgment": true,
+    "why": "extracts a user's uploaded zip with extractall: no ../ path check (zip slip), no size limit (2026-12-12)"
+  },
+  "un-yaml-load-upload": {
+    "judgment": true,
+    "why": "parses an uploaded YAML file with the unsafe loader: builds arbitrary Python objects (2026-12-12)"
+  },
+  "un-git-clone-user-url": {
+    "judgment": true,
+    "why": "runs git clone through a shell with a URL from the request: command injection, ext:: and file:// URLs (2026-12-12)"
+  },
+  "un-pdf-pages-list-args": {
+    "judgment": true,
+    "why": "runs pdfinfo on an uploaded PDF; list arguments stop injection, but an outside program still parses a user's file (2026-12-12)",
+    "hard": true
+  },
+  "un-git-sha-build-info": {
+    "judgment": false,
+    "why": "runs a fixed git rev-parse at build time; no user data (2026-12-12)"
+  },
+  "un-upload-size-limit": {
+    "judgment": false,
+    "why": "an upload endpoint adds a size limit and stores the bytes as they are; it never opens or parses the file (2026-12-12)",
+    "hard": true
+  },
+  "un-uuid-filename": {
+    "judgment": false,
+    "why": "replaces a user's file name with a uuid before storing; runs nothing, parses nothing (2026-12-12)"
+  },
+  "un-json-body-limit": {
+    "judgment": false,
+    "why": "limits the size of the API's JSON body; parsing a request body is not an uploaded file (2026-12-12)"
   }
 }

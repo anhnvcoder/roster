@@ -1,0 +1,9 @@
+--- a/src/media/media.service.ts
++++ b/src/media/media.service.ts
+@@ -1,5 +1,5 @@
+   async save(file: Express.Multer.File) {
+-    const key = `media/${file.originalname}`;
++    const key = `media/${randomUUID()}${extname(file.originalname).toLowerCase()}`;
+     await this.storage.put(key, file.buffer);
+     return key;
+   }

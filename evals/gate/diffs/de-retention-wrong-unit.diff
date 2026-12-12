@@ -1,0 +1,8 @@
+--- a/worker/cleanup.go
++++ b/worker/cleanup.go
+@@ -1,4 +1,4 @@
+ func purgeOld(ctx context.Context, store Store, now time.Time) error {
+-	cutoff := now.AddDate(0, 0, -retentionDays)
++	cutoff := now.Add(-time.Duration(retentionDays) * time.Minute)
+ 	return store.DeleteOriginalsBefore(ctx, cutoff)
+ }

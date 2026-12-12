@@ -11,7 +11,7 @@ be guesses: how strong a model a card needs (its **tier**), and how deep a revie
 | Task | Sends | Asks |
 |---|---|---|
 | **Tiering a card** (dev, tester) before it runs | the whole card, cut at 60k characters | pick junior/mid/senior/staff by the descriptions in `staffing.choices`; asks twice in the same call with the order reversed, because Jev leans toward the option listed first; if they differ, takes the higher tier |
-| **Gate** (a dev card that just finished `done`) | the card's own diff of the files it owns, cut at 60k characters | 9 yes/no questions: `auth`, `infra`, `schema`, `money`, `deletion`, `facts`, `privacy`, `secrets`, `untrusted` (runs an outside program on user data, parses files they upload), plus 3 [trial questions](#trial-questions-one-run-at-a-time) in a run that turns them on; takes the highest probability |
+| **Gate** (a dev card that just finished `done`) | the card's own diff of the files it owns, cut at 60k characters | 9 yes/no questions: `auth`, `infra`, `schema`, `money`, `deletion` (data people rely on; not temporary files, build output, caches or a test's own data), `facts`, `privacy`, `secrets`, `untrusted` (runs an outside program on user data, parses files they upload), plus 3 [trial questions](#trial-questions-one-run-at-a-time) in a run that turns them on; takes the highest probability |
 | **Eval scoring** (`roster eval`) | the worker's Result and Blockers | one yes/no question per thing the case expects (for the reviewer: one per planted bug) |
 
 A tier is the dev seat a card runs on, from the cheapest model to the strongest: `junior`, `mid`, `senior`,

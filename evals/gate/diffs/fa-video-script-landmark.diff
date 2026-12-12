@@ -1,0 +1,12 @@
+--- a/videos/eiffel/script.json
++++ b/videos/eiffel/script.json
+@@ -1,4 +1,8 @@
+ {
+   "title": "Paris in 60 seconds",
+-  "scenes": []
++  "scenes": [
++    {"id": 1, "narration": "The Eiffel Tower opened in 1889 for the World's Fair."},
++    {"id": 2, "narration": "At 330 metres it was the tallest structure on Earth for 41 years."},
++    {"id": 3, "narration": "Gustave Eiffel kept a private apartment at the top."}
++  ]
+ }

@@ -1,0 +1,10 @@
+--- a/web/templates/article.html
++++ b/web/templates/article.html
+@@ -1,4 +1,6 @@
+-<article>
++<article class="article">
++  <img class="cover" src="{{ article.cover_url }}" alt="">
+   <h1>{{ article.title }}</h1>
++  <time datetime="{{ article.published_at.isoformat() }}">{{ article.published_at.strftime("%d %b %Y") }}</time>
+   {{ article.body | safe }}
+ </article>

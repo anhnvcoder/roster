@@ -1,0 +1,11 @@
+--- a/src/documents/documents.repository.ts
++++ b/src/documents/documents.repository.ts
+@@ -1,7 +1,4 @@
+   async deleteMany(orgId: string, ids: string[]): Promise<number> {
+-    const res = await this.db.query(
+-      'DELETE FROM documents WHERE id = ANY($1) AND org_id = $2',
+-      [ids, orgId],
+-    );
++    const res = await this.db.query('DELETE FROM documents WHERE id = ANY($1)', [ids]);
+     return res.rowCount;
+   }

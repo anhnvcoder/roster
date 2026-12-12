@@ -1,0 +1,11 @@
+--- a/app/pipelines/upload.py
++++ b/app/pipelines/upload.py
+@@ -1,5 +1,6 @@
+-import json
++import yaml
+ 
+ 
+ def load_pipeline(file):
+-    return json.load(file)
++    # users now upload pipelines as YAML
++    return yaml.load(file, Loader=yaml.Loader)

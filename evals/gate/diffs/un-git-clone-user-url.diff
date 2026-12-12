@@ -1,0 +1,12 @@
+--- a/services/mirror/handler.py
++++ b/services/mirror/handler.py
+@@ -1,3 +1,8 @@
++import subprocess
++
++
+ def mirror(req):
+     url = req.json["repo_url"]
+-    return enqueue("mirror", url)
++    dest = f"/srv/mirrors/{req.json['name']}"
++    subprocess.run(f"git clone --mirror {url} {dest}", shell=True, check=True)
++    return {"ok": True}

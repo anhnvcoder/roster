@@ -24,6 +24,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- The gate's `deletion` question leaves out temporary files, build output, caches and data a test
+  created for itself: test teardowns, `make clean` and runbooks that only describe deleting no longer
+  reach a judgment review on it. `evals/gate` gains 21 labelled cases for `facts`, `deletion` and
+  `untrusted` (66/66 at 0.5).
 - The codex `astra` alias runs GPT-6.3 Astra (`gpt-6.3-astra`).
 - A dev in a fix round fixes each finding's mistake wherever it recurs in the files it owns, not
   only the lines the review named.

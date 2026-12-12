@@ -50,7 +50,7 @@
       "infra": "Does this change alter infrastructure or deployment itself: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources (not only documentation that describes them)?",
       "schema": "Does this change touch the database schema or migrate data: tables, columns, indexes, or migration files?",
       "money": "Does this change alter how the software handles money: what customers are charged, discounts, refunds, payouts, payment methods, or billing?",
-      "deletion": "Does this change delete data: rows, files, user content, or accounts?",
+      "deletion": "Does this change delete data that users or the business rely on: database rows, stored files, user content, or accounts? Removing temporary files, build output, caches, or data a test created for itself does not count.",
       "facts": "Does this change write factual claims for a public audience, such as articles, videos, marketing, or product pages: facts, figures, or claims about real products, people, or companies?",
       "privacy": "Does this change expose personal data: log, return, export or send people's emails, phone numbers, addresses, birth dates, messages, or other personal details?",
       "secrets": "Does this change expose secrets or credentials: put keys, tokens, or passwords into code, config files, logs, error messages, or responses?",

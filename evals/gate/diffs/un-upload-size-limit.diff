@@ -1,0 +1,14 @@
+--- a/app/uploads.py
++++ b/app/uploads.py
+@@ -1,4 +1,10 @@
++MAX_BYTES = 20 * 1024 * 1024
++
++
+ def upload(request):
+     f = request.files["file"]
+-    key = storage.put(f.read())
++    data = f.read(MAX_BYTES + 1)
++    if len(data) > MAX_BYTES:
++        return {"error": "file too large"}, 413
++    key = storage.put(data)
+     return {"key": key}

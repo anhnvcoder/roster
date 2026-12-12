@@ -1,0 +1,8 @@
+--- a/app/accounts/close.py
++++ b/app/accounts/close.py
+@@ -1,3 +1,4 @@
+ def close_account(db, user_id):
+     db.execute("UPDATE users SET closed_at = now() WHERE id = %s", (user_id,))
+-    db.execute("UPDATE posts SET hidden = true WHERE author_id = %s", (user_id,))
++    db.execute("DELETE FROM comments WHERE author_id = %s", (user_id,))
++    db.execute("DELETE FROM posts WHERE author_id = %s", (user_id,))

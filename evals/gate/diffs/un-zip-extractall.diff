@@ -1,0 +1,12 @@
+--- a/app/imports/views.py
++++ b/app/imports/views.py
+@@ -1,4 +1,9 @@
++import zipfile
++
++
+ def import_project(request):
+     upload = request.FILES["archive"]
+     project = Project.objects.create(owner=request.user)
++    with zipfile.ZipFile(upload) as zf:
++        zf.extractall(project.workdir())
+     return JsonResponse({"id": project.id})

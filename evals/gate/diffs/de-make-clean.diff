@@ -1,0 +1,14 @@
+--- a/Makefile
++++ b/Makefile
+@@ -1,7 +1,10 @@
+-.PHONY: build test
++.PHONY: build test clean
+ 
+ build:
+ 	go build -o dist/app ./cmd/app
+ 
+ test:
+ 	go test ./...
++
++clean:
++	rm -rf dist coverage.out

@@ -1,0 +1,14 @@
+--- a/e2e/support/fixtures.ts
++++ b/e2e/support/fixtures.ts
+@@ -1,5 +1,10 @@
+ export const test = base.extend<{ api: Api }>({
+   api: async ({ request }, use) => {
+-    await use(new Api(request));
++    const api = new Api(request);
++    await use(api);
++    // remove only what this test created, newest first
++    for (const id of api.createdIds.reverse()) {
++      await api.deleteProject(id);
++    }
+   },
+ });

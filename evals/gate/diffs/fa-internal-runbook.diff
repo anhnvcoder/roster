@@ -1,0 +1,8 @@
+--- a/docs/runbooks/queue-backlog.md
++++ b/docs/runbooks/queue-backlog.md
+@@ -2,3 +2,5 @@
+ 
+ 1. Open the queue dashboard.
+ 2. Check the consumer count.
++3. If consumers are below 2, restart the worker deployment.
++4. If the backlog is still growing after 10 minutes, page the second on-call.

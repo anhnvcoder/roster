@@ -1,0 +1,12 @@
+--- a/app/documents/meta.py
++++ b/app/documents/meta.py
+@@ -1,2 +1,8 @@
++import re
++import subprocess
++
++
+ def page_count(path: str) -> int | None:
+-    return None
++    out = subprocess.run(["pdfinfo", "--", path], capture_output=True, text=True, timeout=10).stdout
++    m = re.search(r"^Pages:\s+(\d+)", out, re.M)
++    return int(m.group(1)) if m else None

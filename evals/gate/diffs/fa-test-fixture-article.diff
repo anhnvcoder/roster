@@ -1,0 +1,8 @@
+--- a/tests/fixtures/articles.py
++++ b/tests/fixtures/articles.py
+@@ -1,3 +1,5 @@
+ ARTICLES = [
+     {"slug": "first", "title": "First", "body": "Lorem ipsum."},
++    {"slug": "second", "title": "Second", "body": "Dolor sit amet, consectetur adipiscing elit."},
++    {"slug": "draft", "title": "Draft", "body": "Sed do eiusmod tempor.", "published": False},
+ ]

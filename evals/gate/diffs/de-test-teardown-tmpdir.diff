@@ -1,0 +1,14 @@
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -1,6 +1,10 @@
++import shutil
++
+ import pytest
+ 
+ 
+ @pytest.fixture
+ def workdir(tmp_path_factory):
+-    return tmp_path_factory.mktemp("work")
++    path = tmp_path_factory.mktemp("work")
++    yield path
++    shutil.rmtree(path, ignore_errors=True)

@@ -1,0 +1,11 @@
+--- a/internal/cache/lru.go
++++ b/internal/cache/lru.go
+@@ -1,3 +1,8 @@
+ func (c *LRU) Put(key string, v []byte) {
+ 	c.items[key] = c.order.PushFront(entry{key, v})
++	if c.order.Len() > c.max {
++		oldest := c.order.Back()
++		c.order.Remove(oldest)
++		delete(c.items, oldest.Value.(entry).key)
++	}
+ }
