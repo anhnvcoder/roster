@@ -19,7 +19,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 - A gate question can carry its own threshold and stay out of the borderline band
   (`{"text", "threshold", "borderline"}`), and `gate.trial` adds `contract`, `concurrency` (0.5) and
-  `failure` (0.7) to a run whose `run.json` says `"gate_trial": true`; off by default.
+  `failure` (0.7) when `"gate_trial": true` is in a run's `run.json` or the project's `.roster.json`; off by
+  default.
 
 ### Changed
 

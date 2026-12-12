@@ -195,6 +195,15 @@ class GateTest(RunnerBase):
         self.trial_run({"auth": 0.1})
         self.assertEqual(sorted(FakeDecisions.asked[-1]), ["auth", "contract", "failure", "money"])
 
+    def test_a_project_turns_the_trial_on_for_every_run_and_a_run_turns_it_off(self):
+        self.settings["gate"]["trial"] = {"failure": {"text": "f?", "threshold": 0.7, "borderline": False}}
+        self.write_settings(gate_trial=True)
+        self.run_card("done")
+        self.assertEqual(sorted(FakeDecisions.asked[-1]), ["auth", "failure", "money"])
+        (self.card.parent.parent / "run.json").write_text('{"gate_trial": false}')
+        self.run_card("done")
+        self.assertEqual(FakeDecisions.asked[-1], ["auth", "money"])
+
     def test_a_trial_question_below_its_own_threshold_and_out_of_the_band_stays_pattern(self):
         out, meta, level = self.trial_run({"failure": 0.65, "auth": 0.2, "money": 0.1, "contract": 0.1})
         self.assertEqual((meta["review"], meta["review_p"], meta["review_on"], level), ("pattern", "0.20", "failure", "pattern"))

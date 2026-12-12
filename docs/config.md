@@ -45,7 +45,7 @@ paid key, only security cards reviewed on their own:
 | `profile` | default profile (or a list in order of preference) |
 | `roles` | role → class `judgment` or `pattern` |
 | `providers` | ways in: `api` (`anthropic`, `openai`, `agy`, `decisions`), `base_url`, `key_env`, `auth`, `codex_provider`, `pi_provider`, `models` (alias → real id), `models_url` (where the provider lists its models, when not under `base_url`), `max_budget_usd` (a cap per worker run, engine `claude` only) |
-| `gate` | the gate's model and `questions` (text, or `{"text", "threshold", "borderline"}`), `threshold`, `lite_threshold` (for lite runs), `trial` (questions a run adds with `"gate_trial": true`) |
+| `gate` | the gate's model and `questions` (text, or `{"text", "threshold", "borderline"}`), `threshold`, `lite_threshold` (for lite runs), `trial` (questions added where `gate_trial` is true) |
 | `staffing` | model, the `roles` that get a tier, `question`, `choices` (a description of each tier), `floor` by tag, `review_floor` by the card's `review:` line |
 | `review.borderline` | the gate's probability range that still counts as a judgment review |
 | `review.cross` | cross review: the `levels` it covers by default and, by the engine that wrote the code, the `profiles` that review it ([review](review.md#cross-review)) |
@@ -62,6 +62,7 @@ Usually holds only:
 | `sandbox: false` | the project's tools are blocked by the sandbox |
 | `profile` | to pin a profile, or a mix `{"plan": …, "work": …, "review": …}` ([mixing](providers.md#mixing-profiles)) |
 | `lite` | `true`: every run is lite, under any profile ([lite](lite.md#lite-runs)) |
+| `gate_trial` | `true`: every run's gate also asks the [trial questions](jev.md#trial-questions-one-run-at-a-time) |
 | `profiles` | the project's own profiles (for example one that sends routine work through a gateway) |
 | `gate`, `staffing` | the project's own gate questions, its own tier descriptions |
 | `review_profile` | every review of the project on one profile (for example `claude-api`) |
@@ -84,6 +85,7 @@ Usually holds only:
 |---|---|
 | `profile` | profile, mix or list for every card of the run |
 | `lite` | `true` or `false`: this run is lite or not, whatever `.roster.json` says ([lite](lite.md#lite-runs)) |
+| `gate_trial` | `true` or `false`: this run's gate asks the [trial questions](jev.md#trial-questions-one-run-at-a-time) or not, whatever `.roster.json` says |
 | `review` | profile for every review of the run (plan, card, final); it wins over `review_profile` |
 | `cross` | cross review from another model family ([review](review.md#cross-review)) |
 | `card_reviews` | `security` or `none`: moves per-card reviews into the final review ([review](review.md#short-on-time-or-quota)) |

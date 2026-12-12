@@ -87,12 +87,15 @@ def _opt(question, key: str, default):
     return question.get(key, default) if isinstance(question, dict) else default
 
 
-def questions_for(settings: dict, card_path: Path) -> dict:
-    """The questions asked about a card: `gate.questions`, plus `gate.trial` when its run's run.json
-    says `"gate_trial": true`. A question the project already asks under the same name is kept as
-    the project wrote it, so nothing is asked twice."""
+def questions_for(data: dict, card_path: Path) -> dict:
+    """The questions asked about a card: `gate.questions`, plus `gate.trial` when `gate_trial` is
+    true in its run's run.json, else in the project's .roster.json (`false` in run.json turns it off
+    for that run). A question the project already asks under the same name is kept as the project
+    wrote it, so nothing is asked twice."""
+    settings = data["gate"]
     questions = {name: q for name, q in settings["questions"].items() if q}
-    if runner.run_setting(card_path, "gate_trial"):
+    own = runner.run_setting(card_path, "gate_trial")
+    if data.get("gate_trial") if own is None else own:
         questions = {**{name: q for name, q in (settings.get("trial") or {}).items() if q}, **questions}
     return questions
 
@@ -136,7 +139,7 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
         return f"gate skipped: {exc}"
     if not os.environ.get(r.provider_cfg["key_env"]):
         return f"gate skipped: ${r.provider_cfg['key_env']} is not set"
-    questions = questions_for(settings, card_path)
+    questions = questions_for(cfg.data, card_path)
     try:
         _, _, resp = ask({**settings, "questions": questions}, r, state)
         answers = {q: resp["answers"][q]["noul"] for q in questions}

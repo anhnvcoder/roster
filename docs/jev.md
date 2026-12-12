@@ -50,8 +50,8 @@ A tier is the dev seat a card runs on, from the cheapest model to the strongest:
 
 ### Trial questions (one run at a time)
 
-`gate.trial` holds three more questions, off unless a run's `run.json` says `"gate_trial": true` (remove the key
-to turn them off again):
+`gate.trial` holds three more questions, off unless `"gate_trial": true` is in a run's `run.json` (that run) or
+in the project's `.roster.json` (every run; `"gate_trial": false` in a `run.json` turns them off for that run):
 
 | Question | Fires at | Borderline band |
 |---|---|---|
