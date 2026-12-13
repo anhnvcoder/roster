@@ -2672,15 +2672,19 @@ WRITES = re.compile(r">|\b(tee|touch|mv|cp|rm|ln|install|truncate|dd|patch|unlin
 
 
 def _unwrapped(command: str) -> str:
-    """The command inside a shell's `-c`/`-lc` argument, as codex logs it; else the command."""
-    words = _shell_commands(command.split("\n", 1)[0])
-    first = words[0] if words else []
-    if len(first) >= 3 and os.path.basename(first[0]) in ("zsh", "bash", "sh") and first[1] in ("-c", "-lc"):
+    """The command inside a shell's `-c`/`-lc` argument, as codex logs it; else the command. The
+    argument may span lines, so the wrapper is matched on its start, not parsed from the first line."""
+    if SHELL_WRAP.match(command):
         try:
-            return shlex.split(command)[2]
+            words = shlex.split(command)
         except ValueError:
             return command
+        if len(words) >= 3:
+            return words[2]
     return command
+
+
+SHELL_WRAP = re.compile(r"\s*(?:\S*/)?(?:zsh|bash|sh)\s+-l?c\s")
 
 
 def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],

@@ -96,6 +96,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A codex command of several lines that only reads a card (a script over other files, then `sed -n` of
+  the card) no longer counts as writing it, so an advisor is not failed for a change someone else made.
+
 - A card that was running when the machine crashed or restarted no longer reads as running: its entry
   kept a process id that a new process could get after the restart, holding its paths and resources.
 - A fallback step to a worker with no sandbox (agy, pi, `sandbox: false`) is skipped while a tunnel is

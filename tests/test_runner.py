@@ -2338,6 +2338,12 @@ class SharedReadTest(unittest.TestCase):
                       "/bin/zsh -lc 'cp new.html plans/qa.html'"):
             self.assertTrue(self.named([("shell", wrote, None)]), wrote)
         self.assertTrue(self.named([("apply_patch", '{"plans/qa.html": {}}', None)]))
+        # 2026-12-13: codex wraps a command of several lines in one `zsh -lc "..."`; a script over
+        # other files, then a read of this one, only reads it
+        lines = ("/bin/zsh -lc \"python3 -B -c 'from pathlib import Path\nif 2>1:\n print(Path(\\\"a\\\").stat())'\n"
+                 "sed -n '1,9p' plans/qa.html; date -u\"")
+        self.assertFalse(self.named([("shell", lines, None)]))
+        self.assertTrue(self.named([("shell", lines.replace("sed -n '1,9p'", "sed -i s/a/b/"), None)]))
         # 2026-12-13: a script that keeps the path in a variable and writes through it, then a read
         through = "python3 - <<'EOF'\np='plans/qa.html'\ns=open(p).read()\nopen(p,'w').write(s)\nEOF\ncat plans/qa.html"
         self.assertTrue(self.named([("Bash", through, None)]))
