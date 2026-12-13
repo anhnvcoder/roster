@@ -119,20 +119,25 @@ Rules for the main session:
     and Redis), each with its own card `<id>.review-<profile>.md`.
   - The card passes when every reviewer says `approve`; the fix round gets the findings of every
     reviewer that asks for changes.
-- **Per run** (only when you say so; by default each review has one reviewer, and the main session does not
-  ask): with `"cross": true` in `run.json` there is one more reviewer from another model family, running
-  after the main reviewer (table `review.cross.profiles` in `roster.json`: Claude ↔ Codex):
-  - plan → an advisor from a different family than the lead (Claude lead → Astra);
-  - judgment / security card → a reviewer from a different family than the card's writer (Claude wrote
-    it → Codex reviews, and the other way round);
-  - final review → a reviewer from a different family than the main final reviewer;
-  - pattern cards do not get one, to save quota (`"cross"` may instead list the levels to cover, such as
-    `["judgment", "pattern"]`).
+- **Per run**: with `"cross"` in `run.json` there is one more reviewer from another model family, running
+  after the main reviewer (table `review.cross.profiles` in `roster.json`: Claude → agy, Codex and agy →
+  Claude):
+  - `"cross": true` covers the plan, judgment and security cards, and the final review:
+    - plan → an advisor from a different family than the lead;
+    - judgment / security card → a reviewer from a different family than the card's writer;
+    - final review → a reviewer from a different family than the main final reviewer;
+    - pattern cards do not get one, to save quota.
+  - A list covers what it names: `["final"]` is one extra review of the whole run, the cheapest place
+    for a second family; `["plan", "final", "judgment", "pattern"]` covers every step.
+  - When `run.json` says nothing, a lead whose threat model rates a failure as lost, leaked or misplaced
+    data writes `cross: [final]` in its card's frontmatter, and the final review gets its cross reviewer;
+    `"cross": false` in `run.json` turns that off.
 - No cross reviewer is added when a reviewer from another family already sits there (for example
-  `--also`), or when the writer's engine has no entry in the table (agy).
-- When the other family is missing (the project does not allow it, not logged in, out of quota): roster
-  skips it with a note line, and the main review decides. `--no-cross` turns it off for one command.
-- Off by default: it costs a second review on another plan's quota.
+  `--also`, or a card agy wrote that Claude reviews).
+- When the other family is missing (the project does not allow it, not logged in, out of quota, or a tunnel
+  is open beside a reviewer with no sandbox such as agy): roster skips it with a note line, and the main
+  review decides. `--no-cross` turns it off for one command.
+- Off by default, apart from the lead's `cross: [final]`: it costs a second review on another plan's quota.
 
 ## End-of-run review
 

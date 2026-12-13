@@ -483,6 +483,42 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card), "--final")
         self.assertNotIn("cross review", out)
 
+    def test_a_run_that_lists_final_gets_one_other_family_reviewer_on_the_whole_run_only(self):
+        # 2026-12-13: a reviewer of another family read a whole run Opus had approved twice and found
+        # seven P1; one extra final review per run is the cheapest place for a second family
+        self.cross_setup(run={"cross": ["final"]})
+        self.lead_for_cross()
+        _, out, _ = self.roster("review", str(self.card))  # the plan: not listed
+        self.assertNotIn("cross review", out)
+        code, out, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1.final-review-cx reviewer codex/company-codex/sol:high → done", out)
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": ["judgment"]}))
+        _, out, _ = self.roster("review", str(self.card), "--final")  # dev-card levels only
+        self.assertNotIn("cross review", out)
+
+    def test_a_lead_whose_threat_model_asks_for_it_gets_a_cross_final_review_the_run_can_turn_off(self):
+        self.cross_setup()
+        self.lead_for_cross()
+        self.card.write_text(self.card.read_text().replace("role: lead", "role: lead\ncross: [final]"))
+        code, out, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1.final-review-cx reviewer codex/company-codex/sol:high → done", out)
+        _, out, _ = self.roster("review", str(self.card))  # the lead asks for the final review alone
+        self.assertNotIn("cross review", out)
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": False}))  # the user said no
+        _, out, _ = self.roster("review", str(self.card), "--final")
+        self.assertNotIn("cross review", out)
+
+    def test_a_cross_reviewer_without_a_sandbox_is_skipped_while_a_tunnel_is_open(self):
+        # an agy reviewer has no sandbox: roster will not start it beside a tunnel, and the main review decides
+        self.cross_setup(run={"cross": True})
+        refuse = lambda r: "not started: a tunnel is open" if r.engine == "codex" else None
+        with mock.patch.object(runner, "tunnel_problem", refuse):
+            code, out, err = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# no cross review on cx: not started: a tunnel is open", out)
+
     def test_a_card_another_family_wrote_needs_no_extra_reviewer(self):
         self.cross_setup(writer="codex", run={"cross": True})  # the main reviewer, claude, is the other family
         _, out, _ = self.roster("review", str(self.card), "--level", "judgment")

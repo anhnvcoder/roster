@@ -9,6 +9,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- A lead whose threat model rates a failure as lost, leaked or misplaced data writes `cross: [final]` in its
+  card, and the run's final review gets a second reviewer from another model family (`"cross": false` in
+  `run.json` turns it off).
 - A worker turn the engine cut off (quota, login, outage) records why in the ledger (`stop`).
 - A mix profile can seat the work on cards with a tag apart (`"tags.docs": "claude-sub"`); the shipped
   `claude-agy` writes its docs cards on Claude.
@@ -50,6 +53,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- Cross review: a list in `run.json` covers what it names (`plan`, `final`, dev-card levels), so
+  `"cross": ["final"]` is one extra review of the whole run; a list used to add the plan and the final
+  review as well. The reviewer from the other family than Claude is agy (was Codex); agy's and Codex's
+  work gets Claude.
 - The lead sizes cards by what a split buys: steps that change the same files one after another go in
   one card, long work whose parts own disjoint paths goes in several, checked first for a shared
   `after:`, `uses`, port or manifest that would make them run in turn anyway.
@@ -82,6 +89,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A cross reviewer with no sandbox (agy) while a tunnel is open is skipped with a note; it used to stop
+  the review command after the main review had run.
 - An agy worker's reply is its last message: agy's `response` joins every message of the session, so
   progress notes before the three lines made most agy replies read as malformed.
 - A spec-first review card no longer leads the reviewer to the dev's evidence before the own pass: its

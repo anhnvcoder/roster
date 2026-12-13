@@ -37,6 +37,7 @@ again. Add the new data to that entry rather than starting from scratch.
 | [Spec-first review (`review_spec_first`)](#spec-first-review) | trial | 2026-12-13 |
 | [Pick the model from history](#pick-the-model-from-history) | paused | 2026-12-13 |
 | [One reviewer instead of cross review](#one-reviewer-instead-of-cross-review) | dropped | 2026-12-13 |
+| [Cross final review on risky runs, by agy](#cross-final-review-on-risky-runs) | applied | 2026-12-13 |
 
 ## Leaner worker session
 
@@ -302,3 +303,22 @@ again. Add the new data to that entry rather than starting from scratch.
 - **Status: dropped.** A single reviewer, whichever model, misses real blocking bugs the other catches.
   Keep cross review at the judgment level. Seat assignments were not changed (the owner's call).
 - **Look again** when a model family is replaced, with the same pairing by round and tree.
+
+## Cross final review on risky runs
+
+- **Trigger:** a personal run whose threat model was writes and deletes outside the command's own
+  output. Its final review (Opus, effort xhigh) approved twice; an outside reviewer of another family (a
+  GPT model, asked by hand) then read the whole change and found 4 P1 and, after the fixes, 3 more, all
+  real edge cases of file paths (a target overwriting a source, a symlink in the cache pointing back
+  into the project). The next final review found 1 more P1 itself.
+- **Applied:**
+  - `"cross": ["final"]` adds one reviewer of another family to the final review alone; a list in
+    `run.json` covers only what it names.
+  - The lead writes `cross: [final]` in its card when its threat model rates a failure as lost, leaked
+    or misplaced data; `"cross": false` in `run.json` overrides it.
+  - The cross reviewer for Claude is agy (Gemini), chosen by the owner to spare Codex quota.
+- **Limits:** one run, one outside reviewer; agy as a final reviewer has not been measured.
+- **Measure:** for each cross final review in the ledger (cards `*.final-review-agy`), its P0/P1 that
+  the main final review of the same round did not raise, and how many of them the run fixed.
+- **Bar (suggested):** keep agy in the seat if, over 10 cross final reviews, at least a third find a
+  real P0/P1 the main review missed; otherwise try another family in the seat before dropping it.
