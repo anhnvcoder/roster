@@ -5,12 +5,12 @@ promise of support or a release schedule.
 
 - **Start here:** [README.md](README.md) for what roster does, then
   [docs/architecture.md](docs/architecture.md) for the modules and where each decision lives.
-- **Python 3.11+, standard library only.** A change that needs a new package needs a strong reason.
+- **Python 3.13+, standard library only.** A change that needs a new package needs a strong reason.
 - **Tests:** `./scripts/check` (the unittest suite at the repository root, one process per test
   class in parallel; `PYTHON=` picks the interpreter, arguments run just those tests) must pass. CI
-  runs it on Python 3.11 and 3.13 for every push to `main` and every pull request.
+  runs it on Python 3.13 and 3.15 for every push to `main` and every pull request.
   Set up once after cloning: `git config core.hooksPath .githooks`; it checks whitespace and Python
-  3.11 syntax before each commit and runs `./scripts/check` (on Python 3.11 when uv has it) before
+  3.13 syntax before each commit and runs `./scripts/check` (on Python 3.13 when uv has it) before
   each push. The tests create throwaway git
   repositories with their own git config, not yours. A bug fix comes with a test that fails
   without it.

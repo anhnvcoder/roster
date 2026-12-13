@@ -454,7 +454,6 @@ def review_card(dev_path: Path, meta: dict, reviewer: str = "", spec_first: bool
     outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
                "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above"
                ) if card.section(card.read(dev_path)[1], runner.OUTSIDE) else ""
-    # built apart: an f-string inside another one's braces with the same quotes needs Python 3.12
     read_first = _spec_first_read(dev_path, meta) + outside if spec_first else f"""- `{dev_path}` (the dev card: what was asked, and its Result)
 - the diff of this card's own change: `git diff <base_tree> <head_tree> -- <paths above>`, with
   the two tree ids from the dev card's frontmatter (earlier cards may have changed the same

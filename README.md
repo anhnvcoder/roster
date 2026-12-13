@@ -12,7 +12,7 @@ models and checks done in code.**
 - **Checks done in code:** whatever can be checked in code, roster checks in code (the files a task may edit,
   git history, fix rounds, a review before the final one), rather than relying on the model's promise.
 
-Python 3.11+, standard library only. MIT licensed.
+Python 3.13+, standard library only. MIT licensed.
 
 ## Why
 
@@ -60,7 +60,7 @@ suggest it in one line.
 
 ## Install
 
-macOS or Linux (CI runs the tests on Linux; Windows is not supported). Python 3.11+, standard library
+macOS or Linux (CI runs the tests on Linux; Windows is not supported). Python 3.13+, standard library
 only. roster sends no telemetry: it talks only to the model CLIs and providers you configure, and
 `roster doctor` asks this repository's remote whether a newer roster is out. Needs `claude` (logged in to a Claude plan) or `codex` (logged in to
 ChatGPT, see [Codex only](#codex-only)); `pi` and `OPENROUTER_API_KEY` (for [Jev](docs/jev.md),
@@ -284,8 +284,8 @@ flowchart TD
 | `evals/` | eval sets and results |
 | `tests/` | tests (`./scripts/check`, which runs `python3 -m unittest`) |
 | `scripts/check` | the check CI runs and a push must pass: the tests, one process per test class in parallel |
-| `.githooks/` | git hooks for contributors (`git config core.hooksPath .githooks`): whitespace and Python 3.11 syntax before a commit, `scripts/check` before a push |
-| `.github/workflows/test.yml` | CI runs `scripts/check` on Python 3.11 and 3.13 |
+| `.githooks/` | git hooks for contributors (`git config core.hooksPath .githooks`): whitespace and Python 3.13 syntax before a commit, `scripts/check` before a push |
+| `.github/workflows/test.yml` | CI runs `scripts/check` on Python 3.13 and 3.15 |
 
 ## License
 

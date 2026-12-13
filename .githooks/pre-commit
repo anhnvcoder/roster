@@ -5,9 +5,9 @@ guard=$(git config --get hooks.privateNamesGuard)  # an optional local check of 
 if [ -n "$guard" ]; then "$guard" staged || exit 1; fi
 git diff --cached --check || { echo "pre-commit: whitespace errors above"; exit 1; }
 
-# the oldest Python roster supports (README: 3.11+): syntax newer than it breaks every import there
-py=$(uv python find 3.11 2>/dev/null) || {
-  echo "pre-commit: no Python 3.11 (the oldest supported); install it with: uv python install 3.11"
+# the oldest Python roster supports (README: 3.13+): syntax newer than it breaks every import there
+py=$(uv python find 3.13 2>/dev/null) || {
+  echo "pre-commit: no Python 3.13 (the oldest supported); install it with: uv python install 3.13"
   exit 1
 }
 tree=$(mktemp -d) || exit 1
@@ -21,7 +21,7 @@ for f in sorted([*root.glob("lib/roster/*.py"), *root.glob("tests/*.py"), *root.
     try:
         compile(f.read_text(encoding="utf-8"), str(f.relative_to(root)), "exec")
     except SyntaxError as e:
-        print(f"pre-commit: {f.relative_to(root)}:{e.lineno}: {e.msg} (Python 3.11)")
+        print(f"pre-commit: {f.relative_to(root)}:{e.lineno}: {e.msg} (Python 3.13)")
         bad += 1
 sys.exit(1 if bad else 0)
 PY
