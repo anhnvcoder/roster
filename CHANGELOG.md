@@ -112,6 +112,8 @@ config, the card format or a command's behaviour; the line here says how to move
   cross reviewer is added beside it.
 - `roster status` prints each run's `final verdict`: the worst of its latest final review round (main and
   cross), leaving out a cross card from an earlier round.
+- The command that writes a spec-first reviewer's own pass no longer counts as opening the dev card
+  because the text it writes names it.
 - A spec-first review card refreshed for a new round takes the evidence folder out of its paths under
   review too.
 - A script heredoc no longer counts as writing a file it only compares with (`>`) or as writing the

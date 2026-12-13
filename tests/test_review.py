@@ -412,6 +412,9 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(reading(("Read", str(dev), None), own)["result_first"], True)
         self.assertEqual(reading(("Bash", f"ls {evidence}", None), own)["result_first"], True)  # evidence too
         self.assertNotIn("result_first", reading(("Bash", "git diff", None), own))  # never opened
+        # 2026-12-13: the own pass written by a script whose text names the dev card is no read of it
+        writes = ("Bash", f"python3 - <<'EOF'\np='{path}'\nopen(p,'w').write('own pass; then {dev}')\nEOF", None)
+        self.assertEqual(reading(writes, ("Read", str(dev), None))["result_first"], False)
         for left_out in (f"':(exclude){evidence}'", f"':!{evidence}'", f":^{evidence}"):  # a diff that leaves it out
             self.assertNotIn("result_first", reading(("Bash", f"git diff a b -- src/ {left_out}", None), own))
         card.set_section(path, "## Own pass", "cases: empty list")

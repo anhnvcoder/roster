@@ -2145,9 +2145,11 @@ def review_reading(root: Path, review_path: Path, meta: dict,
     own = {str(review_path), str(rel(review_path, root))}
     opened = wrote = None
     for i, (tool, text, _) in enumerate(asked):
-        if opened is None and any(n in EXCLUDED_PATHSPEC.sub("", text) for n in names):
+        writes = any(n in text for n in own) and not _only_reads(tool, text, own)
+        # a call that writes the review card names the dev card in the text it writes, not in a read
+        if opened is None and not writes and any(n in EXCLUDED_PATHSPEC.sub("", text) for n in names):
             opened = i
-        if wrote is None and any(n in text for n in own) and not _only_reads(tool, text, own):
+        if wrote is None and writes:
             wrote = i
     if opened is not None:
         out["result_first"] = wrote is None or opened <= wrote
