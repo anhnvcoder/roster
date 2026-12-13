@@ -1,5 +1,0 @@
-#!/bin/sh
-# Turn on with `git config core.hooksPath .githooks`: the optional local check of the words of
-# a commit message (`git config hooks.privateNamesGuard <script>`), as pre-commit runs on the diff.
-guard=$(git config --get hooks.privateNamesGuard)
-[ -z "$guard" ] || exec "$guard" message "$1"

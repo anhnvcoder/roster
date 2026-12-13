@@ -2885,4 +2885,3 @@ class AgyTest(RunnerBase):
     def test_agy_needs_an_agy_provider(self):
         with self.assertRaisesRegex(config.ConfigError, "engine agy needs a provider with api=agy"):
             config.check_engine("agy", "claude-sub", {"api": "anthropic"})
-

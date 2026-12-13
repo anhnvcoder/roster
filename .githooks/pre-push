@@ -1,6 +1,0 @@
-#!/bin/sh
-# Turn on with `git config core.hooksPath .githooks`. Before a push: the repo's check, the one CI
-# runs, on the oldest supported Python when uv has it (README: 3.13+), else python3.
-# Skip once with --no-verify.
-py=$(uv python find 3.13 2>/dev/null) || py=python3  # not $PYTHON: a shell may set it for its own use
-PYTHON=$py exec "$(git rev-parse --show-toplevel)/scripts/check"

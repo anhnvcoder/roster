@@ -1,0 +1,15 @@
+#!/bin/sh
+# Compile the given Python files on the oldest Python roster supports (README: 3.13+), so a commit
+# cannot bring newer syntax, which would break every import there.
+py=$(uv python find 3.13 2>/dev/null) || py=$(command -v python3.13) || {
+  echo "compile-py313: no Python 3.13 (the oldest supported); install it with: uv python install 3.13"
+  exit 1
+}
+exec "$py" -c 'import sys
+bad = 0
+for f in sys.argv[1:]:
+    try:
+        compile(open(f, encoding="utf-8").read(), f, "exec")
+    except SyntaxError as e:
+        print(f"{f}:{e.lineno}: {e.msg} (on Python {sys.version.split()[0]})"); bad = 1
+sys.exit(bad)' "$@"

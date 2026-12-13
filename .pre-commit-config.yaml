@@ -1,0 +1,61 @@
+# Git hooks of this repo, run by the pre-commit framework. Once after cloning: `pre-commit install`
+# (installs all three hook types below).
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+# The gate evals' diffs are recorded model input: their whitespace is part of what is measured.
+exclude: ^evals/gate/diffs/
+
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-yaml
+      - id: check-json
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+
+  - repo: local
+    hooks:
+      - id: compile-py313
+        name: compile on Python 3.13
+        entry: scripts/compile-py313
+        language: system
+        files: ^(lib/.*\.py|tests/.*\.py|bin/roster)$
+
+      # An optional check of this machine (`git config hooks.privateNamesGuard <script>`) that keeps
+      # private names out of the staged lines and the commit message; nothing runs when it is unset.
+      - id: private-names
+        name: private names (staged lines)
+        entry: sh -c 'guard=$(git config --get hooks.privateNamesGuard); [ -z "$guard" ] || exec "$guard" staged' --
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: private-names-message
+        name: private names (commit message)
+        entry: sh -c 'guard=$(git config --get hooks.privateNamesGuard); [ -z "$guard" ] || exec "$guard" message "$1"' --
+        language: system
+        stages: [commit-msg]
+
+      # The check CI runs, on the oldest supported Python when uv has it (README: 3.13+); not $PYTHON,
+      # which a shell may set for its own use.
+      - id: check
+        name: scripts/check (tests, as CI)
+        entry: sh -c 'py=$(uv python find 3.13 2>/dev/null) || py=python3; PYTHON=$py exec scripts/check'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

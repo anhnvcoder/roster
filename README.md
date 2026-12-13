@@ -284,8 +284,8 @@ flowchart TD
 | `evals/` | eval sets and results |
 | `tests/` | tests (`./scripts/check`, which runs `python3 -m unittest`) |
 | `scripts/check` | the check CI runs and a push must pass: the tests, one process per test class in parallel |
-| `.githooks/` | git hooks for contributors (`git config core.hooksPath .githooks`): whitespace and Python 3.13 syntax before a commit, `scripts/check` before a push |
-| `.github/workflows/test.yml` | CI runs `scripts/check` on Python 3.13 and 3.15 |
+| `.pre-commit-config.yaml` | git hooks for contributors, run by [pre-commit](https://pre-commit.com/) (`pre-commit install` once): secrets (gitleaks), whitespace and Python 3.13 syntax before a commit, Conventional Commits on the message, `scripts/check` before a push |
+| `.github/workflows/test.yml` | CI runs `scripts/check` on Python 3.13 and 3.15, and the pre-commit hooks on every file |
 
 ## License
 
