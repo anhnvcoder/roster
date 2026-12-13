@@ -1676,6 +1676,16 @@ class OwnsTest(unittest.TestCase):
 class ParallelTest(RunnerBase):
     """Cards of one project running at the same time."""
 
+    def wait_running(self, card_path):
+        """Until the worker of `card_path` has started (its command is in the log): roster took its
+        picture of the tree before that, so a change made now falls inside the run. A fixed sleep
+        was too short when the suite runs in parallel on a busy machine."""
+        log = card_path.parent.parent / "logs" / f"{card_path.stem}.log"
+        deadline = time.monotonic() + 30
+        while not (log.is_file() and re.search(r"(?m)^# (?!roster run)", log.read_text(encoding="utf-8"))):
+            self.assertLess(time.monotonic(), deadline, "the worker never started")
+            time.sleep(0.05)
+
     def running(self, name, owns):
         path = self.w.project / ".roster" / "active" / f"r9--{name}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1870,7 +1880,7 @@ class ParallelTest(RunnerBase):
         with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "slow-own"}):
             t = threading.Thread(target=lambda: codes.append(runner.run(cfg, "dev", other, out=lines.append)))
             t.start()
-            time.sleep(0.5)
+            self.wait_running(other)
             (self.w.project / "src/a.py").write_text("fixed by the main session\n")
             self.assertEqual(runner.fixed(cfg, self.card, "P1 src/a.py:1 off by one", out=lambda *_: None), 0)
             t.join()
@@ -1909,7 +1919,7 @@ class ParallelTest(RunnerBase):
         with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "slow-own"}):
             t = threading.Thread(target=lambda: runner.run(cfg, "dev", other, out=lines.append))
             t.start()
-            time.sleep(0.5)
+            self.wait_running(other)
             (self.w.project / "src/a.py").write_text("fixed by the main session\n")
             t.join()
         self.assertEqual(card.read(other)[0]["status"], "failed", lines)
