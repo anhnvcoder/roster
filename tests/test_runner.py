@@ -2331,6 +2331,14 @@ class SharedReadTest(unittest.TestCase):
         # 2026-12-13: a script that keeps the path in a variable and writes through it, then a read
         through = "python3 - <<'EOF'\np='plans/qa.html'\ns=open(p).read()\nopen(p,'w').write(s)\nEOF\ncat plans/qa.html"
         self.assertTrue(self.named([("Bash", through, None)]))
+        # (an outside review) a comparison in the script is no shell redirect, and writing another file
+        # is no write of this one; a delimiter with a hyphen is a heredoc too
+        compares = "python3 - <<'EOF'\np='plans/qa.html'\ns=open(p).read()\nprint(len(s)>0)\nEOF"
+        self.assertFalse(self.named([("Bash", compares, None)]))
+        other = "python3 - <<'EOF'\np='plans/qa.html'\ns=open(p).read()\nopen('out.html','w').write(s)\nEOF"
+        self.assertFalse(self.named([("Bash", other, None)]))
+        hyphen = "python3 - <<'END-PY'\np='plans/qa.html'\ns=open(p).read()\nopen(p,'w').write(s)\nEND-PY"
+        self.assertTrue(self.named([("Bash", hyphen, None)]))
 
     def test_what_a_codex_worker_printed_is_not_what_it_ran(self):
         log = "\n".join(json.dumps({"type": t, "item": {"id": "i", "type": "command_execution",
@@ -2463,6 +2471,10 @@ class FallbackTest(RunnerBase):
         code, out, _ = self.run_lead("fable=refuse,opus=done")
         self.assertEqual(code, 0)
         self.assertIn("fallback fable→opus (refusal)", out)
+        self.assertNotIn("stop", json.loads(events.path().read_text().splitlines()[-1]))  # the fallback finished it
+        code, _, _ = self.run_lead("fable=refuse,opus=refuse,sonnet=refuse")
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(events.path().read_text().splitlines()[-1])["stop"], "refusal")
 
     def test_whole_chain_fails_in_one_attempt(self):
         code, out, _ = self.run_lead("fable=ratelimit,opus=ratelimit,sonnet=gone")
@@ -2682,6 +2694,8 @@ plain = os.environ.get("FAKE_AGY") == "plain"  # agy's older json mode: no init,
 if not plain:
     say({"event": "init", "conversation_id": "c1", "init": {"model": "gemini-4-neon", "cwd": os.getcwd()}})
 if os.environ.get("FAKE_AGY") == "quota":
+    for written in filter(None, [os.environ.get("FAKE_AGY_WRITES")]):  # what it changed before the stop
+        Path(written).write_text("half done\n")
     say({"event": "result", "result": {"status": "ERROR", "response": "",
          "error": "429 RESOURCE_EXHAUSTED: quota exceeded", "usage": {}}})
     sys.exit(1)
@@ -2834,6 +2848,13 @@ class AgyTest(RunnerBase):
         # the ledger says why the run stopped, so cuts by quota or outage can be counted later
         from roster import events
         self.assertEqual(json.loads(events.path().read_text().splitlines()[-1])["stop"], "rate limit or quota")
+        # a stop after a change outside owns: the guard fails the card, and the ledger still says why it stopped
+        self.card.write_text(self.card.read_text().replace("status: doing", "status: todo"))
+        outside = self.w.project / "notes.txt"
+        with mock.patch.dict(os.environ, {"FAKE_AGY": "quota", "FAKE_AGY_WRITES": str(outside)}):
+            self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        event = json.loads(events.path().read_text().splitlines()[-1])
+        self.assertEqual((event["status"], event["stop"]), ("failed", "rate limit or quota"))
 
     def test_no_worker_without_a_sandbox_starts_while_a_tunnel_is_open(self):
         before = self.card.read_text()

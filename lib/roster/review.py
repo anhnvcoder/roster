@@ -437,6 +437,9 @@ def review_card(dev_path: Path, meta: dict, reviewer: str = "", spec_first: bool
             card.set_section(path, "## Spec", _spec_of(dev_path))
             card.set_section(path, OWN_PASS, OWN_PASS_PLACEHOLDER)
         return path
+    if spec_first:  # the dev's evidence is its claims, read after the own pass: not a path to diff
+        evidence = str(runner.rel(runner.evidence_dir(dev_path), dev_path.resolve().parents[4])).rstrip("/")
+        owns = [o for o in owns if str(o).rstrip("/") != evidence and not str(o).startswith(evidence + "/")]
     scope = "\n".join(f"- `{o}`" for o in owns) or "- (the dev card owns no paths)"
     outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
                "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above"

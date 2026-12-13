@@ -353,6 +353,16 @@ class ReviewCommandTest(RunnerBase):
         # 2026-12-13: the paths above hold the evidence folder when the dev card owns it, so the diff
         # showed the dev's evidence before the own pass
         self.assertIn("leaving out the dev's evidence folder (below)", read)
+        # (an outside review) a dev card that owns its evidence folder: the folder is not a path to diff
+        evidence = f"{runner.evidence_dir(dev).relative_to(self.w.project)}/"
+        dev.write_text(dev.read_text().replace("owns:\n  - src/", f"owns:\n  - src/\n  - {evidence}"))
+        path.unlink()
+        fresh = review.review_card(dev, card.read(dev)[0], spec_first=True).read_text()
+        scope = fresh.split("Paths under review:", 1)[1].split("##", 1)[0]
+        self.assertIn("`src/`", scope)
+        self.assertNotIn(evidence, scope)
+        path.unlink()
+        meta, body = card.read(review.review_card(dev, card.read(dev)[0], spec_first=True))
         later = read.index('only once "## Own pass" is written')
         self.assertGreater(read.index(str(dev)), later)  # the dev card and its evidence only after the pass
         self.assertGreater(read.index(f"{runner.evidence_dir(dev)}/"), later)
@@ -387,6 +397,8 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(reading(("Read", str(dev), None), own)["result_first"], True)
         self.assertEqual(reading(("Bash", f"ls {evidence}", None), own)["result_first"], True)  # evidence too
         self.assertNotIn("result_first", reading(("Bash", "git diff", None), own))  # never opened
+        for left_out in (f"':(exclude){evidence}'", f"':!{evidence}'", f":^{evidence}"):  # a diff that leaves it out
+            self.assertNotIn("result_first", reading(("Bash", f"git diff a b -- src/ {left_out}", None), own))
         card.set_section(path, "## Own pass", "cases: empty list")
         self.assertTrue(reading(own)["own_pass"])
         plain = review.review_card(dev.with_name("T-1.md"), {"id": "T-1", "owns": ["src/"]})

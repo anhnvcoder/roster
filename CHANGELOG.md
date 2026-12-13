@@ -12,7 +12,8 @@ config, the card format or a command's behaviour; the line here says how to move
 - A lead whose threat model rates a failure as lost, leaked or misplaced data writes `cross: [final]` in its
   card, and the run's final review gets a second reviewer from another model family (`"cross": false` in
   `run.json` turns it off).
-- A worker turn the engine cut off (quota, login, outage) records why in the ledger (`stop`).
+- A worker turn the engine cut off (quota, login, outage, a refusal of the whole chain) records why in the
+  ledger (`stop`), kept when a guard then fails the card; a fallback that finished leaves none.
 - A mix profile can seat the work on cards with a tag apart (`"tags.docs": "claude-sub"`); the shipped
   `claude-agy` writes its docs cards on Claude.
 - A claude worker stops after 500 turns, and the worker rules say to wait on a long command in one call
@@ -100,6 +101,10 @@ config, the card format or a command's behaviour; the line here says how to move
 - A script fed through a heredoc that writes a file through a variable (`p='…'` then `open(p, 'w')`)
   counts as writing it: a spec-first review whose own pass was written that way read as having opened
   the dev's Result first.
+- A script heredoc no longer counts as writing a file it only compares with (`>`) or as writing the
+  watched file when it writes another one, and a delimiter with a hyphen (`END-PY`) is read as one.
+- A spec-first review card leaves the dev's evidence folder out of its paths under review, and a diff
+  that leaves the evidence out (`':(exclude)…'`, `':!…'`, `':^…'`) does not count as reading it.
 - `roster stats --import` leaves out a card that runs now: it used to count it once from its unfinished
   log and again when the run ended.
 - A lead card that stopped `blocked` on its questions no longer stays `blocked` once every question

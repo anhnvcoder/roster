@@ -1679,6 +1679,8 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     if job.role == "tester" and status == "failed" and gate_of(body):
         status = "done"
         card.set_fields(job.card_path, {"status": "done"})
+    # why the engine cut the worker off, kept before a guard below may fail the card anyway
+    stop = reason if status not in FINISHED and reason in (*ENGINE_STOPS, "refusal") else None
     if status not in FINISHED:
         why = f": {reason}" if reason else ""
         if reason == "rate limit or quota" and r.engine == "agy" and (full := quota.refills()):
@@ -1900,7 +1902,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                       seconds=round(seconds), cost=output.cost_usd, tokens=output.tokens, owns=owns_note,
                       reply=reply, fallbacks=len(hops), **replay, **({"quota": used} if used else {}),
                       **({"why": blocked_why(output.reply, job.card_path)} if status == "blocked" else {}),
-                      **({"stop": reason} if reason and status not in FINISHED else {}),
+                      **({"stop": stop} if stop else {}),
                       **(finding_origins(root, job.card_path, events.review_of(job.card_path))
                          if job.role in events.REVIEWING else {}),
                       **(review_reading(root, job.card_path, job.meta, tool_inputs(segment) + codex_calls(segment)
@@ -2115,6 +2117,11 @@ def changed_lines(root: Path, old: str, new: str, path: str) -> list[tuple[int, 
     return None
 
 
+# a git pathspec that leaves a path out (`':(exclude)x'`, `':!x'`, `':^x'`): naming the evidence
+# this way keeps it out of the diff, so it does not count as reading it
+EXCLUDED_PATHSPEC = re.compile(r"""['"]?:(?:\(exclude\)|!|\^)[^\s'"]*['"]?""")
+
+
 def review_reading(root: Path, review_path: Path, meta: dict,
                    asked: list[tuple[str, str, float | None]]) -> dict:
     """How a review read the dev's claims, for the spec-first trial: `review_order` (`spec-first`,
@@ -2138,7 +2145,7 @@ def review_reading(root: Path, review_path: Path, meta: dict,
     own = {str(review_path), str(rel(review_path, root))}
     opened = wrote = None
     for i, (tool, text, _) in enumerate(asked):
-        if opened is None and any(n in text for n in names):
+        if opened is None and any(n in EXCLUDED_PATHSPEC.sub("", text) for n in names):
             opened = i
         if wrote is None and any(n in text for n in own) and not _only_reads(tool, text, own):
             wrote = i
@@ -2629,21 +2636,32 @@ def _only_reads(tool: str, text: str, names: set[str]) -> bool:
         return False
     if tool == "shell":  # codex runs each command as `/bin/zsh -lc '<command>'`
         text = _unwrapped(text)
-    # a script (a python heredoc) that names the file and writes nothing anywhere only reads it;
-    # one that writes anywhere may write it through a variable
+    # a script fed to an interpreter through a heredoc (`python3 - <<'EOF'`) is code, not shell: it
+    # writes the file when a line of it writes and names the file or a variable holding its path
+    # (`p='<file>'` … `open(p, 'w')`); its `>` and `<` are comparisons, not redirects
+    if any(_script_writes(m.group("body"), names) for m in SCRIPT_HEREDOC.finditer(text)):
+        return False
+    text = SCRIPT_HEREDOC.sub(lambda m: f"{m.group('head')}\n{m.group('end')}", text)
     if not WRITES.search(text):
         return True
-    # a script fed to an interpreter through a heredoc that names the file and writes anything may
-    # write it through a variable (`p='<file>'` … `open(p, 'w')`), which the shell parts cannot see
-    if any(any(n in m.group("body") for n in names) and WRITES.search(m.group("body"))
-           for m in SCRIPT_HEREDOC.finditer(text)):
-        return False
     return all(_command_reads(words) for words in _shell_commands(text)
                if any(n in " ".join(words) for n in names))
 
 
-SCRIPT_HEREDOC = re.compile(r"(?m)^[^\n]*\b(?:python3?|node|ruby|perl|bash|sh|zsh)\b[^\n]*<<-?\s*(['\"]?)(\w+)\1[^\n]*\n"
-                            r"(?P<body>.*?)^\s*\2\s*$", re.S)
+def _script_writes(body: str, names: set[str]) -> bool:
+    """Whether a script's lines write one of `names`, named outright or through a variable that holds it."""
+    held = {m.group(1) for m in PATH_VARIABLE.finditer(body) if any(n in m.group(0) for n in names)}
+    return any(SCRIPT_WRITES.search(line) and (any(n in line for n in names)
+                                               or any(re.search(rf"\b{re.escape(v)}\b", line) for v in held))
+               for line in body.splitlines())
+
+
+PATH_VARIABLE = re.compile(r"(?m)^\s*(\w+)\s*=\s*(?:Path\(\s*)?[rbfu]?['\"][^'\"\n]*['\"]\s*\)?\s*;?\s*$")
+SCRIPT_WRITES = re.compile(r"write_text|write_bytes|\.write\(|open\([^)\n]*['\"][wax+]|\bos\.(?:replace|rename|remove|unlink)\b|"
+                           r"shutil\.(?:copy\w*|move)|\.unlink\(|\.rename\(|\.touch\(|writeFile")
+# a heredoc fed to a shell holds commands, which `_shell_commands` reads; to another interpreter, code
+SCRIPT_HEREDOC = re.compile(r"(?m)^(?P<head>[^\n]*\b(?:python3?|node|ruby|perl)\b[^\n]*<<-?\s*(['\"]?)"
+                            r"(?P<end>[A-Za-z_][\w-]*)\2[^\n]*)\n(?P<body>.*?)^\s*(?P=end)\s*$", re.S)
 
 
 WRITES = re.compile(r">|\b(tee|touch|mv|cp|rm|ln|install|truncate|dd|patch|unlink|rename|chmod)\b|"
