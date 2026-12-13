@@ -42,6 +42,14 @@ missing or unsafe as written; P2 — a simpler way, or something unclear. The ve
 if there is any P0 or P1, otherwise `approve`. Report only what you can point to in the cards or
 the code.
 
+Rate a finding by what a worker following the cards would do. A gap a dev or tester would close
+the obvious way (a Definition of Done line looser than the Definition it cites, a path in `owns`
+that no step needs and no other card shares, two lines a reader reconciles through the
+Definitions) is P2; it is P1 when following the card as written builds, tests or proves the wrong
+thing. Rate security and robustness risks against the lead's `threat model` as a reviewer does: an
+attacker, event or input outside it is P2, with what would make it real; a case the threat model
+or a decision of the plan names keeps its severity.
+
 In "## Result" the first line is `Verdict: approve` or `Verdict: revise`, then one line per
 finding, most severe first: `P1 [kind] <card id> — what is wrong — what to change`. The kind is one
 of: `plan-order` (`after:`, shared paths or resources), `plan-dod` (a Definition of Done that cannot

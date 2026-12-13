@@ -554,6 +554,13 @@ class ReviewCommandTest(RunnerBase):
         self.assertIn("or whose input the threat model's user would not give in ordinary use", prompt)
         self.assertIn("A case the threat model or a decision of the plan names keeps its severity.", prompt)
 
+    def test_an_advisor_rates_a_gap_a_worker_closes_the_obvious_way_as_p2(self):
+        # 2026-12-13: one advisor rated a dozen wording gaps P1 a round while the other approved the same plan
+        prompt = " ".join(runner.compose_prompt("advisor").split())
+        self.assertIn("A gap a dev or tester would close the obvious way", prompt)
+        self.assertIn("it is P1 when following the card as written builds, tests or proves the wrong thing", prompt)
+        self.assertIn("against the lead's `threat model` as a reviewer does", prompt)
+
     def test_a_cross_reviewer_without_a_sandbox_is_skipped_while_a_tunnel_is_open(self):
         # an agy reviewer has no sandbox: roster will not start it beside a tunnel, and the main review decides
         self.cross_setup(run={"cross": True})

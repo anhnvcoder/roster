@@ -60,6 +60,10 @@ config, the card format or a command's behaviour; the line here says how to move
   model's user would not give in ordinary use (a hand-built path alias, a crafted malformed file),
   unless the threat model or a plan decision names such inputs.
 
+- An advisor rates a gap a worker would close the obvious way (a loose DoD line, a spare path in
+  `owns`) as P2, P1 only when following the card builds or proves the wrong thing, and rates
+  security and robustness against the plan's threat model as a reviewer does.
+
 - Cross review: a list in `run.json` covers what it names (`plan`, `final`, dev-card levels), so
   `"cross": ["final"]` is one extra review of the whole run; a list used to add the plan and the final
   review as well. The reviewer from the other family than Claude is agy (was Codex); agy's and Codex's
