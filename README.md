@@ -71,7 +71,7 @@ a small model that scores risk) are optional. Without Jev, cards run at tier `mi
 git clone https://github.com/anhnvcoder/roster.git ~/tools/roster
 ln -s ~/tools/roster/bin/roster ~/.local/bin/roster
 roster doctor              # CLIs, logins, keys, whether each provider serves its models, who sits where
-python3 -m unittest        # run in the repository folder
+./scripts/check            # the tests, as CI runs them; run in the repository folder
 ```
 
 ### Update
@@ -282,8 +282,10 @@ flowchart TD
 | `roster.json` | shared configuration |
 | `docs/` | detailed docs |
 | `evals/` | eval sets and results |
-| `tests/` | tests (`python3 -m unittest`) |
-| `.github/workflows/test.yml` | CI runs the tests on Python 3.11 and 3.13 |
+| `tests/` | tests (`./scripts/check`, which runs `python3 -m unittest`) |
+| `scripts/check` | the check CI runs and a push must pass: the tests, one process per test class in parallel |
+| `.githooks/` | git hooks for contributors (`git config core.hooksPath .githooks`): whitespace and Python 3.11 syntax before a commit, `scripts/check` before a push |
+| `.github/workflows/test.yml` | CI runs `scripts/check` on Python 3.11 and 3.13 |
 
 ## License
 

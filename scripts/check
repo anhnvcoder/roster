@@ -1,0 +1,37 @@
+#!/bin/sh
+# The repository's check: what CI runs and what must pass before a push. Each test class runs in
+# its own process, one per CPU, the biggest first. PYTHON picks the interpreter (default python3);
+# arguments run just those tests (`./scripts/check tests.test_review`).
+cd "$(dirname "$0")/.." || exit 1
+py=${PYTHON:-python3}
+# a git hook hands down GIT_DIR and friends; the tests make git repos of their own
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+export PYTHONDONTWRITEBYTECODE=1
+[ $# -gt 0 ] && exec "$py" -m unittest "$@"
+logs=$(mktemp -d) || exit 1
+"$py" - >"$logs/classes" <<'PY' || { rm -rf "$logs"; exit 1; }
+import unittest
+from collections import Counter
+def walk(s):
+    for t in s:
+        yield from walk(t) if isinstance(t, unittest.TestSuite) else [t]
+tests = list(walk(unittest.TestLoader().discover("tests", top_level_dir=".")))
+broken = [t.id() for t in tests if type(t).__name__ in ("_FailedTest", "ModuleImportFailure")]
+if broken:
+    raise SystemExit(f"cannot load: {', '.join(broken)}")
+print("\n".join(c for c, _ in Counter(t.id().rsplit(".", 1)[0] for t in tests).most_common()))
+PY
+export PY="$py" LOGS="$logs"
+xargs -P "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" -I{} sh -c \
+  '"$PY" -m unittest "$1" >"$LOGS/$1.log" 2>&1 || echo "$1" >>"$LOGS/failed"' _ {} <"$logs/classes"
+ran=$(cat "$logs"/*.log | sed -n 's/^Ran \([0-9]*\) tests\{0,1\} in.*/\1/p' | awk '{s+=$1} END {print s+0}')
+if [ -s "$logs/failed" ]; then
+  for c in $(cat "$logs/failed"); do
+    echo "--- $c"
+    grep -E -A12 '^(ERROR|FAIL):' "$logs/$c.log" | head -40
+  done
+  echo "check: failed on $("$py" -V 2>&1) ($ran tests ran); logs in $logs"
+  exit 1
+fi
+rm -rf "$logs"
+echo "check: $ran tests OK on $("$py" -V 2>&1)"
