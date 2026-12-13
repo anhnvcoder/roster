@@ -89,6 +89,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A fallback step to a worker with no sandbox (agy, pi, `sandbox: false`) is skipped while a tunnel is
+  open: only the first seat was checked, so a quota stop could start agy beside the tunnel.
 - A cross reviewer with no sandbox (agy) while a tunnel is open is skipped with a note; it used to stop
   the review command after the main review had run.
 - An agy worker's reply is its last message: agy's `response` joins every message of the session, so

@@ -2581,6 +2581,24 @@ class FallbackTest(RunnerBase):
         self.assertIn("claude/max/opus:high → done · fallback fable→opus (model unavailable)", out)
         self.assertIn("# fallback skipped: claude/company/opus:high · $GW_KEY not set", self.log())
 
+    def test_a_fallback_with_no_sandbox_is_skipped_while_a_tunnel_is_open(self):
+        # 2026-12-13 (an outside review): only the first seat was checked against an open tunnel, so a
+        # quota stop could hand the card to agy, which has no sandbox, beside the tunnel
+        (self.w.project / ".roster.json").write_text(json.dumps({
+            "providers": {"agy": {"api": "agy", "models": {"neon": "gemini-4-neon"}}},
+            "profiles": {"default": {"fallback": {"fable": ["agy/agy/neon", "opus"]}}}}))
+        fake = Path(os.environ["PATH"].split(os.pathsep)[0]) / "agy"
+        fake.write_text(FAKE_AGY)
+        fake.chmod(0o755)
+        ran = Path(self.w.tmp.name) / "agy-argv.json"
+        with mock.patch.dict(os.environ, {"AGY_ARGV": str(ran)}), \
+                mock.patch.object(runner, "listening_tunnels", return_value=["ssh :" + "4" * 5]):
+            code, out, err = self.run_lead("fable=gone,opus=done")
+        self.assertEqual(code, 0, err)
+        self.assertFalse(ran.exists())  # agy never started
+        self.assertIn("# fallback skipped: agy/agy/neon:high · not started: a tunnel is open", self.log())
+        self.assertIn("claude/max/opus:high → done", out)
+
     def test_a_hop_to_another_provider_names_it(self):
         (self.w.project / ".roster.json").write_text(json.dumps({"profiles": {"default": {"fallback": {
             "fable": ["claude/company/opus", "opus"]}}}}))

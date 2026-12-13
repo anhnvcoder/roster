@@ -1457,7 +1457,8 @@ def launch_plan(job: Job, r: Resolved) -> tuple[engines.Command, dict] | str:
     env = engines.child_env(cmd)
     if not shutil.which(cmd.argv[0], path=env.get("PATH")):
         return f"'{cmd.argv[0]}' is not on PATH"
-    return login_problem(r) or (cmd, env)
+    # the same checks as the first seat's (`execute`): a hop must not start where that seat could not
+    return login_problem(r) or tunnel_problem(r) or (cmd, env)
 
 
 def execute(job: Job, fallback: bool = True) -> Outcome:
