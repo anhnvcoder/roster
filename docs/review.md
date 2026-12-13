@@ -126,7 +126,7 @@ Rules for the main session:
     - plan → an advisor from a different family than the lead;
     - judgment / security card → a reviewer from a different family than the card's writer;
     - final review → a reviewer from a different family than the main final reviewer;
-    - "the writer" and "the main final reviewer" are the engine the run ended on: after a fallback
+    - "the writer" and every reviewer already there (main, `--also`) count by the engine their run ended on: after a fallback
       (Claude out of quota, agy took over) the other family is Claude's again, and none is added when
       that engine was the one just cut off;
     - pattern cards do not get one, to save quota.
@@ -146,7 +146,8 @@ Rules for the main session:
 - No cross reviewer runs when the main review did not finish: it adds to the main one, never stands in
   for it, and `roster status` asks for the main final review however the cross one ended.
 - The verdict is the worst of all the reviewers': a cross reviewer asking for changes holds the card or
-  the run as the main one would. The command's exit code does not carry verdicts; read every review card.
+  the run as the main one would. The command's exit code does not carry verdicts; read every review card. `roster status` prints the
+  run's `final verdict`, the worst of the latest final review round.
 - Off by default, apart from the lead's `cross: [final]`: it costs a second review on another plan's quota.
 
 ## End-of-run review

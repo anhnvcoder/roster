@@ -270,6 +270,32 @@ class OpenP2Test(unittest.TestCase):
         self.assertEqual(self.lines(), [])
 
 
+class FinalVerdictTest(unittest.TestCase):
+    def test_the_run_takes_the_worst_verdict_of_its_final_review_round(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r3" / "cards"
+        logs = cards.parent / "logs"
+        logs.mkdir(parents=True)
+        cards.mkdir()
+        write_card(cards / "L-1.md", "L-1", "lead", "done")
+        for name, verdict, start in (("L-1-final-review", "approve", "2026-12-13T10:00:00Z"),
+                                     ("L-1-final-review-agy", "changes-requested", "2026-12-13T10:20:00Z")):
+            (cards / f"{name}.md").write_text(f"---\nid: {name}\nrole: reviewer\nstatus: done\nowns: []\n---\n"
+                                              f"## Result\nVerdict: {verdict}\n")
+            (logs / f"{name}.log").write_text(f"# roster run reviewer x · claude/max/opus:high (profile x) · {start}\n")
+        self.assertEqual(status.final_verdicts(cards), [("L-1", "changes-requested", [
+            "L-1-final-review approve", "L-1-final-review-agy changes-requested"])])
+        # a later round run with --no-cross: the cross card of the round before is not in it
+        (logs / "L-1-final-review.log").write_text("# roster run reviewer x · claude/max/opus:high (profile x) · "
+                                                   "2026-12-13T11:00:00Z\n")
+        self.assertEqual(status.final_verdicts(cards), [("L-1", "approve", ["L-1-final-review approve"])])
+        out = []
+        status.status(config.Config({}, root, None), "r3", out.append)
+        self.assertIn("final verdict of L-1: approve", out)
+
+
 class FinalReviewReminderTest(unittest.TestCase):
     def test_a_finished_run_without_its_final_review_says_so(self):
         tmp = tempfile.TemporaryDirectory()

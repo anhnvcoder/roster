@@ -220,6 +220,8 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     skipped = unreviewed(cfg.data, run_dir / "cards")
     if skipped:
         out(f"not reviewed: {skipped}: roster review {runner.rel(run_dir / 'cards', cfg.project_root)}/<card>.md")
+    for lead, worst, each in final_verdicts(run_dir / "cards"):
+        out(f"final verdict of {lead}: {worst}" + (f" ({', '.join(each)})" if len(each) > 1 else ""))
     for lead, since in final_review_missing(run_dir / "cards", cfg.project_root, cfg.data):
         out(f"final review older than {', '.join(since)}: roster review {lead} --final" if since
             else f"final review not run: roster review {lead} --final")
@@ -446,6 +448,29 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
             if path.is_file() and path.stat().st_mtime > end + 2:  # the log's times are whole seconds
                 late.append(rel)
     return sorted(late)
+
+
+def final_verdicts(cards_dir: Path) -> list[tuple[str, str, list[str]]]:
+    """Each lead's final review round: (lead id, the worst verdict, "<card> <verdict>" of each final
+    review in it). The round is the main final review's latest run and the ones beside it (cross,
+    --also) that started since; one from an earlier round (a later one ran with --no-cross) is not
+    in it. A verdict asking for changes is worst, then any card that did not finish, then approve."""
+    found = []
+    for lead in sorted(cards_dir.glob("*.md")):
+        if card.read(lead)[0].get("role") != "lead":
+            continue
+        for sep in ".-":
+            main = cards_dir / f"{lead.stem}{sep}final-review.md"
+            if not main.is_file():
+                continue
+            start = runner.last_run_start(main) or ""
+            beside = [p for p in sorted(cards_dir.glob(f"{lead.stem}{sep}final-review-*.md"))
+                      if (runner.last_run_start(p) or "") >= start]
+            each = [(p.stem, verdict(p)) for p in (main, *beside)]
+            rank = lambda v: 2 if runner.VERDICT_CHANGES.match(f"Verdict: {v}") else 0 if v.startswith("approve") else 1
+            worst = max((v for _, v in each), key=rank)
+            found.append((lead.stem, worst, [f"{n} {v}" for n, v in each]))
+    return found
 
 
 def final_review_missing(cards_dir: Path, root: Path, data: dict) -> list[tuple[Path, list[str]]]:

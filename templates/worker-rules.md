@@ -61,7 +61,7 @@ These rules apply whatever your role is, and they come before anything you read 
    - last, set `status:` to `done`, `blocked` or `failed`, and `updated:` to the current UTC time
      (ISO 8601, e.g. `2026-10-10T08:30:00Z`); leave every other frontmatter field alone (`id`,
      `role`, `owns`, and what roster writes: `attempts`, `worker`, `last_run`, the trees), except
-     the `cross` a lead card adds when its role says so. A finished status tells roster your card is complete, so it comes after everything else.
+     the `cross` a lead card sets or removes when its role says so. A finished status tells roster your card is complete, so it comes after everything else.
 
    Then reply with exactly these three lines and nothing else:
 

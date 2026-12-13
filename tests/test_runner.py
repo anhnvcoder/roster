@@ -2339,6 +2339,11 @@ class SharedReadTest(unittest.TestCase):
         self.assertFalse(self.named([("Bash", other, None)]))
         hyphen = "python3 - <<'END-PY'\np='plans/qa.html'\ns=open(p).read()\nopen(p,'w').write(s)\nEND-PY"
         self.assertTrue(self.named([("Bash", hyphen, None)]))
+        for quoted in ('"END-PY"', "END_PY"):  # double quotes, or none
+            script = f"python3 - <<{quoted}\np='plans/qa.html'\ns=open(p).read()\nopen(p,'w').write(s)\n{quoted.strip(chr(34))}"
+            self.assertTrue(self.named([("Bash", script, None)]), quoted)
+            self.assertFalse(self.named([("Bash", script.replace("open(p,'w').write(s)", "print(len(s)>0)"), None)]),
+                             quoted)
 
     def test_what_a_codex_worker_printed_is_not_what_it_ran(self):
         log = "\n".join(json.dumps({"type": t, "item": {"id": "i", "type": "command_execution",

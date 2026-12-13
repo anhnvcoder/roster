@@ -26,6 +26,12 @@ if "login" in sys.argv:
     print("Logged in using ChatGPT")
     sys.exit(0)
 card = Path(re.search(r"Card: (\S+)", sys.stdin.read()).group(1))
+if os.environ.get("FAKE_CODEX") == "blocked":  # stops on a question of its own: a real outcome
+    card.write_text(re.sub(r"^status: .*$", "status: blocked", card.read_text(), count=1, flags=re.M)
+                    .replace("## Blockers / Questions\n", "## Blockers / Questions\n- Can't run the integration tests offline\n"))
+    Path(sys.argv[sys.argv.index("-o") + 1]).write_text("STATUS: blocked — needs a test DB\nFILES: none\nOPEN: none")
+    print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 10, "output_tokens": 5}}))
+    sys.exit(0)
 if os.environ.get("FAKE_CODEX") == "quota":
     if os.environ.get("FAKE_CODEX_CUT"):  # a write that cut its card's Result before the stop
         card.write_text(card.read_text().replace("## Result\n", ""))
@@ -363,6 +369,13 @@ class ReviewCommandTest(RunnerBase):
         scope = fresh.split("Paths under review:", 1)[1].split("##", 1)[0]
         self.assertIn("`src/`", scope)
         self.assertNotIn(evidence, scope)
+        # a card written before that left it in: the next round's refresh takes it out
+        old = path.read_text().replace("Paths under review:\n- `src/`\n", f"Paths under review:\n- `src/`\n- `{evidence}`\n")
+        path.write_text(old)
+        refreshed = review.review_card(dev, card.read(dev)[0], spec_first=True).read_text()
+        scope = refreshed.split("Paths under review:", 1)[1].split("##", 1)[0]
+        self.assertIn("`src/`", scope)
+        self.assertNotIn(evidence, scope)
         path.unlink()
         meta, body = card.read(review.review_card(dev, card.read(dev)[0], spec_first=True))
         later = read.index('only once "## Own pass" is written')
@@ -529,7 +542,7 @@ class ReviewCommandTest(RunnerBase):
         (self.card.parent.parent / "run.json").unlink()
         _, out, _ = self.roster("review", str(self.card), "--final", "--profile", "default")
         self.assertNotIn("cross review", out)
-        self.assertRegex(runner.compose_prompt("lead"), r"except\s+the `cross` a lead card adds")  # rules agree
+        self.assertRegex(runner.compose_prompt("lead"), r"except\s+the `cross` a lead card sets or removes")  # rules agree
 
     def test_a_cross_reviewer_without_a_sandbox_is_skipped_while_a_tunnel_is_open(self):
         # an agy reviewer has no sandbox: roster will not start it beside a tunnel, and the main review decides
@@ -564,6 +577,29 @@ class ReviewCommandTest(RunnerBase):
         self.assertNotEqual(code, 0)
         self.assertNotIn("the main review decides", out)
         self.assertEqual(card.read(self.card.with_name("T-1.review-cx.md"))[0]["status"], "failed")
+
+    def test_a_blocked_cross_reviewer_stays_blocked_and_fails_the_command(self):
+        # (an outside review) a reviewer blocked on "can't run the integration tests offline" was
+        # turned failed and skipped as if its engine had stopped
+        self.cross_setup(run={"cross": True})
+        with mock.patch.dict(os.environ, {"FAKE_CODEX": "blocked"}):
+            code, out, _ = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("the main review decides", out)
+        self.assertEqual(card.read(self.card.with_name("T-1.review-cx.md"))[0]["status"], "blocked")
+
+    def test_a_reviewer_a_fallback_moved_to_the_other_family_counts_as_that_family(self):
+        # the main reviewer fell back from claude to codex: codex reads the card already, none is added
+        self.cross_setup(run={"cross": True})
+        real = review.worked_by
+        moved = lambda root, path, cid, roles=("dev", "tester"): (
+            ("codex", {"claude"}) if path.name == "T-1.review.md" else real(root, path, cid, roles))
+        with mock.patch.object(review, "worked_by", moved):
+            code, out, err = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("cross review", out)
+        _, out, _ = self.roster("review", str(self.card), "--level", "judgment")  # no fallback: added
+        self.assertIn("(cross review: cx)", out)
 
     def test_no_cross_final_review_runs_when_the_main_one_did_not_finish(self):
         self.cross_setup(run={"cross": True})

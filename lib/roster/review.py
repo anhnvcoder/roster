@@ -413,6 +413,15 @@ def _spec_first_read(dev_path: Path, meta: dict) -> str:
             f"  claims) and its evidence folder `{runner.evidence_dir(dev_path)}/`")
 
 
+def _scope(dev_path: Path, owns: list, spec_first: bool) -> str:
+    """The paths a review card puts under review. A spec-first one leaves out the dev's evidence
+    folder: it is what the dev claims, read after the own pass, not a path to diff."""
+    if spec_first:
+        evidence = str(runner.rel(runner.evidence_dir(dev_path), dev_path.resolve().parents[4])).rstrip("/")
+        owns = [o for o in owns if str(o).rstrip("/") != evidence and not str(o).startswith(evidence + "/")]
+    return "\n".join(f"- `{o}`" for o in owns) or "- (the dev card owns no paths)"
+
+
 def review_card(dev_path: Path, meta: dict, reviewer: str = "", spec_first: bool = False) -> Path:
     """Write (or refresh) the card of one reviewer for a dev card (`reviewer` names an extra one)
     and return its path. With `spec_first` the card puts the dev's Result and evidence after the
@@ -432,15 +441,16 @@ def review_card(dev_path: Path, meta: dict, reviewer: str = "", spec_first: bool
             card.set_fields(path, {"previous_tree": last, "reviewed_tree": meta["head_tree"]})
         elif meta.get("head_tree"):
             card.set_fields(path, {"reviewed_tree": meta["head_tree"]})
-        if card.read(path)[0].get("review_order") == "spec-first":  # this round's spec, diff and own pass
+        if card.read(path)[0].get("review_order") == "spec-first":  # this round's scope, spec, diff and own pass
+            text = path.read_text(encoding="utf-8")
+            path.write_text(re.sub(r"(?m)^(Paths under review:\n)(?:- .*\n)+",
+                                   lambda m: m.group(1) + _scope(dev_path, owns, True) + "\n", text, count=1),
+                            encoding="utf-8")
             card.set_section(path, "## Read first", _spec_first_read(dev_path, meta))
             card.set_section(path, "## Spec", _spec_of(dev_path))
             card.set_section(path, OWN_PASS, OWN_PASS_PLACEHOLDER)
         return path
-    if spec_first:  # the dev's evidence is its claims, read after the own pass: not a path to diff
-        evidence = str(runner.rel(runner.evidence_dir(dev_path), dev_path.resolve().parents[4])).rstrip("/")
-        owns = [o for o in owns if str(o).rstrip("/") != evidence and not str(o).startswith(evidence + "/")]
-    scope = "\n".join(f"- `{o}`" for o in owns) or "- (the dev card owns no paths)"
+    scope = _scope(dev_path, owns, spec_first)
     outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
                "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above"
                ) if card.section(card.read(dev_path)[1], runner.OUTSIDE) else ""
@@ -550,7 +560,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         main, main_card = config.resolve(cfg.data, "reviewer", override, _tags(meta), seat(cfg)).engine, target("")
         ran, cut = worked_by(cfg.project_root, main_card, str(card.read(main_card)[0].get("id") or main_card.stem),
                              ("reviewer",)) if main_card.is_file() else (None, set())
-        return _then_cross(cfg, meta, "reviewer", seat, workers[1:], ran or main, write, target,
+        return _then_cross(cfg, meta, "reviewer", seat, workers, ran or main, write, target,
                            "final review", code, dry_run, out, cut)
     if final:
         raise ConfigError("--final reviews the whole run; it takes the run's lead card")
@@ -663,7 +673,14 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
     if code:
         out(f"# no cross review: the main {why} did not finish")
         return code
-    extra, note = _cross_reviewer(cfg, meta, role, seat_of, workers, against, cut)
+    # who reviewed already, by the engine each one ended on (a fallback may have moved it)
+    engines = set()
+    for name, c, o, s in workers:
+        done = target(name)
+        ran = worked_by(cfg.project_root, done, str(card.read(done)[0].get("id") or done.stem),
+                        ("reviewer", "advisor"))[0] if done.is_file() else None
+        engines.add(ran or config.resolve(c.data, role, o, _tags(meta), s).engine)
+    extra, note = _cross_reviewer(cfg, meta, role, seat_of, engines, against, cut)
     if note:
         out(f"# {note}")
     if extra is None:
@@ -684,7 +701,7 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
     return max(code, cross_code)
 
 
-def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, workers, against: str | None,
+def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, engines: set[str], against: str | None,
                     cut: set[str] = frozenset()):
     """The profile, config and seat of a reviewer from the other family than `against`
     (`review.cross.profiles`): each family reviews the other's work harder than its own. None when
@@ -694,7 +711,6 @@ def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, workers, agains
     name = (config.section(cfg.data, "review").get("cross", {}).get("profiles") or {}).get(against or "")
     if not name:
         return None, ""
-    engines = {config.resolve(c.data, role, o, _tags(meta), s).engine for _, c, o, s in workers}
     if engines - {against}:  # a reviewer of another family is there already
         return None, ""
     extra = Config(config.deep_merge(cfg.data, {"profile": name}), cfg.project_root, cfg.project_file)
