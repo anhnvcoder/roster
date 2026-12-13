@@ -108,6 +108,9 @@ config, the card format or a command's behaviour; the line here says how to move
 - A cross reviewer is skipped as cut off only when its engine stopped (its card left `doing`): one a
   guard failed is an error of the command, not a quota note. None runs when the main review did not
   finish, and `roster status` asks for the main final review even when a cross one is done.
+- A run that asks for a cross final review (the lead's `cross: [final]`, or `final` in `run.json`'s
+  `cross`) gets its final review however small: one card, a small plan or a small lite run.
+- `roster review --final` ends with the round's `final verdict`, the worst of its final reviews.
 - A reviewer that a fallback moved onto the other family (main or `--also`) counts as that family: no
   cross reviewer is added beside it.
 - `roster status` prints each run's `final verdict`: the worst of its latest final review round (main and

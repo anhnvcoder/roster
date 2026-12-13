@@ -114,14 +114,15 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    small nearly every time, so chasing P2s never ends.
 7. **Final review.** Every run with a lead card gets one, except a run of one card or a small
    plan (at most two pattern cards): their own reviews read all of it. A lite run of three dev
-   cards or fewer needs none either. Once every card that changes code is
+   cards or fewer needs none either, unless the lead wrote `cross: [final]` (or `run.json` asks for a
+   cross final review): then it gets one however small. Once every card that changes code is
    approved (before the plan's final check card, if it has one), run `roster review <lead card>
    --final`: a reviewer on the `final` seat reads the run's whole change for what falls between
    the cards (contracts between parts, code that departs from the decisions, flows that cross
    cards, work no card owned) and writes `<lead id>.final-review.md`; a cross reviewer, when the run
    has one, writes `<lead id>.final-review-<profile>.md` beside it. Read every final review of the
-   round: the run's verdict is the worst of them (`roster status` prints it as `final verdict of
-   <lead>`), and the findings of each count (the command exits 0 whatever they say). Each forms its own view before
+   round: the run's verdict is the worst of them (the command and `roster status` print it as
+   `final verdict of <lead>`), and the findings of each count (the command exits 0 whatever they say). Each forms its own view before
    reading the cards' reviews, then reads them only to check each fix was made everywhere it
    applies and that each finding left unfixed has its true severity; drop what those reviews
    already reported before you act on it, unless it now names a higher severity. Its P0/P1 findings are

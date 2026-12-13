@@ -17,7 +17,7 @@ import json
 
 from . import active, card, config, events, quota, runner
 from .config import Config, ConfigError
-from .review import unreviewed
+from .review import asks_cross_final, unreviewed
 
 HEADER = re.compile(r"^# roster run \S+ \S+ · (\S+) \(profile [^)]*\) · (\S+)$")
 HOP = re.compile(r"^# fallback: \S+ → (\S+) · reason:")
@@ -478,7 +478,8 @@ def final_review_missing(cards_dir: Path, root: Path, data: dict) -> list[tuple[
     a dev card outside the follow-up round finished after the last one (a run that merges in
     parts reviews each part): each with those cards, empty when none ran. A run of one card, or a
     small plan (`runner.small_plan`), needs none: nothing falls between its cards that their own
-    reviews did not read; nor does a lite run of `runner.LITE_SMALL_RUN` dev cards or fewer."""
+    reviews did not read; nor does a lite run of `runner.LITE_SMALL_RUN` dev cards or fewer. A run
+    that asks for a cross final review (`review.asks_cross_final`) needs it however small."""
     cards = {p: card.read(p) for p in sorted(cards_dir.glob("*.md"))}
     metas = {p: m for p, (m, _) in cards.items() if m.get("role") not in runner.REVIEW_ROLES}
     planned = [p for p, m in metas.items() if m.get("role") in runner.PLANNED_ROLES]
@@ -486,13 +487,13 @@ def final_review_missing(cards_dir: Path, root: Path, data: dict) -> list[tuple[
         return []
     # a run that left its cards' reviews to the final one needs it however small
     left = runner.run_setting(planned[0], "card_reviews") in ("security", "none")
-    if not left and (len(planned) == 1 or runner.small_plan([runner.needs_judgment(*cards[p]) for p in planned])):
-        return []
     devs = [p for p in planned if metas[p].get("role") == "dev"]
-    if not left and len(devs) <= runner.LITE_SMALL_RUN and runner.lite(data, planned[0]):
-        return []
+    small = not left and (len(planned) == 1 or runner.small_plan([runner.needs_judgment(*cards[p]) for p in planned])
+                          or (len(devs) <= runner.LITE_SMALL_RUN and runner.lite(data, planned[0])))
     missing = []
     for lead in (p for p, m in metas.items() if m.get("role") == "lead"):
+        if small and not asks_cross_final(Config(data, root, None), lead, metas[lead]):
+            continue
         # the main final review only: one beside it (cross, --also) does not stand in for it
         finals = [(r, card.read(r)[0]) for sep in ".-" for r in [cards_dir / f"{lead.stem}{sep}final-review.md"]
                   if r.is_file()]

@@ -296,6 +296,30 @@ class FinalVerdictTest(unittest.TestCase):
         self.assertIn("final verdict of L-1: approve", out)
 
 
+class CrossFinalSmallRunTest(unittest.TestCase):
+    def test_a_small_run_whose_lead_asks_for_a_cross_final_review_needs_its_final_review(self):
+        # (an outside review) a lead that rated a failure as lost data wrote cross: [final], yet a run
+        # of one card needed no final review, so the second family never read it
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r4" / "cards"
+        cards.mkdir(parents=True)
+        write_card(cards / "L-1.md", "L-1", "lead", "done")
+        write_card(cards / "D-1.md", "D-1", "dev", "done")
+        missing = lambda: status.final_review_missing(cards, root, {})
+        self.assertEqual(missing(), [])  # one card: its own review read all of it
+        (cards / "L-1.md").write_text((cards / "L-1.md").read_text().replace("role: lead", "role: lead\ncross: [final]"))
+        self.assertEqual(missing(), [(Path(".roster/runs/r4/cards/L-1.md"), [])])
+        (cards.parent / "run.json").write_text(json.dumps({"review": "codex-sub"}))  # the user picked the reviewer
+        self.assertEqual(missing(), [])
+        (cards.parent / "run.json").write_text(json.dumps({"cross": False}))
+        self.assertEqual(missing(), [])
+        (cards.parent / "run.json").write_text(json.dumps({"cross": ["final"]}))  # asked in run.json
+        (cards / "L-1.md").write_text((cards / "L-1.md").read_text().replace("cross: [final]\n", ""))
+        self.assertEqual(missing(), [(Path(".roster/runs/r4/cards/L-1.md"), [])])
+
+
 class FinalReviewReminderTest(unittest.TestCase):
     def test_a_finished_run_without_its_final_review_says_so(self):
         tmp = tempfile.TemporaryDirectory()

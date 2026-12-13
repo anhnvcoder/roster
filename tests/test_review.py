@@ -509,6 +509,7 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertIn("T-1.final-review reviewer claude/max/opus:max → done", out)
         self.assertIn("T-1.final-review-cx reviewer codex/company-codex/sol:high → done", out)
+        self.assertIn("final verdict of T-1: approve (T-1.final-review approve, T-1.final-review-cx approve)", out)
         (self.card.parent.parent / "run.json").unlink()  # not asked for: the main reviewer alone
         _, out, _ = self.roster("review", str(self.card), "--final")
         self.assertNotIn("cross review", out)

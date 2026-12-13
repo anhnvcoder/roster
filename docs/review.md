@@ -182,8 +182,9 @@ work no card holds.
   cards finished last time and keeps the old conclusions. A small fix by the main session (`roster
   fixed`) after the final review does not need a new final review; the final check card reads it.
 - A run of one card, or a small plan (at most 2 pattern cards), needs no final review, nor does a lite run of
-  3 dev cards or fewer ([lite](lite.md#lite-runs)), unless `card_reviews` is on. `roster status` reminds you
-  when the run is done without one. `--also` works here too (the final reviewers run side by side).
+  3 dev cards or fewer ([lite](lite.md#lite-runs)), unless `card_reviews` is on or the run asks for a cross
+  final review (the lead's `cross: [final]`, or `final` in `run.json`'s `cross`). `roster status` reminds you
+  when the run is done without one, and `roster review --final` ends with the round's `final verdict`. `--also` works here too (the final reviewers run side by side).
 
 ## Short on time or quota
 

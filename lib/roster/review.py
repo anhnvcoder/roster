@@ -553,15 +553,16 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         write, target = (lambda name: final_card(dev_path, meta, name)), _target(dev_path, "final-review")
         code = _side_by_side(workers, "reviewer", write, target, "every card of the run", "final review",
                              dry_run, out)
-        if not cross or "final" not in _cross_levels(cfg, dev_path, None if picked else meta):
-            return code
+        if not cross or not asks_cross_final(cfg, dev_path, meta, picked):
+            return _verdict_line(dev_path, code, dry_run, out)
         # the run's code may come from both families: the other one than the family the main final
         # review ended on (a fallback may have moved it), and not one cut off there just now
         main, main_card = config.resolve(cfg.data, "reviewer", override, _tags(meta), seat(cfg)).engine, target("")
         ran, cut = worked_by(cfg.project_root, main_card, str(card.read(main_card)[0].get("id") or main_card.stem),
                              ("reviewer",)) if main_card.is_file() else (None, set())
-        return _then_cross(cfg, meta, "reviewer", seat, workers, ran or main, write, target,
+        code = _then_cross(cfg, meta, "reviewer", seat, workers, ran or main, write, target,
                            "final review", code, dry_run, out, cut)
+        return _verdict_line(dev_path, code, dry_run, out)
     if final:
         raise ConfigError("--final reviews the whole run; it takes the run's lead card")
     if meta.get("role") == "lead":
@@ -625,6 +626,17 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     return _then_cross(cfg, meta, "reviewer", seat, workers, writer, write, target, why, code, dry_run, out, cut)
 
 
+def _verdict_line(lead_path: Path, code: int, dry_run: bool, out) -> int:
+    """After a final review: the round's worst verdict, as `roster status` prints it (the exit code
+    says the reviewers finished, not what they found)."""
+    if not dry_run:
+        from .status import final_verdicts  # status reads this module: imported here, not above
+        for lead, worst, each in final_verdicts(lead_path.parent):
+            if lead == lead_path.stem:
+                out(f"final verdict of {lead}: {worst}" + (f" ({', '.join(each)})" if len(each) > 1 else ""))
+    return code
+
+
 # why a cross reviewer may end without a verdict that says nothing about the change
 CROSS_UNAVAILABLE = runner.ENGINE_STOPS
 
@@ -644,6 +656,15 @@ def _cross_levels(cfg: Config, card_path: Path, lead: dict | None = None) -> lis
     if not wanted:
         return []
     return ["plan", "final", *(config.section(cfg.data, "review").get("cross", {}).get("levels") or [])]
+
+
+def asks_cross_final(cfg: Config, lead_path: Path, lead: dict, picked: bool = False) -> bool:
+    """Whether a run's final review gets a cross reviewer (`_cross_levels`): the lead's `cross:
+    [final]` gives way to a reviewer the user picked (`picked`: --profile; `review` in run.json).
+    Such a run gets its final review however small: the lead judged a failure to cost lost, leaked
+    or misplaced data, or the user asked for the second family."""
+    picked = picked or bool(runner.run_setting(lead_path, "review"))
+    return "final" in _cross_levels(cfg, lead_path, None if picked else lead)
 
 
 def worked_by(root: Path, card_path: Path, card_id: str, roles=("dev", "tester")) -> tuple[str | None, set[str]]:
