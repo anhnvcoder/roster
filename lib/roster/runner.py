@@ -1267,7 +1267,7 @@ FINISHED = ("done", "blocked", "failed")
 KEPT_HEADINGS = ("## Goal", "## Definition of Done", "## Result")
 # the sections a worker writes, and those roster writes around a run: never put back from the card
 # as the run began
-WORKER_SECTIONS = ("## Result", "## Blockers / Questions")
+WORKER_SECTIONS = ("## Result", "## Blockers / Questions", "## Own pass")
 ROSTER_SECTIONS = ("## Over the project's limits", "## Upstream changes", "## Previous review")
 # A worker still running this long after its card is finished (and unchanged) is held open by
 # something it started, such as a command waiting on input or a background job: it is stopped.
@@ -1523,6 +1523,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     kept = card.headings(as_begun, KEPT_HEADINGS)
     repos = git_repos(root, owns)
     before, head_before = snapshot(root, repos), heads_of(repos)
+    roster_before = roster_listing(root)  # git ignores `.roster/`: what is deleted there is seen from this
     # a planned card's own change, kept apart from what earlier cards left in the same paths
     own_repos = owned_repos(root, owns)  # taken now: one may be gone by the end
     tree_repos = own_repos if job.role in PLANNED_ROLES else []
@@ -1636,10 +1637,13 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                                         "from this card; restore the card's sections from the log or "
                                         "git, then run it again")
         status = "failed"
-    # what the cards running alongside changed under their own owns is theirs, not this card's
+    # what the cards running alongside changed under their own owns is theirs, not this card's,
+    # unless this worker's own tool calls wrote it (below)
     others = active.alongside(root, entry, wall_start, time.time())
     outside = changed_outside(before, after, owns + [o for e in others for o in e["owns"]], str(card_rel), root,
                               since=wall_start)
+    in_theirs = sorted(set(changed_outside(before, after, owns, str(card_rel), root, since=wall_start) or [])
+                       - set(outside or []))
     # in a folder of repositories other tickets and sessions work beside the card: what changed
     # in a repository it owns no path in is its doing only when what it asked its tools names it
     engines_used = {r.engine, job.resolved.engine} | {b.engine for _, b, _ in hops}
@@ -1684,6 +1688,24 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     unnamed = [p for p in outside or [] if job.role in REVIEW_ROLES and not by_worker(root, p, repos, [], asked)]
     if unnamed:
         outside = [p for p in outside if p not in unnamed]
+    # a path a card alongside owns that this worker's own calls wrote is a change outside its owns
+    # too; read from an engine's parsed stream only, where a call is told apart from its output
+    crossed = [p for p in in_theirs if parsed and by_worker(root, p, repos, [], asked)]
+    if crossed:
+        outside = sorted({*(outside or []), *crossed})
+    # the owns check cannot see `.roster/` (git ignores it): what this worker wrote there is read
+    # from its own calls, and only its card, its evidence folder and its owns are its to write
+    under_roster = roster_writes(root, job.card_path, job.role, owns, asked, wall_start, roster_before) if parsed else []
+    # a file deleted there that no call of this worker names (or a log that cannot tell) is noted,
+    # not failed: a card alongside or the main session may have removed it
+    roster_gone = sorted(p for p in roster_before - roster_listing(root)
+                         if f"{p} (deleted)" not in under_roster
+                         and not any(owned(p, a) for a in roster_allowed(root, job.card_path, job.role, owns)))
+    if under_roster:
+        card.add_blocker(job.card_path, "roster: wrote under .roster/ outside its card"
+                                        + (", its evidence folder and its owns" if job.role in PLANNED_ROLES else "")
+                                        + f": {', '.join(under_roster)}")
+        status = "failed"
     with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
@@ -1693,6 +1715,13 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         owns_note = f"OUTSIDE owns{with_others}: {', '.join(outside)}"
     else:
         owns_note = f"owns ok{with_others}"
+    if crossed:
+        owns_note += f" · written by this worker in what a card alongside owns: {', '.join(crossed)}"
+    if under_roster:
+        owns_note += f" · WROTE UNDER .roster/: {few(under_roster)}"
+    if roster_gone:
+        owns_note += (f" · deleted under .roster/ during the run, "
+                      f"{'not named by this worker' if parsed else 'its log cannot tell by whom'}: {few(roster_gone)}")
     if claimed:
         owns_note += (" · changed by a card alongside, not by this worker: "
                       + ", ".join(f"{p} ({Path(e['card']).stem})" for p, e in claimed.items()))
@@ -1786,7 +1815,10 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                       seconds=round(seconds), cost=output.cost_usd, tokens=output.tokens, owns=owns_note,
                       reply=reply, fallbacks=len(hops), **({"quota": used} if used else {}),
                       **({"why": blocked_why(output.reply, job.card_path)} if status == "blocked" else {}),
-                      **(events.review_of(job.card_path) if job.role in events.REVIEWING else {}))
+                      **(finding_origins(root, job.card_path, events.review_of(job.card_path))
+                         if job.role in events.REVIEWING else {}),
+                      **(review_reading(root, job.card_path, job.meta, tool_inputs(segment) + codex_calls(segment)
+                                        + agy_calls(segment)) if job.role == "reviewer" and parsed else {}))
     return Outcome(job, r, status, proc.returncode, reply, owns_note, seconds, output, hops, stopped, used)
 
 
@@ -1976,6 +2008,83 @@ def tree_pairs(value: str) -> dict[str, str]:
     return dict(p.split("=", 1) if "=" in p else (".", p) for p in value.split())
 
 
+def changed_lines(root: Path, old: str, new: str, path: str) -> list[tuple[int, int]] | None:
+    """The lines of `path` (relative to `root`) that differ between two of `trees_of`'s values, as
+    (first, last) ranges on the new side; None when the trees cannot say (another repository, git
+    cannot diff them)."""
+    workspace = _toplevel(root) is None
+    before, after = tree_pairs(old), tree_pairs(new)
+    for repo, tree in after.items():
+        prefix = "" if repo == "." or not workspace else repo.rstrip("/") + "/"
+        if not path.startswith(prefix) or repo not in before:
+            continue
+        if before[repo] == tree:
+            return []
+        proc = subprocess.run(["git", "diff", "-U0", "--no-color", before[repo], tree, "--", path[len(prefix):]],
+                              cwd=root / repo if workspace else root, capture_output=True, text=True)
+        if proc.returncode != 0:
+            return None
+        return [(int(a), int(a) + (int(n) if n else 1) - 1)
+                for a, n in re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", proc.stdout, re.M)]
+    return None
+
+
+def review_reading(root: Path, review_path: Path, meta: dict,
+                   asked: list[tuple[str, str, float | None]]) -> dict:
+    """How a review read the dev's claims, for the spec-first trial: `review_order` (`spec-first`,
+    else `default`) and `result_first`. By default the review card gives the spec only inside the
+    dev card, so any call that names it saw the Result; in a spec-first review, whether a call named
+    the dev card or its evidence folder before the first call that wrote the review card (its own
+    pass), plus `own_pass`, whether that section holds anything. `result_first` is left out when no
+    call names the dev card or its evidence."""
+    out = {"review_order": meta.get("review_order") or "default"}
+    first = re.search(r"`([^`]+\.md)`", card.section(review_path.read_text(encoding="utf-8"), "## Read first"))
+    if not first:
+        return out
+    dev = root / first.group(1)  # the review card names its dev card, as written
+    names = {str(dev), str(rel(dev, root))}
+    if out["review_order"] != "spec-first":
+        if any(any(n in text for n in names) for _, text, _ in asked):
+            out["result_first"] = True
+        return out
+    evidence = evidence_dir(dev)
+    names |= {str(evidence), str(rel(evidence, root))}
+    own = {str(review_path), str(rel(review_path, root))}
+    opened = wrote = None
+    for i, (tool, text, _) in enumerate(asked):
+        if opened is None and any(n in text for n in names):
+            opened = i
+        if wrote is None and any(n in text for n in own) and not _only_reads(tool, text, own):
+            wrote = i
+    if opened is not None:
+        out["result_first"] = wrote is None or opened <= wrote
+    written = card.section(review_path.read_text(encoding="utf-8"), "## Own pass")
+    out["own_pass"] = bool(re.sub(r"<!--.*?-->", "", written, flags=re.S).strip())
+    return out
+
+
+def finding_origins(root: Path, review_path: Path, found: dict) -> dict:
+    """A later round's findings told apart: `fix` when its line changed since the round before
+    (the fix brought it, or moved it), `missed` when it did not (it was there to be found then);
+    counted as `from_fix` and `missed_earlier`. A first round, or a finding with no line, is left
+    as it is."""
+    meta = card.read(review_path)[0]
+    old, new = meta.get("previous_tree"), meta.get("reviewed_tree")
+    if not (old and new and found.get("findings")):
+        return found
+    counts = {"fix": 0, "missed": 0}
+    for item in found["findings"]:
+        if "line" not in item:
+            continue
+        ranges = changed_lines(root, str(old), str(new), item["path"])
+        if ranges is None:
+            continue
+        item["origin"] = "fix" if any(a - 3 <= item["line"] <= b + 3 for a, b in ranges) else "missed"
+        counts[item["origin"]] += 1
+    return {**found, **({"from_fix": counts["fix"]} if counts["fix"] else {}),
+            **({"missed_earlier": counts["missed"]} if counts["missed"] else {})}
+
+
 def tree_changes(root: Path, old: str, new: str) -> list[str]:
     """The files that differ between two of `trees_of`'s values, relative to `root`."""
     if not old or not new or old == new:
@@ -2097,6 +2206,77 @@ def changed_outside(before: dict | None, after: dict | None, owns: list[str],
     return sorted(p for p in changed
                   if p != card_rel and not p.startswith(".roster/") and not _agent_file(p)
                   and not any(owned(p, o) for o in owns))
+
+
+def roster_listing(root: Path) -> set[str]:
+    """The files under `.roster/runs/` (roster's own logs and prompts left out), by project path:
+    taken before a worker starts, it shows what was deleted or moved during its run."""
+    found = set()
+    for folder, dirs, files in os.walk(root / ".roster" / "runs"):
+        dirs[:] = [d for d in dirs if d not in ("logs", "prompts")]
+        found.update(str(rel(Path(folder) / name, root)) for name in files)
+    return found
+
+
+def roster_allowed(root: Path, card_path: Path, role: str, owns: list[str]) -> list[str]:
+    """What a worker may write under `.roster/runs/`: every worker its card; a dev or tester also
+    its run's `evidence/<card id>/` (given without the lead listing it) and what its owns lists
+    there; the lead the cards of its run."""
+    allowed = [str(rel(card_path, root))]
+    if role in PLANNED_ROLES:
+        allowed += [f"{rel(evidence_dir(card_path), root)}/", *owns]
+    if role == "lead":
+        allowed.append(f"{rel(card_path.parent, root)}/")
+    return allowed
+
+
+def roster_writes(root: Path, card_path: Path, role: str, owns: list[str],
+                  asked: list[tuple[str, str, float | None]], since: float,
+                  before: set[str] | None = None) -> list[str]:
+    """Files under `.roster/runs/` the worker's own calls wrote, deleted or moved and its role may
+    not (`roster_allowed`): a file written since `since`, one at a path that was not there when it
+    started (`before`; a move keeps the old time), and one gone since then, given as `<path>
+    (deleted)`. roster's own logs and prompts are left out, and a change another card or the main
+    session made is not this worker's unless its calls name the file (or, for a file deleted or
+    moved, a folder it lies in)."""
+    allowed = roster_allowed(root, card_path, role, owns)
+    found = []
+    for folder, dirs, files in os.walk(root / ".roster" / "runs"):
+        dirs[:] = [d for d in dirs if d not in ("logs", "prompts")]
+        for name in files:
+            path = Path(folder) / name
+            try:
+                written = path.lstat().st_mtime >= since
+            except OSError:
+                continue
+            where = str(rel(path, root))
+            moved_in = before is not None and where not in before
+            if not (written or moved_in) or any(owned(where, a) for a in allowed):
+                continue
+            if (written and by_worker(root, where, [], [], asked)) or (moved_in and _names_tree(root, where, asked)):
+                found.append(where)
+    if before is not None:
+        gone = before - roster_listing(root)
+        found += [f"{where} (deleted)" for where in sorted(gone)
+                  if not any(owned(where, a) for a in allowed) and _names_tree(root, where, asked)]
+    return sorted(found)
+
+
+def _names_tree(root: Path, where: str, asked: list[tuple[str, str, float | None]]) -> bool:
+    """Whether a call that does more than read names `where` (a path under `.roster/runs/`) or a
+    folder it lies in, from its run's folder down, as a whole path (`rm -r <run>/evidence/X`, `mv
+    <run>/cards/X.md ...`): how a file deleted or moved is named; when it happened is unknown."""
+    parts = Path(where).parts
+    names = {str(Path(*parts[:i])) for i in range(4, len(parts) + 1)}  # .roster/runs/<run> and below
+    names |= {str(root / n) for n in names}
+    whole = re.compile(r"(?:^|(?<=[\s'\"=(:]))(?:" + "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
+                       + r")/?(?=$|[\s'\";&|)*,}\]])")
+    return any(whole.search(text) and not _only_reads(tool, text, names) for tool, text, _ in asked)
+
+
+def evidence_dir(card_path: Path) -> Path:
+    """A card's evidence folder: `<run>/evidence/<card id>/`."""
+    return card_path.parent.parent / "evidence" / card_path.stem
 
 
 def tool_inputs(text: str) -> list[tuple[str, str, float | None]]:

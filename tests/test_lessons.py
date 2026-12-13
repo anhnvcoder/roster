@@ -92,7 +92,7 @@ class LessonsTest(unittest.TestCase):
         ledger = [{"kind": "run", "project": root, "run": "261105-b", "card": "20-y", "role": "dev",
                    "attempts": 2, "seconds": 3600, "cost": 1.5, "status": "done"},
                   {"kind": "run", "project": root, "run": "261105-b", "card": "20-y.review", "role": "reviewer",
-                   "attempts": 1, "seconds": 600, "cost": None, "status": "done"},
+                   "attempts": 1, "seconds": 600, "cost": None, "status": "done", "missed_earlier": 2, "from_fix": 1},
                   {"kind": "fixed", "project": root, "run": "261105-b", "card": "20-y", "what": "typo in README"}]
         out = []
         with mock.patch.object(events, "read", lambda: ledger):
@@ -101,6 +101,8 @@ class LessonsTest(unittest.TestCase):
         self.assertIn("2 worker runs, 1.2 h, $1.50 (+1 unpriced)", text)
         self.assertIn("cards that needed a fix round: 1 of 1 (20-y)", text)
         self.assertIn("main session: 1 fixes by hand, 0 accepted", text)
+        self.assertIn("later review rounds: 2 findings on lines the round before had read unchanged, "
+                      "1 on lines a fix changed", text)
         self.assertIn("- query: 1 P1", text)
         self.assertIn("## Came back from earlier runs (turn into a check?)", text)
         self.assertIn("- query: also in 1 earlier runs · a usual stop for this kind: an EXPLAIN check", text)

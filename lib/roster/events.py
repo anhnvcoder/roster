@@ -16,11 +16,20 @@ Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `ca
   "label": "logic", "path": "api/x.go", "line": 12}, …]: one per finding, in the Result's order;
   label, path and line only when the line names them, the path only when it is relative and plain,
   the card id for an advisor; never the finding's text. Two findings with the same path and label
-  are not the same problem); a blocked run adds why (its STATUS line)
+  are not the same problem; in a later round of a dev card's review each with a line also carries
+  origin, "fix" when that line changed since the round before and "missed" when it did not, counted
+  as from_fix and missed_earlier); a reviewer's run adds review_order (spec-first or default),
+  result_first (default: a call named the dev card; spec-first: one named the dev card or its
+  evidence before the review card was written) and, spec-first, own_pass; a blocked run adds
+  why (its STATUS line)
 - gate: level, p (the deciding question's probability), on, signals (every question's probability,
   {"auth": 0.12, …}; lines from before 2026-12-12 and imported ones have none), band_p (the
   probability the borderline band reads, when it differs from p: some question has
-  "borderline": false), cut (true when Jev read only the diff's first 60,000 characters)
+  "borderline": false), parts (the calls a diff longer than one part took), unread (characters
+  past the last part or in parts without an answer), failed_parts, redacted (credential-like values
+  removed before sending, by kind: {"api token": 1}) and secret_outside_tests (how many sat outside
+  tests); never a value, key or path of them; lines from 2026-12-12 have cut instead (true when Jev
+  read only the first 60,000 characters)
 - accept: status, why
 - fixed: what
 - outside: what, review (`roster done`: a card's work done outside roster)

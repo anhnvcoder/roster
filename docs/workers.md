@@ -15,7 +15,18 @@ card and its `owns` sit in `.roster/active/`.
 - A `- ` line of `owns` holding several paths (separated by spaces) is refused before it starts
   (exit 2): one `- ` line per path, otherwise the card owns no path and fails the `owns` check.
 - In the `owns` check, a change inside the `owns` of a card running at the same time counts as that
-  card's.
+  card's, unless this card's own worker (claude, codex or agy, read from its output stream) called a tool
+  that writes that file: then it is outside this card's `owns` too ("written by this worker in what a card
+  alongside owns").
+- `.roster/` is outside git's view, so roster reads what a worker wrote there from its own calls. Each
+  worker may write its card; a dev or tester card also its run's `evidence/<card id>/` (the lead need not
+  list it in `owns`) and what its `owns` lists there; the lead the cards of its run. Writing another card,
+  the plan, or another card's evidence fails the card ("wrote under .roster/ …"), and so does deleting or
+  moving one: roster lists the files there before the worker starts, and a file gone (`<path> (deleted)`)
+  or at a new path counts when a call that does more than read names it or a folder it lay in (`rm -rf
+  <run>/evidence/X`, `mv <run>/cards/X.md …`). roster's own `logs/` and `prompts/` are left out, and a
+  file another worker changed is never this one's. A file deleted there that no call names, or under a
+  log without the worker's calls, is noted ("deleted under .roster/ during the run, …"), never failed.
 - A change outside the `owns` of every card is caught on every running card, unless the worker (claude, codex or agy,
   read from its output stream) of a card running at the same time called an edit tool on that very file and this card's worker never mentioned it: then
   only the other card is caught ("changed by a card alongside, not by this worker").
@@ -97,7 +108,7 @@ card and its `owns` sit in `.roster/active/`.
     up because the ignore rules changed (the card edits `.gitignore`) does not count as changed.
 - **A card whose sections the worker cut off** (a script writes Result from the first place it finds the
   text `## Result`, while Goal or Read first quotes it): roster puts back the lost or truncated sections
-  from the card as it was when the run started, keeps the worker's Result and Blockers, and writes a
+  from the card as it was when the run started, keeps the worker's Result, Blockers and Own pass, and writes a
   `roster: put back …` line; it fails only when Result is lost entirely.
 - **HEAD changed** by a worker's git commit/reset/rebase/checkout/… command → card `failed`.
   - HEAD changed without the worker running such a command (the main session commits another card while

@@ -84,6 +84,24 @@ What the reviewer does:
   card) is not raised again at a higher level.
 - A later review of the same card moves the old result, with that round's `## Blockers / Questions`,
   down to `## Previous review` and says whether each old finding is fixed.
+- The review card keeps the dev card's `head_tree` it read (`reviewed_tree`, and `previous_tree` for the
+  round before). A later round's finding that names a `path:line` is told apart in the ledger: `fix` when
+  that line changed between the two trees (the fix brought it), `missed` when it did not (it was there for
+  the round before to find); the run event counts them as `from_fix` and `missed_earlier`, and
+  `roster retro` prints both. Many `missed` findings say a seat reviews in instalments.
+- Trial, off by default: `"review_spec_first": true` in a run's `run.json` (or the project's
+  `.roster.json`) gives the reviewer what was asked apart from what the dev claims. The review card
+  (`review_order: spec-first`) holds a copy of the dev card's Goal, Read first, Edge cases, Definition of
+  Done (boxes unticked) and Upstream changes under `## Spec`, and the diff with this round's tree ids; the
+  reviewer writes `## Own pass` (the cases, what the diff does with each, its findings) from those alone,
+  then opens the dev card's Result and evidence folder and checks what they claim. The dev's Result,
+  Blockers and evidence are never in the card; each round refreshes the spec and the trees and empties
+  Own pass. The role prompt says such a card's order holds, so the two do not disagree. It stays a trial
+  until `roster eval reviewer` or real runs show it finds more. Each reviewer run in the ledger carries
+  `review_order`, `result_first` (by default: it opened the dev card at all; spec-first: it opened the dev
+  card or its evidence before it wrote its card) and, spec-first, `own_pass`.
+- Spec-first separates what the reviewer is given, not what it may read: it can still open the dev card,
+  the evidence, git history or the code's own comments. `result_first` shows when it did.
 
 Rules for the main session:
 

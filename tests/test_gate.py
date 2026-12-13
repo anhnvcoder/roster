@@ -9,13 +9,17 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 from roster import card, cli, config, events, gate, review
-from tests.test_runner import RunnerBase
+from tests.test_runner import RunnerBase, git
 
 
 class FakeDecisions(BaseHTTPRequestHandler):
     """POST /decisions: answers each of the gate's yes/no questions with `p` (one number for all,
-    or one per question name), remembering each state."""
+    one per question name, or a function of the state giving either), remembering each state; a
+    state holding `fail_on` gets a 500."""
     p = 0.02
+    fail_on = None
+    fail_status = 500
+    fail_times = None  # None: every call whose state holds `fail_on`; n: only the first n
     states: list = []
     asked: list = []
 
@@ -23,7 +27,13 @@ class FakeDecisions(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FakeDecisions.states.append(body["state"])
         FakeDecisions.asked.append(list(body["questions"]))
-        p = FakeDecisions.p
+        if FakeDecisions.fail_on and FakeDecisions.fail_on in body["state"] and FakeDecisions.fail_times != 0:
+            if FakeDecisions.fail_times:
+                FakeDecisions.fail_times -= 1
+            self.send_response(FakeDecisions.fail_status)
+            self.end_headers()
+            return
+        p = FakeDecisions.p(body["state"]) if callable(FakeDecisions.p) else FakeDecisions.p
         answers = {q: {"type": "noul", "noul": p.get(q, 0.01) if isinstance(p, dict) else p} for q in body["questions"]}
         data = json.dumps({"answers": answers,
                            "model": body["model"], "usage": {"input_tokens": 300, "output_tokens": 20}}).encode()
@@ -51,6 +61,12 @@ class GateTest(RunnerBase):
         super().setUp()
         FakeDecisions.states.clear()
         FakeDecisions.p = 0.02
+        FakeDecisions.fail_on = None
+        FakeDecisions.fail_status = 500
+        FakeDecisions.fail_times = None
+        pause = mock.patch.object(gate, "RETRY_PAUSE", 0)
+        pause.start()
+        self.addCleanup(pause.stop)
         self.settings = {
             "providers": {"decide": {"api": "decisions", "base_url": f"http://127.0.0.1:{self.server.server_address[1]}",
                                      "key_env": "OR_KEY", "models": {"jev": "typesafe/jev-x"}}},
@@ -91,11 +107,178 @@ class GateTest(RunnerBase):
         self.assertNotIn("cut", g)
         self.assertEqual(self.meta()["review"], "judgment")
 
-    def test_a_gate_that_read_a_cut_diff_says_so_in_the_ledger(self):
-        (self.w.project / "src" / "big.py").write_text("x = 1\n" * 20_000)  # > 60,000 characters
-        self.assertIn("review", gate.gate(config.load(self.w.project), self.card))
+    def test_a_short_diff_goes_whole_in_one_call(self):
+        (self.w.project / "src" / "logo.svg").write_text("<svg>logo</svg>\n")
+        gate.gate(config.load(self.w.project), self.card)
+        self.assertEqual(FakeDecisions.states, [gate.owned_diff(config.load(self.w.project).project_root, ["src/"])])
+        self.assertIn("<svg>logo</svg>", FakeDecisions.states[0])  # a short diff leaves nothing out
         [g] = [e for e in events.read() if e["kind"] == "gate"]
-        self.assertTrue(g["cut"])
+        self.assertNotIn("parts", g)
+        self.assertNotIn("unread", g)
+
+    @staticmethod
+    def risky_if(text):
+        """Jev that says auth only when the part it reads holds `text`."""
+        return lambda state: {"auth": 0.95 if text in state else 0.02}
+
+    def test_a_risk_at_the_end_of_a_long_diff_is_read(self):
+        (self.w.project / "src" / "big.py").write_text("x = 1\n" * 20_000)  # 120,000 characters
+        (self.w.project / "src" / "zz_login.py").write_text("def login(user, password): ...\n")
+        FakeDecisions.p = self.risky_if("def login")
+        note = gate.gate(config.load(self.w.project), self.card)
+        self.assertIn("review judgment (jev 0.95 auth, 3 parts)", note)
+        self.assertTrue(all(len(s) <= gate.MAX_STATE_CHARS for s in FakeDecisions.states))
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertEqual((g["parts"], g["signals"]["auth"]), (3, 0.95))
+        self.assertNotIn("unread", g)
+
+    def test_many_files_go_whole_into_parts(self):
+        for i in range(40):  # 40 files of about 3,000 characters: no file is split
+            (self.w.project / "src" / f"m{i:02}.py").write_text(f"# module {i}\n" + "y = 2\n" * 500)
+        gate.gate(config.load(self.w.project), self.card)
+        self.assertEqual(len(FakeDecisions.states), 3)
+        sent = "".join(FakeDecisions.states)
+        for i in range(40):
+            self.assertEqual(sent.count(f"# module {i}\n"), 1)
+        self.assertTrue(all(s.startswith("diff --git ") or s.startswith("new file: ") for s in FakeDecisions.states))
+
+    def test_a_very_large_file_is_read_in_pieces_that_name_it(self):
+        (self.w.project / "src" / "huge.py").write_text("".join(f"v{i} = {i}\n" for i in range(6_000)))
+        git(self.w.project, "add", ".")
+        git(self.w.project, "commit", "-qm", "huge")
+        lines = [f"v{i} = {i + 1}\n" for i in range(6_000)]  # one hunk of 12,000 lines, about 170,000 characters
+        lines[-1] = "token = request.cookies['session']\n"
+        (self.w.project / "src" / "huge.py").write_text("".join(lines))
+        FakeDecisions.p = self.risky_if("request.cookies")
+        self.assertIn("review judgment (jev 0.95 auth, 3 parts)", gate.gate(config.load(self.w.project), self.card))
+        for state in FakeDecisions.states:
+            self.assertTrue(state.startswith("diff --git a/src/huge.py b/src/huge.py\n"), state[:80])
+            self.assertLessEqual(len(state), gate.MAX_STATE_CHARS)
+        body = "".join(s.split("+++ b/src/huge.py\n", 1)[1] for s in FakeDecisions.states)
+        self.assertEqual(body.count("\n-v"), 6_000)  # every removed line, once
+        (self.w.project / "src" / "new_huge.py").write_text("w = 0\n" * 15_000 + "def login(): ...\n")
+        FakeDecisions.states.clear()
+        gate.gate(config.load(self.w.project), self.card)
+        news = [s for s in FakeDecisions.states if s.startswith("new file: src/new_huge.py\n")]
+        self.assertGreater(len(news), 1)  # an untracked file's pieces name it too
+
+    def test_a_diff_past_the_last_part_goes_to_judgment(self):
+        for i in range(gate.MAX_PARTS + 1):  # one file a part, and one more than the gate reads
+            (self.w.project / "src" / f"p{i}.py").write_text("z = 3\n" * 9_000)
+        note = gate.gate(config.load(self.w.project), self.card)
+        self.assertEqual(len(FakeDecisions.states), gate.MAX_PARTS)
+        self.assertRegex(note, rf"review judgment \(jev 0.02 unread, {gate.MAX_PARTS} parts, [\d,]+ characters unread\)")
+        self.assertEqual((self.meta()["review"], self.meta()["review_on"]), ("judgment", "unread"))
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertGreater(g["unread"], 50_000)
+
+    def test_a_risk_found_in_the_parts_read_still_names_itself_past_the_last_part(self):
+        for i in range(gate.MAX_PARTS + 1):
+            (self.w.project / "src" / f"p{i}.py").write_text(("def login(): ...\n" if i == 0 else "") + "z = 3\n" * 9_000)
+        FakeDecisions.p = self.risky_if("def login")
+        self.assertIn("review judgment (jev 0.95 auth", gate.gate(config.load(self.w.project), self.card))
+        self.assertEqual(self.meta()["review_on"], "auth")
+
+    def lead_says(self, line):
+        self.card.write_text(self.card.read_text().replace("# T-1\n", f"# T-1\n\n## Goal\nA change.\n{line}\n", 1))
+
+    def test_a_risk_found_before_a_part_fails_keeps_its_level_and_its_seat(self):
+        self.lead_says("review: pattern — small change.")
+        (self.w.project / "src" / "a_login.py").write_text("def login(user, password): ...\n" + "x = 1\n" * 10_000)
+        (self.w.project / "src" / "zz_tail.py").write_text("FAIL HERE\n" + "y = 2\n" * 10_000)
+        FakeDecisions.p = self.risky_if("def login")
+        FakeDecisions.fail_on = "FAIL HERE"  # a 500 on the last part, twice: the retry fails too
+        note = gate.gate(config.load(self.w.project), self.card)
+        self.assertIn("review judgment (jev 0.95 auth, 4 parts, 1 part without an answer, read as unread", note)
+        meta, body = card.read(self.card)
+        self.assertEqual((meta["review"], meta["review_on"]), ("judgment", "auth"))  # auth sends it to security
+        self.assertEqual(review.level_of(self.settings, meta, body)[0], "judgment")
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertEqual((g["on"], g["failed_parts"]), ("auth", 1))
+        self.assertGreater(g["unread"], 50_000)  # the part that never answered
+        self.assertEqual(sum("FAIL HERE" in st for st in FakeDecisions.states), 2)  # asked, then once more
+
+    def test_a_part_without_an_answer_and_nothing_found_elsewhere_is_unread(self):
+        self.lead_says("review: pattern — small change.")
+        (self.w.project / "src" / "big.py").write_text("x = 1\n" * 20_000)
+        (self.w.project / "src" / "zz_tail.py").write_text("FAIL HERE\n")
+        FakeDecisions.fail_on = "FAIL HERE"
+        self.assertIn("review judgment (jev 0.02 unread", gate.gate(config.load(self.w.project), self.card))
+        self.assertEqual(self.meta()["review_on"], "unread")
+
+    def test_a_part_that_fails_once_is_asked_again(self):
+        (self.w.project / "src" / "big.py").write_text("x = 1\n" * 20_000)
+        (self.w.project / "src" / "zz_tail.py").write_text("FAIL HERE\n")
+        FakeDecisions.fail_on, FakeDecisions.fail_times = "FAIL HERE", 1
+        note = gate.gate(config.load(self.w.project), self.card)
+        self.assertEqual(note, "review pattern (jev 0.02 money, 3 parts)")
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertNotIn("failed_parts", g)
+
+    def test_when_no_part_answers_the_gate_fails_and_the_card_keeps_the_leads_decision(self):
+        (self.w.project / "src" / "a.py").write_text("FAIL HERE\n")
+        FakeDecisions.fail_on = "FAIL HERE"
+        self.assertTrue(gate.gate(config.load(self.w.project), self.card).startswith("gate failed"))
+        self.assertNotIn("review", self.meta())
+        self.assertEqual([e for e in events.read() if e["kind"] == "gate"], [])
+        self.assertEqual(len(FakeDecisions.states), 2)  # one retry
+
+    def test_a_refusal_is_not_asked_again(self):
+        (self.w.project / "src" / "a.py").write_text("FAIL HERE\n")
+        FakeDecisions.fail_on, FakeDecisions.fail_status = "FAIL HERE", 402  # out of credit
+        self.assertTrue(gate.gate(config.load(self.w.project), self.card).startswith("gate failed"))
+        self.assertEqual(len(FakeDecisions.states), 1)
+
+    TOKEN = "sk-" + "Q7x" * 10  # built here so no scanner reads a key in this file
+    PASSWORD = "hunter" + "2" * 6
+
+    def test_a_secret_like_value_is_removed_before_sending_and_raises_a_security_review(self):
+        (self.w.project / "src" / "settings.py").write_text(
+            f'API_TOKEN = "{self.TOKEN}"\ndb = {{"password": "{self.PASSWORD}"}}\n')
+        note = gate.gate(config.load(self.w.project), self.card)
+        [state] = FakeDecisions.states
+        self.assertNotIn(self.TOKEN, state)
+        self.assertNotIn(self.PASSWORD, state)
+        self.assertIn('API_TOKEN = "[token removed]"', state)  # the key stays, so `secrets` reads one is there
+        self.assertIn('"password": "[value removed]"', state)
+        self.assertIn("review judgment (jev 0.02 secrets, 2 secret-like values removed before sending)", note)
+        self.assertEqual(self.meta()["review_on"], "secrets")
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertEqual((g["redacted"], g["secret_outside_tests"]), ({"api token": 1, "assignment": 1}, 2))
+        ledger = json.dumps(g)
+        for word in (self.TOKEN, self.PASSWORD, "API_TOKEN", "settings.py"):
+            self.assertNotIn(word, ledger)
+
+    def test_a_fixture_value_is_removed_but_raises_nothing(self):
+        (self.w.project / "src" / "tests").mkdir()
+        (self.w.project / "src" / "tests" / "test_auth.py").write_text(f'TOKEN = "{self.TOKEN}"\n')
+        (self.w.project / "src" / "example.md").write_text('password = "changeme-please"\n')
+        note = gate.gate(config.load(self.w.project), self.card)
+        self.assertNotIn(self.TOKEN, FakeDecisions.states[0])
+        self.assertIn("review pattern (jev 0.02 money, 2 secret-like values removed before sending)", note)
+
+    def test_a_key_block_split_over_parts_and_a_dotenv_never_leave(self):
+        block = "-----BEGIN RSA PRIVATE KEY-----\n" + "".join(f"Zq{i:05d}line\n" for i in range(6_000)) + \
+                "-----END RSA PRIVATE KEY-----\n"  # longer than a part
+        (self.w.project / "src" / "deploy_key.pem").write_text(block)
+        (self.w.project / "src" / ".env.local").write_text(f"PASSWORD={self.PASSWORD}\n")
+        note = gate.gate(config.load(self.w.project), self.card)
+        sent = "".join(FakeDecisions.states)
+        self.assertNotIn("Zq00042line", sent)
+        self.assertNotIn(self.PASSWORD, sent)
+        self.assertIn("[private key block removed]", sent)
+        self.assertIn("new file: src/.env.local\n[", sent)
+        self.assertIn("secrets", note)
+
+    def test_a_long_diff_sends_a_rendered_diagram_by_name_only(self):
+        (self.w.project / "src" / "arch.svg").write_text("<svg>" + "<path d='M0 0'/>\n" * 5_000 + "</svg>\n")
+        (self.w.project / "src" / "app.py").write_text("x = 1\n" * 2_000)
+        gate.gate(config.load(self.w.project), self.card)
+        [state] = FakeDecisions.states
+        self.assertIn("new file: src/arch.svg\n[", state)
+        self.assertIn("characters of this file's change left out]", state)
+        self.assertNotIn("<path", state)
+        self.assertIn("x = 1", state)
 
     def test_new_untracked_files_are_part_of_the_diff(self):
         (self.w.project / "src" / "new.py").write_text("def login(): ...\n")

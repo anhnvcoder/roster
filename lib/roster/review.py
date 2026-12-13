@@ -359,17 +359,81 @@ Paths under review (every card's `owns`):
     return path
 
 
-def review_card(dev_path: Path, meta: dict, reviewer: str = "") -> Path:
+def spec_first(data: dict, dev_path: Path) -> bool:
+    """Whether a run's reviewers read the spec and the diff before the dev's Result and evidence:
+    `review_spec_first` in its run.json, else in the project's .roster.json (a trial, off by
+    default: no measurement yet shows it finds more)."""
+    own = runner.run_setting(dev_path, "review_spec_first")
+    return bool(data.get("review_spec_first") if own is None else own)
+
+
+SPEC_FIRST = """- This review reads the spec first (`review_order: spec-first`): from "## Spec" and the diff alone,
+  without opening the dev card or its evidence folder, write "## Own pass": the cases the spec asks
+  for, what the diff does with each, and your findings. Only then read the dev card's Result and its
+  evidence, and check what they claim that you have not checked yourself; what changes your view goes
+  into Result, and Own pass stays as you wrote it.
+"""
+# the parts of a dev card that say what was asked; its Result, Blockers / Questions (the dev's
+# `Assumed:` lines) and evidence are what the dev claims, read after the reviewer's own pass
+SPEC_SECTIONS = ("## Goal", "## Read first", "## Edge cases", "## Definition of Done", "## Upstream changes")
+OWN_PASS = "## Own pass"
+OWN_PASS_PLACEHOLDER = ("<!-- worker: before you open the dev card or its evidence: the cases from the spec, what "
+                        "the diff does with each, your findings; at most 15 lines -->")
+
+
+def _spec_of(dev_path: Path) -> str:
+    """What the dev card asked, for a spec-first review: its spec sections under `###` headings,
+    their boxes unticked (a box the dev ticked is a claim)."""
+    body = card.read(dev_path)[1]
+    parts = []
+    for heading in SPEC_SECTIONS:
+        text = card.section(body, heading).strip()
+        if text:
+            parts.append(f"#{heading}\n{re.sub(r'(?m)^(\s*- )\[[xX]\]', r'\1[ ]', text)}")
+    return "\n\n".join(parts) or "(the dev card states no spec)"
+
+
+def _spec_first_read(dev_path: Path, meta: dict) -> str:
+    """The Read first of a spec-first review: the spec in the card and the diff with this round's
+    tree ids, then the dev card and its evidence once the reviewer's own pass is written."""
+    base, head = meta.get("base_tree"), meta.get("head_tree")
+    if base and head and "=" in head:
+        diff = (f"the diff of this card's own change, in each repository: `git diff <base> <head> -- <paths above that "
+                f"lie in it>`, with the ids `<repository>=<tree id>` from base `{base}` and head `{head}`")
+    elif base and head:
+        diff = f"the diff of this card's own change: `git diff {base} {head} -- <paths above>`"
+    else:
+        diff = "the change: `git diff` of the paths above, plus any new files there"
+    return (f"- \"## Spec\" below: the dev card's Goal, Read first, Edge cases and Definition of Done as this\n"
+            f"  round began\n"
+            f"- {diff} (earlier cards may have changed the same paths; that is not this card's change)\n"
+            f"- only once \"## Own pass\" is written: the dev card `{dev_path}` (its Result is what the dev\n"
+            f"  claims) and its evidence folder `{runner.evidence_dir(dev_path)}/`")
+
+
+def review_card(dev_path: Path, meta: dict, reviewer: str = "", spec_first: bool = False) -> Path:
     """Write (or refresh) the card of one reviewer for a dev card (`reviewer` names an extra one)
-    and return its path."""
+    and return its path. With `spec_first` the card puts the dev's Result and evidence after the
+    reviewer's own pass (`review_order: spec-first` in its frontmatter, for a later count)."""
     sep = runner.review_sep(dev_path.parent)
     suffix = f"{sep}review-{reviewer}" if reviewer else f"{sep}review"
     path = dev_path.with_name(f"{dev_path.stem}{suffix}.md")
     owns = meta.get("owns") or []
     if path.is_file():
+        last = card.read(path)[0].get("reviewed_tree")
         _new_round(path)
         if _off_sandbox(meta):
             card.set_fields(path, {"sandbox": "false"})
+        # the change this round reads, and the one the last round read: a finding on a line that did
+        # not change between them was there to be found before (`runner.finding_origins`)
+        if meta.get("head_tree") and last:
+            card.set_fields(path, {"previous_tree": last, "reviewed_tree": meta["head_tree"]})
+        elif meta.get("head_tree"):
+            card.set_fields(path, {"reviewed_tree": meta["head_tree"]})
+        if card.read(path)[0].get("review_order") == "spec-first":  # this round's spec, diff and own pass
+            card.set_section(path, "## Read first", _spec_first_read(dev_path, meta))
+            card.set_section(path, "## Spec", _spec_of(dev_path))
+            card.set_section(path, OWN_PASS, OWN_PASS_PLACEHOLDER)
         return path
     scope = "\n".join(f"- `{o}`" for o in owns) or "- (the dev card owns no paths)"
     outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
@@ -381,7 +445,9 @@ role: reviewer
 status: todo
 updated: {card.now_utc()}
 attempts: 0
-{_tags_line(meta)}{_uses_line(meta)}{"sandbox: false" + chr(10) if _off_sandbox(meta) else ""}owns: []
+{_tags_line(meta)}{_uses_line(meta)}{"sandbox: false" + chr(10) if _off_sandbox(meta) else ""}\
+{"review_order: spec-first" + chr(10) if spec_first else ""}\
+{"reviewed_tree: " + meta["head_tree"] + chr(10) if meta.get("head_tree") else ""}owns: []
 ---
 # {meta.get('id', dev_path.stem)}{suffix} — review the change of card {meta.get('id', dev_path.stem)}
 
@@ -394,21 +460,22 @@ Paths under review:
 {scope}
 
 ## Read first
-- `{dev_path}` (the dev card: what was asked, and its Result)
+{_spec_first_read(dev_path, meta) + outside if spec_first else f"""- `{dev_path}` (the dev card: what was asked, and its Result)
 - the diff of this card's own change: `git diff <base_tree> <head_tree> -- <paths above>`, with
   the two tree ids from the dev card's frontmatter (earlier cards may have changed the same
   paths; that is not this card's change). In a folder of repositories they read
   `<repository>=<tree id>`: run the diff inside each repository, on the paths that lie in it.
-  A dev card without them: `git diff` of the paths above, plus any new files there{outside}
+  A dev card without them: `git diff` of the paths above, plus any new files there{outside}"""}
 
+{"## Spec" + chr(10) + _spec_of(dev_path) + chr(10) + chr(10) if spec_first else ""}\
 ## Edge cases
-- Between the two trees, paths outside the ones above also hold what other cards changed (cards
+{SPEC_FIRST if spec_first else ""}- Between the two trees, paths outside the ones above also hold what other cards changed (cards
   run side by side and between fix rounds): that is not this card's change and no finding.
   roster already fails a card whose worker changed a path outside its `owns`.
 - Work the plan gives another card (a path in that card's `owns`, a step in its Goal), such as
   wiring a caller to this card's new input, is no finding against this card: this worker may not
   change it, so a fix round cannot fix it. Say in Result what it waits on and which card does it.
-- The dev card's `## Upstream changes`, when it has one, names owned paths that commits of others
+- The dev card's `## Upstream changes`{" (under \"## Spec\" here)" if spec_first else ""}, when it has one, names owned paths that commits of others
   (a pull, the main session) changed while it ran: in those paths the diff holds their change too.
   Review only the card's own (`git log <old>..<new> -- <path>` shows theirs); what came with those
   commits is no finding.
@@ -416,8 +483,10 @@ Paths under review:
   `{dev_path.stem}{sep}review*.md` cards; your verdict is yours.
 
 ## Definition of Done
+{"- [ ] Own pass written from the spec and the diff before the dev card and its evidence were opened" + chr(10) if spec_first else ""}\
 - [ ] Result starts with the verdict and lists findings with severity, kind, location and how each shows
 
+{OWN_PASS + chr(10) + OWN_PASS_PLACEHOLDER + chr(10) + chr(10) if spec_first else ""}\
 ## Result
 <!-- worker: at most 15 lines -->
 
@@ -521,7 +590,8 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         return ("review", "security") if secure and "security" in config.section(c.data, "review") else ("review", level)
 
     workers = _workers(cfg, meta, "reviewer", seat, override, also)
-    write, target = (lambda name: review_card(dev_path, meta, name)), _target(dev_path)
+    first = spec_first(cfg.data, dev_path)
+    write, target = (lambda name: review_card(dev_path, meta, name, first)), _target(dev_path)
     code = _side_by_side(workers, "reviewer", write, target,
                          f"scope: {', '.join(meta.get('owns') or []) or 'none'}", why, dry_run, out,
                          one_by_one=True)

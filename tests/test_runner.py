@@ -137,6 +137,23 @@ if scenario == "outside-named":  # the same change, through a tool call that nam
     print(json.dumps({"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": "Edit", "input": {"file_path": "README.md", "old_string": "x", "new_string": "y"}}]}}))
     Path("README.md").write_text("touched\n")
+if scenario == "roster-writes":  # writes each path in $FAKE_WRITES (comma-separated) through a named call
+    for target in filter(None, os.environ.get("FAKE_SILENT", "").split(",")):  # as another worker would
+        with open(target, "a") as f:
+            f.write("changed by its own worker\n")
+    for target in filter(None, os.environ["FAKE_WRITES"].split(",")):
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Write", "input": {"file_path": target, "content": "x"}}]}}))
+        Path(target).parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "a") as f:  # a card it changes keeps its frontmatter
+            f.write("written\n")
+    import shutil, subprocess
+    for target in filter(None, os.environ.get("FAKE_SILENT_GONE", "").split(",")):  # as another worker would
+        shutil.rmtree(target) if Path(target).is_dir() else Path(target).unlink()
+    for command in filter(None, os.environ.get("FAKE_RUNS", "").split(";;")):  # each through a Bash call
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": {"command": command}}]}}))
+        subprocess.run(command, shell=True, check=True)
 if scenario == "agents":  # Codex Desktop opens the project and turns roster's agents into its own
     Path(".codex/agents").mkdir(parents=True, exist_ok=True)
     Path(".codex/agents/roster-dev.toml").write_text('name = "roster-dev"\n')
@@ -1606,6 +1623,124 @@ class ParallelTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertIn("owns ok (alongside X-1)", out)
 
+    def test_a_path_a_card_alongside_owns_that_this_worker_wrote_is_outside_its_owns(self):
+        self.running("X-1", ["README.md"])
+        code, out, _ = self.run_card("outside-named")  # its own Edit call names README.md
+        self.assertEqual(code, 1)
+        self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
+        self.assertIn("written by this worker in what a card alongside owns: README.md", out)
+        self.assertIn("roster: changed outside owns (alongside X-1): README.md", self.card.read_text())
+
+    def run_writes(self, *targets):
+        with mock.patch.dict(os.environ, {"FAKE_WRITES": ",".join(targets)}):
+            return self.run_card("roster-writes")
+
+    def test_a_worker_may_write_its_card_evidence_and_what_its_owns_lists_under_roster(self):
+        self.card.write_text(self.card.read_text().replace("  - src/\n", "  - src/\n  - .roster/runs/r1/maps/T-1.md\n"))
+        code, out, err = self.run_writes(".roster/runs/r1/evidence/T-1/run.txt", ".roster/runs/r1/maps/T-1.md")
+        self.assertEqual(code, 0, out + err)  # the evidence folder is its own though the lead did not list it
+        self.assertNotIn("WROTE UNDER", out)
+
+    def test_a_worker_that_writes_another_card_or_its_evidence_fails(self):
+        other = self.card.with_name("X-2.md")
+        other.write_text(CARD.format(attempts=0).replace("id: T-1", "id: X-2"))
+        code, out, _ = self.run_writes(".roster/runs/r1/cards/X-2.md", ".roster/runs/r1/evidence/X-9/a.txt")
+        self.assertEqual(code, 1)
+        self.assertIn("WROTE UNDER .roster/: .roster/runs/r1/cards/X-2.md, .roster/runs/r1/evidence/X-9/a.txt", out)
+        self.assertIn("roster: wrote under .roster/ outside its card, its evidence folder and its owns: "
+                      ".roster/runs/r1/cards/X-2.md", self.card.read_text())
+
+    def test_what_each_role_may_write_under_roster(self):
+        cards = self.card.parent
+        for name in ("T-1.review.md", "00-plan.md", "X-2.md"):
+            (cards / name).write_text("x\n")
+        (cards.parent / "evidence" / "T-1").mkdir(parents=True)
+        (cards.parent / "evidence" / "T-1" / "out.txt").write_text("x\n")
+        wrote = [("Write", str(p), None) for p in sorted(cards.parent.rglob("*")) if p.is_file()]
+        since = time.time() - 60
+        found = lambda card_path, role: runner.roster_writes(self.w.project, card_path, role, ["src/"], wrote, since)
+        run = ".roster/runs/r1"
+        self.assertEqual(found(self.card, "dev"), [f"{run}/cards/00-plan.md", f"{run}/cards/T-1.review.md",
+                                                    f"{run}/cards/X-2.md"])
+        self.assertEqual(found(cards / "T-1.review.md", "reviewer"),  # a reviewer: its own card only
+                         [f"{run}/cards/00-plan.md", f"{run}/cards/T-1.md", f"{run}/cards/X-2.md", f"{run}/evidence/T-1/out.txt"])
+        self.assertEqual(found(cards / "00-plan.md", "lead"), [f"{run}/evidence/T-1/out.txt"])  # the cards are the lead's
+        # a deletion follows the same rules: the lead may remove a card of its run, a reviewer may not
+        before = runner.roster_listing(self.w.project)
+        (cards / "X-2.md").unlink()
+        removed = [("Bash", f"rm {run}/cards/X-2.md", None)]
+        gone = lambda card_path, role: runner.roster_writes(self.w.project, card_path, role, [], removed,
+                                                            time.time() + 60, before)
+        self.assertEqual(gone(cards / "00-plan.md", "lead"), [])
+        self.assertEqual(gone(cards / "T-1.review.md", "reviewer"), [f"{run}/cards/X-2.md (deleted)"])
+        self.assertEqual(gone(self.card, "dev"), [f"{run}/cards/X-2.md (deleted)"])
+        read = [("Bash", f"cat {run}/cards/X-2.md", None)]  # a call that only read it removed nothing
+        self.assertEqual(runner.roster_writes(self.w.project, self.card, "dev", [], read, time.time() + 60, before), [])
+
+    def roster_files(self, *names):
+        """Files under the run, written an hour ago (a move keeps that time)."""
+        for name in names:
+            path = self.w.project / ".roster/runs/r1" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(CARD.format(attempts=0).replace("id: T-1", f"id: {path.stem}") if name.startswith("cards/")
+                            else "x\n")
+            os.utime(path, (time.time() - 3600,) * 2)
+
+    def run_calls(self, runs=(), gone=()):
+        with mock.patch.dict(os.environ, {"FAKE_WRITES": "", "FAKE_RUNS": ";;".join(runs),
+                                          "FAKE_SILENT_GONE": ",".join(gone)}):
+            return self.run_card("roster-writes")
+
+    def test_a_worker_that_deletes_or_moves_what_is_not_its_under_roster_fails(self):
+        self.roster_files("cards/X-2.md", "evidence/X-9/a.txt", "evidence/X-9/b.txt")
+        run = ".roster/runs/r1"
+        code, out, _ = self.run_calls([f"rm {run}/evidence/X-9/a.txt", f"mv {run}/cards/X-2.md {run}/cards/X-3.md"])
+        self.assertEqual(code, 1)
+        found = f"{run}/cards/X-2.md (deleted), {run}/cards/X-3.md, {run}/evidence/X-9/a.txt (deleted)"
+        self.assertIn(f"WROTE UNDER .roster/: {found}", out)
+        self.assertIn(f"roster: wrote under .roster/ outside its card, its evidence folder and its owns: {found}",
+                      self.card.read_text())
+        self.assertNotIn("deleted under .roster/ during the run", out)
+
+    def test_a_folder_it_removes_names_each_file_in_it_and_no_sibling(self):
+        self.roster_files("evidence/X-9/a.txt", "evidence/X-9/b.txt", "evidence/X-90/c.txt")
+        run = ".roster/runs/r1"
+        # the card beside removes its own X-90 meanwhile; this worker's `rm -rf .../X-9` does not name it
+        code, out, _ = self.run_calls([f"rm -rf {run}/evidence/X-9"], gone=[f"{run}/evidence/X-90"])
+        self.assertEqual(code, 1)
+        self.assertIn(f"WROTE UNDER .roster/: {run}/evidence/X-9/a.txt (deleted), {run}/evidence/X-9/b.txt (deleted)",
+                      out)
+        self.assertIn(f"deleted under .roster/ during the run, not named by this worker: {run}/evidence/X-90/c.txt",
+                      out)
+
+    def test_a_worker_may_delete_and_move_in_its_evidence_and_owns_under_roster(self):
+        self.card.write_text(self.card.read_text().replace("  - src/\n", "  - src/\n  - .roster/runs/r1/maps/\n"))
+        self.roster_files("evidence/T-1/old.png", "evidence/T-1/stale.log", "maps/a.md")
+        run = ".roster/runs/r1"
+        code, out, err = self.run_calls([f"mv {run}/evidence/T-1/old.png {run}/evidence/T-1/before.png",
+                                         f"rm {run}/evidence/T-1/stale.log", f"mv {run}/maps/a.md {run}/maps/b.md"])
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("WROTE UNDER", out)
+        self.assertNotIn("deleted under .roster/", out)
+
+    def test_a_file_a_card_alongside_deleted_while_this_one_read_it_is_not_this_ones(self):
+        self.roster_files("cards/X-2.md", "evidence/X-9/a.txt")
+        run = ".roster/runs/r1"
+        code, out, err = self.run_calls([f"find {run}/evidence/X-9 -type f; cat {run}/cards/X-2.md; true"],
+                                        gone=[f"{run}/evidence/X-9"])
+        self.assertEqual(code, 0, out + err)  # its calls only read the folder that went away
+        self.assertNotIn("WROTE UNDER", out)
+        self.assertIn(f"deleted under .roster/ during the run, not named by this worker: {run}/evidence/X-9/a.txt", out)
+
+    def test_a_card_another_worker_changed_meanwhile_is_not_this_ones(self):
+        other = self.card.with_name("X-2.md")
+        other.write_text(CARD.format(attempts=0).replace("id: T-1", "id: X-2"))
+        with mock.patch.dict(os.environ, {"FAKE_SILENT": str(other)}):
+            code, out, err = self.run_writes("")  # X-2 changes during the run; no call of this worker names it
+        self.assertIn("changed by its own worker", other.read_text())
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("WROTE UNDER", out)
+
     def test_a_change_nobody_owns_is_still_caught(self):
         self.running("X-1", ["docs/"])
         code, out, _ = self.run_card("outside")
@@ -2442,7 +2577,9 @@ if sys.argv[1:] == ["usage"]:  # what is left of the account's windows; each car
 message = sys.argv[-1]
 Path(os.environ["AGY_ARGV"]).write_text(json.dumps(sys.argv[1:]))
 say = lambda e: print(json.dumps(e), flush=True)
-say({"event": "init", "conversation_id": "c1", "init": {"model": "gemini-4-neon", "cwd": os.getcwd()}})
+plain = os.environ.get("FAKE_AGY") == "plain"  # agy's older json mode: no init, no steps
+if not plain:
+    say({"event": "init", "conversation_id": "c1", "init": {"model": "gemini-4-neon", "cwd": os.getcwd()}})
 if os.environ.get("FAKE_AGY") == "quota":
     say({"event": "result", "result": {"status": "ERROR", "response": "",
          "error": "429 RESOURCE_EXHAUSTED: quota exceeded", "usage": {}}})
@@ -2455,9 +2592,11 @@ if os.environ.get("FAKE_AGY") == "lost":  # the service loses the session mid-tu
 if os.environ.get("FAKE_AGY") == "cut":  # the stream stops mid-turn
     sys.exit(0)
 card = Path(re.search(r"Card: (\S+)", message).group(1))
-tool = lambda i, name, params: say({"event": "step_update", "step_update": {
+tool = lambda i, name, params: plain or say({"event": "step_update", "step_update": {
     "step_index": i, "state": "ACTIVE", "step_type": "tool", "tool_name": name,
     "tool_info": {"name": name, "parameters": params}}})
+for gone in filter(None, os.environ.get("FAKE_GONE", "").split(",")):
+    Path(gone).unlink()
 tool(1, "view_file", {"AbsolutePath": str(card)})
 tool(2, "run_command", {"CommandLine": "python3 -m pytest -q src"})
 tool(3, "write_to_file", {"TargetFile": str(Path("src/a.py").resolve()), "CodeContent": "changed by agy"})
@@ -2529,6 +2668,17 @@ class AgyTest(RunnerBase):
         self.assertIsNone(quota.spent({"5h": 10, "week": 50}, {"5h": 100, "week": 49}, True))
         self.assertIsNone(quota.spent(None, {"5h": 100, "week": 49}, True))
         self.assertEqual(quota.note(None), "")
+
+    def test_a_deletion_under_roster_a_log_without_steps_cannot_attribute_is_noted_not_failed(self):
+        gone = self.w.project / ".roster/runs/r1/cards/X-2.md"
+        gone.write_text(CARD.format(attempts=0).replace("id: T-1", "id: X-2"))
+        with mock.patch.dict(os.environ, {"FAKE_AGY": "plain", "FAKE_GONE": str(gone)}):
+            code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")
+        self.assertFalse(gone.exists())
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("WROTE UNDER", out)
+        self.assertIn("deleted under .roster/ during the run, its log cannot tell by whom: "
+                      ".roster/runs/r1/cards/X-2.md", out)
 
     def test_what_agy_asked_its_tools_for_is_read_from_its_stream(self):
         self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash")

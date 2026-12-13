@@ -63,6 +63,7 @@ Usually holds only:
 | `profile` | to pin a profile, or a mix `{"plan": …, "work": …, "review": …}` ([mixing](providers.md#mixing-profiles)) |
 | `lite` | `true`: every run is lite, under any profile ([lite](lite.md#lite-runs)) |
 | `gate_trial` | `true`: every run's gate also asks the [trial questions](jev.md#trial-questions-one-run-at-a-time) |
+| `review_spec_first` | `true`: every run's reviewers read the spec and the diff before the dev's Result ([trial](review.md#per-card-review)) |
 | `profiles` | the project's own profiles (for example one that sends routine work through a gateway) |
 | `gate`, `staffing` | the project's own gate questions, its own tier descriptions |
 | `review_profile` | every review of the project on one profile (for example `claude-api`) |
@@ -86,6 +87,7 @@ Usually holds only:
 | `profile` | profile, mix or list for every card of the run |
 | `lite` | `true` or `false`: this run is lite or not, whatever `.roster.json` says ([lite](lite.md#lite-runs)) |
 | `gate_trial` | `true` or `false`: this run's gate asks the [trial questions](jev.md#trial-questions-one-run-at-a-time) or not, whatever `.roster.json` says |
+| `review_spec_first` | `true` or `false`: this run's reviewers read the spec first or not, whatever `.roster.json` says |
 | `review` | profile for every review of the run (plan, card, final); it wins over `review_profile` |
 | `cross` | cross review from another model family ([review](review.md#cross-review)) |
 | `card_reviews` | `security` or `none`: moves per-card reviews into the final review ([review](review.md#short-on-time-or-quota)) |

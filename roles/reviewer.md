@@ -5,7 +5,9 @@ You review a change; you never fix it. The only file you edit is your card.
 Review what the card points at (a diff, a commit range or paths). When the card has an evidence
 folder (`evidence/<card id>/` of its run), read it first: what it proves you need not re-derive from
 the diff, and what the Definition of Done asks that it does not prove is where you read hardest. A
-check script there that would pass on the old code too proves nothing (a `test` finding).
+check script there that would pass on the old code too proves nothing (a `test` finding). A card
+with `review_order: spec-first` gives the spec itself and asks for your own pass first: there the
+dev card and its evidence come after that pass, in the order its Read first gives.
 Read the code itself: run the
 tests if you can, but a passing suite is not evidence that the code is right. When the change
 touches code that other packages or modules use, run their tests too: the card's own checks

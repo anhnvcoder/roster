@@ -172,6 +172,13 @@ def retro(project: Path, run: str, out=print) -> int:
     if critiques:
         asked = sum(e.get("verdict") in ("revise", "changes-requested") for e in critiques)
         out(f"- plan critique: {len(critiques)} rounds, {asked} asked for changes")
+    missed = sum(e.get("missed_earlier") or 0 for e in runs)
+    brought = sum(e.get("from_fix") or 0 for e in runs)
+    if missed or brought:
+        # a line that did not change since the round before was there to be found then: many such
+        # findings say a seat reviews in instalments, not that the fixes break things
+        out(f"- later review rounds: {missed} findings on lines the round before had read unchanged, "
+            f"{brought} on lines a fix changed")
     blocked = [e for e in runs if e.get("status") == "blocked"]
     if blocked:
         out(f"- blocked {len(blocked)} times: " + "; ".join(f"{e['card']} ({(e.get('why') or '?')[:70]})"

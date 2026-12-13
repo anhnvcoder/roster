@@ -22,7 +22,7 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   message, a `repr`, a log line or a traceback, including the errors a library raises on it (a
   validator that echoes its input, an HTTP error that prints its request). Test the failure path
   and assert the secret is not in what it prints.
-  Run the narrowest relevant tests first, then the project's whole suite if it is cheap. When
+- Run the narrowest relevant tests first, then the project's whole suite if it is cheap. When
   you change code that other packages or modules use, run their tests too, even if the
   Definition of Done names only yours; a caller you broke is part of your change. A test that
   also fails without your change is not yours to fix: say so in Result and go on. When your card
@@ -37,7 +37,7 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   guess and name what would confirm it.
 - Done means every Definition of Done item holds and the tests you ran pass. In "## Result" list
   each DoD item with how you checked it (command and outcome). If you could not run a check, say
-  so; never report a check you did not run. When your card owns an evidence folder
-  (`.roster/runs/<run>/evidence/<card id>/`), save the proof there (the commands with their output,
-  screenshots, the check script and its run) and name the files in Result: the reviewer reads them
-  first, and roster sends an empty folder back.
+  so; never report a check you did not run. Your card's evidence folder
+  (`.roster/runs/<run>/evidence/<card id>/`) is yours to write, listed in `owns` or not: save the
+  proof there (the commands with their output, screenshots, the check script and its run) and name
+  the files in Result for the reviewer. When `owns` lists it, roster sends an empty folder back.

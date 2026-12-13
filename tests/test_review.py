@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import card, cli, config, review, runner
+from roster import card, cli, config, events, review, runner
 from tests.test_runner import CARD, RunnerBase
 
 SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
@@ -304,6 +304,112 @@ class ReviewCommandTest(RunnerBase):
         card.set_fields(path, {"status": "done"})
         review.review_card(self.card, meta)
         self.assertEqual(card.read(path)[0].get("sandbox"), "false")
+
+    def test_a_run_that_reads_the_spec_first_puts_the_dev_result_after_the_reviewers_own_pass(self):
+        meta = {"id": "T-1", "owns": ["src/"]}
+        plain = review.review_card(self.card, meta).read_text()
+        self.assertNotIn("review_order", plain)
+        self.assertIn("(the dev card: what was asked, and its Result)", plain)
+        for absent in ("## Spec", "## Own pass", "spec-first"):
+            self.assertNotIn(absent, plain)
+        self.assertFalse(review.spec_first({}, self.card))
+        (self.card.parent.parent / "run.json").write_text('{"review_spec_first": true}')
+        self.assertTrue(review.spec_first({}, self.card))
+        (self.card.parent.parent / "run.json").write_text('{"review_spec_first": false}')
+        self.assertFalse(review.spec_first({"review_spec_first": True}, self.card))  # the run says no
+
+    SPEC_MARKS = ("GOAL-MARK-1a", "READ-MARK-2b", "EDGE-MARK-3c", "DOD-MARK-4d", "UPSTREAM-MARK-5e")
+    CLAIM_MARKS = ("RESULT-MARK-7f", "SOLUTION-MARK-8a", "ASSUMED-MARK-9b", "EVIDENCE-MARK-0c")
+
+    def marked_dev_card(self):
+        """A dev card whose spec and whose claims each carry a mark, with its evidence folder."""
+        dev = self.card.with_name("T-2.md")
+        dev.write_text("---\nid: T-2\nrole: dev\nstatus: done\nupdated: 2026-01-01T00:00:00Z\nattempts: 1\n"
+                       "base_tree: aaaa1111\nhead_tree: bbbb2222\nowns:\n  - src/\n---\n# T-2\n\n"
+                       "## Goal\nGOAL-MARK-1a: handle an empty list.\n\n## Read first\n- READ-MARK-2b `docs/x.md`\n\n"
+                       "## Edge cases\n- EDGE-MARK-3c: an empty list\n\n## Definition of Done\n- [x] DOD-MARK-4d tests pass\n\n"
+                       "## Upstream changes\n- UPSTREAM-MARK-5e src/a.py\n\n"
+                       "## Result\nRESULT-MARK-7f done; SOLUTION-MARK-8a: guard with `if not xs`.\n\n"
+                       "## Blockers / Questions\nAssumed: ASSUMED-MARK-9b\n")
+        evidence = runner.evidence_dir(dev)
+        evidence.mkdir(parents=True)
+        (evidence / "run.txt").write_text("EVIDENCE-MARK-0c all green\n")
+        return dev
+
+    def test_a_spec_first_review_card_holds_the_spec_and_none_of_the_devs_claims(self):
+        dev = self.marked_dev_card()
+        path = review.review_card(dev, card.read(dev)[0], spec_first=True)
+        meta, body = card.read(path)
+        self.assertEqual(meta["review_order"], "spec-first")
+        spec = card.section(body, "## Spec")
+        for mark in self.SPEC_MARKS:  # all of what was asked, from the card alone
+            self.assertIn(mark, spec)
+        self.assertIn("- [ ] DOD-MARK-4d", spec)  # the box the dev ticked is its claim: unticked
+        for mark in self.CLAIM_MARKS:  # nothing the dev wrote back or proved
+            self.assertNotIn(mark, path.read_text())
+            self.assertNotIn(mark, runner.compose_prompt("reviewer"))
+        read = card.section(body, "## Read first")
+        self.assertIn("`git diff aaaa1111 bbbb2222 -- <paths above>`", read)
+        later = read.index('only once "## Own pass" is written')
+        self.assertGreater(read.index(str(dev)), later)  # the dev card and its evidence only after the pass
+        self.assertGreater(read.index(f"{runner.evidence_dir(dev)}/"), later)
+        self.assertIn("Own pass written from the spec and the diff", card.section(body, "## Definition of Done"))
+        self.assertIn("<!-- worker: before you open the dev card", card.section(body, "## Own pass"))
+        # one rule in the prompt: the role defers to the card's order, rather than the card overriding the role
+        role = (runner.ROLES_DIR / "reviewer.md").read_text()
+        self.assertIn("`review_order: spec-first`", role)
+        self.assertNotIn("comes before your role", path.read_text())
+        # the next round: this round's spec and trees, an empty own pass, the last verdict kept
+        card.set_section(path, "## Own pass", "cases: empty list; finding: none")
+        card.set_section(path, "## Result", "Verdict: changes-requested\n- P1 correctness: x — src/a.py:1")
+        dev.write_text(dev.read_text().replace("GOAL-MARK-1a", "GOAL-MARK-1z").replace("bbbb2222", "cccc3333"))
+        review.review_card(dev, card.read(dev)[0], spec_first=False)  # a run turned off later keeps the card's order
+        body = card.read(path)[1]
+        self.assertIn("GOAL-MARK-1z", card.section(body, "## Spec"))
+        self.assertIn("`git diff aaaa1111 cccc3333 -- <paths above>`", card.section(body, "## Read first"))
+        self.assertNotIn("cases: empty list", card.section(body, "## Own pass"))
+        self.assertIn("P1 correctness", card.section(body, "## Previous review"))
+        self.assertNotIn("RESULT-MARK-7f", path.read_text())
+
+    def test_the_ledger_says_whether_a_review_saw_the_dev_result_before_its_own_pass(self):
+        dev = self.marked_dev_card()
+        root = self.w.project
+        path = review.review_card(dev, card.read(dev)[0], spec_first=True)
+        evidence = runner.rel(runner.evidence_dir(dev), root)
+        reading = lambda *calls: runner.review_reading(root, path, card.read(path)[0], list(calls))
+        own = ("Edit", str(path), None)
+        self.assertEqual(reading(("Bash", f"cat {path}", None), ("Bash", "git diff aaaa1111 bbbb2222 -- src/", None),
+                                 own, ("Read", str(dev), None)),
+                         {"review_order": "spec-first", "result_first": False, "own_pass": False})
+        self.assertEqual(reading(("Read", str(dev), None), own)["result_first"], True)
+        self.assertEqual(reading(("Bash", f"ls {evidence}", None), own)["result_first"], True)  # evidence too
+        self.assertNotIn("result_first", reading(("Bash", "git diff", None), own))  # never opened
+        card.set_section(path, "## Own pass", "cases: empty list")
+        self.assertTrue(reading(own)["own_pass"])
+        plain = review.review_card(dev.with_name("T-1.md"), {"id": "T-1", "owns": ["src/"]})
+        self.assertEqual(runner.review_reading(root, plain, card.read(plain)[0], [("Read", str(self.card), None)]),
+                         {"review_order": "default", "result_first": True})
+
+    def test_a_later_round_tells_a_finding_the_fix_brought_from_one_missed_before(self):
+        src = self.w.project / "src" / "f.py"
+        src.write_text("".join(f"line{i} = {i}\n" for i in range(1, 31)))
+        first = runner.trees_of(self.w.project, [self.w.project])
+        meta = {"id": "T-1", "owns": ["src/"], "head_tree": first}
+        path = review.review_card(self.card, meta)
+        self.assertEqual(card.read(path)[0]["reviewed_tree"], first)
+        card.set_fields(path, {"status": "done"})
+        src.write_text(src.read_text().replace("line20 = 20", "line20 = fixed"))  # the fix round
+        second = runner.trees_of(self.w.project, [self.w.project])
+        review.review_card(self.card, {**meta, "head_tree": second})
+        rmeta = card.read(path)[0]
+        self.assertEqual((rmeta["previous_tree"], rmeta["reviewed_tree"]), (first, second))
+        found = events.findings("Verdict: changes-requested\nP1 [logic] src/f.py:20 — x\n"
+                                       "P1 [errors] src/f.py:5 — y\nP2 [test] src/f.py — z\n")
+        out = runner.finding_origins(self.w.project, path, found)
+        self.assertEqual([f.get("origin") for f in out["findings"]], ["fix", "missed", None])
+        self.assertEqual((out["from_fix"], out["missed_earlier"]), (1, 1))
+        card.set_fields(path, {"previous_tree": ""})  # a first round: nothing to tell apart
+        self.assertNotIn("missed_earlier", runner.finding_origins(self.w.project, path, found))
 
     def cross_setup(self, writer="claude", run=None):
         """The dev card's log says who wrote it; cross review maps the other family to profile `cx`,

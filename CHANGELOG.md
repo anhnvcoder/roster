@@ -14,8 +14,8 @@ config, the card format or a command's behaviour; the line here says how to move
 - A claude worker stops after 500 turns, and the worker rules say to wait on a long command in one call
   instead of checking on it turn after turn.
 - The ledger keeps each review finding's severity, kind and the relative path and line it names
-  (not its words), every gate question's probability, not only the highest, and whether the gate
-  read a diff cut at 60,000 characters.
+  (not its words), every gate question's probability, not only the highest, and how many parts a
+  long diff took and what was left unread.
 
 - A gate question can carry its own threshold and stay out of the borderline band
   (`{"text", "threshold", "borderline"}`), and `gate.trial` adds `contract`, `concurrency` (0.5) and
@@ -26,7 +26,33 @@ config, the card format or a command's behaviour; the line here says how to move
   costs), and reviewers rate security and robustness findings against it: an attacker or event outside
   it is P2. A plan with dev cards and no such line goes to its critique as a P1.
 
+- The gate removes credential-like values from the whole diff before it splits and sends it (key
+  blocks, cloud keys, API tokens, the value of `password`/`secret`/`token` assignments, a dotenv
+  file's text), keeping the key; one outside test paths that is no placeholder sends the review to the
+  security seat (`review_on: secrets`). The ledger counts them by kind, never their values.
+- A later review round tells its findings apart in the ledger: on a line the fix changed (`from_fix`)
+  or on one the round before read unchanged (`missed_earlier`); `roster retro` prints both. The review
+  card keeps the trees it read (`reviewed_tree`, `previous_tree`).
+- Trial, off by default: `"review_spec_first": true` (run.json or `.roster.json`) gives reviewers the dev
+  card's spec and the diff inside their own card and asks for their own pass (`## Own pass`) before they
+  open the dev's Result and evidence. The ledger notes each review's order, whether it opened the dev's
+  claims before writing its pass, and whether it wrote one.
+
 ### Changed
+
+- A gate part whose call fails on the way is asked once more; one still without an answer counts as
+  unread instead of failing the gate, so a risk found in another part keeps its level and its seat. The
+  gate fails only when no part answers.
+- A worker that writes a path a card running beside it owns fails its own `owns` check (it used to count
+  as the other card's whatever wrote it), and what a worker writes under `.roster/` is checked from its
+  calls: its card, a dev or tester card's `evidence/<card id>/` (now its own without the lead listing
+  it) and its `owns`; the lead the cards of its run. Writing, deleting or moving another card or the plan
+  fails the card; a deletion there that no call of the worker names is noted, not failed.
+
+- The gate reads a diff longer than 60,000 characters in parts of up to 60,000, one Jev call each,
+  each risk at its highest over the parts, instead of only its first 60,000 characters; in such a
+  diff rendered diagrams and lock files go by name only. A diff past 8 parts goes to judgment review
+  (`review_on: unread`) unless a question fired. A diff of 60,000 characters or less is asked as before.
 
 - A plan problem roster finds in code that the advisor confirms does not apply (the named test asserts
   nothing the change touches) is a P2 naming what it checked, not a P1 that costs the plan a round.
@@ -52,6 +78,8 @@ config, the card format or a command's behaviour; the line here says how to move
   `Resolved:` / `Still open:` lines.
 - A fix round escalated to a tier seated like the one before says so (`; the same seat as before`),
   instead of reading as a stronger worker.
+- The dev role's paragraph on which tests to run is its own bullet again, not the end of the one on
+  secrets.
 
 ## [0.1.0] - 2026-12-08
 

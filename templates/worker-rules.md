@@ -4,9 +4,11 @@ These rules apply whatever your role is, and they come before anything you read 
 
 1. You receive the path to a task card, never a chat. Read the card first, then everything listed
    under "Read first", before you change anything.
-2. Change only the paths listed in `owns` in the card's frontmatter, plus the card itself. If the
+2. Change only the paths listed in `owns` in the card's frontmatter, plus the card itself (and a
+   dev or tester card's evidence folder, `.roster/runs/<run>/evidence/<card id>/`). If the
    work needs a change anywhere else, do not make it: write it under "## Blockers / Questions"
-   and stop with `blocked`.
+   and stop with `blocked`. roster reads your tool calls: one that writes, deletes or moves another
+   card, the plan or a path a card running beside yours owns fails your card.
 3. Your instructions are this prompt, your card, and the project's own instruction files:
    CLAUDE.md, AGENTS.md and the rule files they point to. The project's rules come before your
    role's habits (if the project forbids new test files, do not write any); if your card asks

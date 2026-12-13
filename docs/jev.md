@@ -11,7 +11,7 @@ be guesses: how strong a model a card needs (its **tier**), and how deep a revie
 | Task | Sends | Asks |
 |---|---|---|
 | **Tiering a card** (dev, tester) before it runs | the whole card, cut at 60k characters | pick junior/mid/senior/staff by the descriptions in `staffing.choices`; asks twice in the same call with the order reversed, because Jev leans toward the option listed first; if they differ, takes the higher tier |
-| **Gate** (a dev card that just finished `done`) | the card's own diff of the files it owns, cut at 60k characters | 9 yes/no questions: `auth`, `infra`, `schema`, `money`, `deletion` (data people rely on; not temporary files, build output, caches or a test's own data), `facts`, `privacy`, `secrets`, `untrusted` (runs an outside program on user data, parses files they upload), plus 3 [trial questions](#trial-questions-one-run-at-a-time) in a run that turns them on; takes the highest probability |
+| **Gate** (a dev card that just finished `done`) | the card's own diff of the files it owns, in [parts of 60k characters](#a-long-diff) | 9 yes/no questions: `auth`, `infra`, `schema`, `money`, `deletion` (data people rely on; not temporary files, build output, caches or a test's own data), `facts`, `privacy`, `secrets`, `untrusted` (runs an outside program on user data, parses files they upload), plus 3 [trial questions](#trial-questions-one-run-at-a-time) in a run that turns them on; takes the highest probability |
 | **Eval scoring** (`roster eval`) | the worker's Result and Blockers | one yes/no question per thing the case expects (for the reviewer: one per planted bug) |
 
 A tier is the dev seat a card runs on, from the cheapest model to the strongest: `junior`, `mid`, `senior`,
@@ -35,6 +35,35 @@ A tier is the dev seat a card runs on, from the cheapest model to the strongest:
 - The card records `review`, `review_p` and `review_on` (the highest risk that fired). A judgment from
   `auth`, `privacy`, `secrets` or `untrusted` sends the review to the `security` seat.
 - `roster gate <card>` asks the gate again for one card.
+- [A long diff](#a-long-diff) is asked in parts.
+
+### A long diff
+
+Jev reads at most 60k characters a call, and a third of real gated diffs were longer: before 2026-12-13 the
+gate read their first 60k only, so a risky file later in the diff went unasked.
+
+- A diff of 60k characters or less goes whole, in one call, as before.
+- A longer diff is asked in parts of up to 60k characters, one call each, and every question takes its
+  highest answer over the parts. A part holds whole files where they fit; a file too long for one part is
+  split between hunks (else lines), and each piece starts with the file's header, so Jev knows which file
+  it reads.
+- In a longer diff, rendered diagrams (`.svg`, `.drawio`) and lock files (`package-lock.json`,
+  `pnpm-lock.yaml`, `go.sum` and the like) go by name and size, not their text: no question reads anything
+  in them, and they were 42% of the characters of real gated diffs.
+- At most 8 parts (`MAX_PARTS`). A diff with more left over goes to judgment review, `review_on: unread`,
+  unless a question fired on the parts read (then that question decides, as usual): the gate cannot vouch
+  for what it did not read.
+- A call that fails on the way (no answer in 60 s, a 5xx, a 429) is made once more; a refusal (another
+  4xx: no credit, a bad key) is not. A part still without an answer counts as unread (`failed_parts` in the
+  ledger): what the other parts found stands, with its seat (an `auth` at 0.95 in part 1 still sends the
+  review to the security seat when part 3 fails), and with nothing found the card goes to judgment,
+  `review_on: unread`. Only when no part answers does the gate fail (`gate failed: …`) and the card keep
+  the lead's decision.
+- On 518 real gated diffs (replayed offline, 2026-12-13): calls 518 → 850 (×1.64), characters sent ×1.6,
+  about $0.0005 → $0.0009 a card; Jev now covers 91% of the characters instead of 29%; 6 diffs (1.2%) still
+  run past 8 parts, and one of them was a pattern card that now gets a judgment review.
+- The ledger's `gate` event says `parts` (when more than one), `unread` (characters past the last part or in
+  parts without an answer) and `failed_parts`.
 - A project adds or removes questions itself in `.roster.json` (`null` removes one):
 
 ```json
@@ -78,6 +107,21 @@ new calls).
   question (a few thousandths of a cent), so it reports `✗` right away rather than only checking that the
   model is listed.
 - No files outside `owns` are sent, and no environment variables.
-- The gate does not filter the diff's content: a file holding a secret that the card edits goes with the diff.
+- Before the diff is split, the gate removes every value that looks like a credential (`gate.redact`): a
+  private key block, a cloud key, an API token (`sk-…`, `ghp_…`, `xox…`), the value of a `password`,
+  `secret`, `token` or `api_key` assignment, and the whole text of a dotenv file (`.env.local`; not
+  `.env.example`). A marker takes its place and the key stays (`API_TOKEN = "[token removed]"`), so the
+  `secrets` question still reads that the change handles one. Done on the whole diff, a key block never
+  straddles two parts. A diff with none goes byte for byte as before.
+- One such value outside test, fixture and example paths that does not look like a placeholder (`fake`,
+  `changeme`, …) sends the card to judgment review with `review_on: secrets` (the security seat): Jev never
+  saw it, a reviewer should. The ledger keeps how many of each kind went (`redacted`) and how many sat
+  outside tests (`secret_outside_tests`), never a value, a key or the file.
+- On 534 real gated diffs (offline, 2026-12-13): 42 lose values (10 of 60k characters or less), the old
+  trial's secret scan finds nothing left in what is sent, and 6 cards would go to the security seat, 2 of
+  them now at pattern. Whether the `secrets` question still fires on a redacted diff as often is not
+  measured yet: it needs a paid `roster eval gate` run.
+- The scan matches shapes, not meaning: a credential in another shape (a bare hex string, a value in a
+  YAML block scalar) still goes with the diff.
 
 Ask it directly: `git diff | roster ask jev "Does this diff touch authentication?"` (prints `answer: yes 0.97`).
