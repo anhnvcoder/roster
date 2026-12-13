@@ -51,6 +51,13 @@ card and its `owns` sit in `.roster/active/`.
   file tree: a card that edits a file without taking that file's own test (`x.test.ts`, `test_x.py`,
   `x_test.go`…, same language, same area of the tree) when no card takes it, or that takes a file that
   does not exist while the repo has a file of the same name elsewhere (wrong folder).
+  Three more warnings are written but off (`runner.PLAN_WARNINGS_ON`) until a measure on past plans
+  finds them right at least 70% of the time: `dod-masked` (a DoD command whose failure cannot show:
+  `|| true`, `; exit 0`, a pipe into `tail`/`tee` without pipefail), `unordered-path` (a card's spec
+  names a file another card owns, with no `after:` path between them) and `companion` (a card changes a
+  dependency manifest but owns not its lock file). On the 30 plans measured before release, the first
+  never fired, the second was right in 1 of 29 (most named files were read as they were, or the other
+  card's change did not touch what the card used) and the third fired once, wrongly.
 - Files produced during the run (cache, logs, coverage) must be in `.gitignore`.
 
 ## What workers may do

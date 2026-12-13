@@ -1325,6 +1325,77 @@ class PlanReviewTest(RunnerBase):
         self.assertNotIn("docs/new.md", found)  # a new file of its own: nothing like it exists
         self.assertNotIn("README.md, which", found)  # a name too common to point anywhere
 
+    def plan_for_warnings(self):
+        # T-1 changes a shared file and two manifests; T-2 runs after T-1, T-4 after T-2, T-3 beside them
+        self.plan(cards=4)
+        root = self.w.project
+        for f in ("lib/shared/util.py", "apps/web/package.json", "pnpm-lock.yaml", "svc/go.mod", "svc/go.sum",
+                  "tools/go.mod", "go.sum"):
+            (root / f).parent.mkdir(parents=True, exist_ok=True)
+            (root / f).write_text("x\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "files")
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace("## Result\n", "## Result\n- T-1 dev — a — after: none — review: pattern\n"
+                                                 "- T-2 dev — b — after: T-1 — review: pattern\n"
+                                                 "- T-3 dev — c — after: none — review: pattern\n"
+                                                 "- T-4 dev — d — after: T-2 — review: pattern\n"))
+        def write(cid, owns, goal, dod="- [ ] `make test` passes"):
+            p = self.card.parent / f"{cid}.md"
+            head = re.sub(r"owns:\n(  - .*\n)*", "owns:\n" + "".join(f"  - {x}\n" for x in owns), p.read_text())
+            p.write_text(head.split(f"# {cid}")[0] + f"# {cid}\n\n## Goal\n{goal}\n\n## Definition of Done\n{dod}\n\n"
+                                                     "## Result\n")
+        write("T-1", ["lib/shared/util.py", "apps/web/package.json", "svc/go.mod", "tools/go.mod", "src/"], "x",
+              "- [ ] `pnpm test || true` passes\n- [ ] `make check | tail -5` exits 0\n"
+              "- [ ] `grep -q x f || echo missing` prints nothing\n"
+              "- [ ] `set -o pipefail; make check | tail -5` exits 0\n- [ ] `make check` exits 0")
+        write("T-2", ["docs/"], "call `lib/shared/util.py` as T-1 leaves it")
+        write("T-3", ["docs/b/"], "call `lib/shared/util.py:42`, read `src/a.py`, see https://example.com/lib/shared/x")
+        write("T-4", ["lib/"], "uses `lib/shared/util.py`")  # after T-1 through T-2; it owns the folder anyway
+        return self.card.parent
+
+    def test_plan_warnings_not_yet_measured_stay_off(self):
+        cards = self.plan_for_warnings()
+        found = "\n".join(runner.plan_problems(cards))
+        for words in ("whose command passes even when", "which T-1 owns, but no", "which a change of its dependencies"):
+            self.assertNotIn(words, found)
+
+    def test_a_masked_definition_of_done_command_is_warned_when_turned_on(self):
+        cards = self.plan_for_warnings()
+        with mock.patch.object(runner, "PLAN_WARNINGS_ON", {"dod-masked"}):
+            found = [p for p in runner.plan_problems(cards) if "whose command passes even when" in p]
+        self.assertEqual(found, ["T-1: its Definition of Done has `- [ ] `pnpm test || true` passes`, whose command "
+                                 "passes even when the check fails (`|| true`, `; exit 0`, a pipe into `tail`/`tee` "
+                                 "without pipefail): let the command's own exit status decide"])
+        for line, masked in (("`make check | tail -5` exits 0", True), ("`pnpm vitest --passWithNoTests` passes", True),
+                             ("`make lint; exit 0`", True), ("`grep -q x f || echo missing` prints nothing", False),
+                             ("`set -o pipefail; make check | tail -5` exits 0", False),
+                             ("`make check` exits 0", False), ("`npm run build -- --mode=true` passes", False)):
+            hit = bool(runner.DOD_MASKED.search(line) or (runner.DOD_PIPED.search(line) and runner.DOD_EXIT.search(line)
+                                                          and "pipefail" not in line))
+            self.assertEqual(hit, masked, line)
+
+    def test_a_card_that_names_a_file_another_card_changes_without_after_is_warned_when_turned_on(self):
+        cards = self.plan_for_warnings()
+        with mock.patch.object(runner, "PLAN_WARNINGS_ON", {"unordered-path"}):
+            found = [p for p in runner.plan_problems(cards) if "owns, but no `after:`" in p]
+        # T-2 runs after T-1, T-4 after T-1 through T-2; src/ is too broad to say which file; no URL
+        self.assertEqual(found, ["T-3 names lib/shared/util.py, which T-1 owns, but no `after:` orders them: put T-3 "
+                                 "`after:` T-1 if it needs T-1's change, or say in T-3 that it reads the file as it "
+                                 "is now"])
+
+    def test_a_manifest_changed_without_its_lock_file_is_warned_when_turned_on(self):
+        cards = self.plan_for_warnings()
+        with mock.patch.object(runner, "PLAN_WARNINGS_ON", {"companion"}):
+            found = [p for p in runner.plan_problems(cards) if "which a change of its dependencies" in p]
+        # the workspace lock sits above the package; a go.sum counts only beside its go.mod
+        self.assertEqual([p.split(" but owns not ")[1].split(",")[0] for p in found], ["pnpm-lock.yaml", "svc/go.sum"])
+        self.assertEqual(runner.companions("tools/go.mod", ["go.sum", "tools/go.mod"]), [])
+        t1 = cards / "T-1.md"
+        t1.write_text(t1.read_text().replace("  - src/\n", "  - src/\n  - pnpm-lock.yaml\n  - svc/go.sum\n"))
+        with mock.patch.object(runner, "PLAN_WARNINGS_ON", {"companion"}):
+            self.assertEqual([p for p in runner.plan_problems(cards) if "which a change of its dependencies" in p], [])
+
     def test_a_diff_grep_that_keeps_only_added_or_removed_lines_is_no_plan_problem(self):
         # 2026-12-01: `grep -c '^-|'` counts removed table rows on purpose
         for line, bad in (("`git diff | grep -c TODO` is 0", True),

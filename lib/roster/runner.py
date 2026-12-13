@@ -600,6 +600,17 @@ def not_yet(card_path: Path) -> str | None:
 THREAT_MODEL = re.compile(r"^[-*\s`]*\**threat model\b", re.I | re.M)
 # a grep of a `git diff` that keeps only added (`^+`) or removed (`^-`) lines is right
 GREP_DIFF = re.compile(r"git diff\b[^\n|]*\|\s*(?:e|r|f)?grep\b(?![^\n]*\^(?:\\?[+-]|\[[+-]))")
+# plan warnings turned on only once a measure on past plans finds them right at least 70% of the
+# time (docs/workers.md); a kind not listed here is computed but not reported
+PLAN_WARNINGS_ON: set[str] = set()
+# a Definition of Done command whose failure cannot show: its exit status is masked
+# (`|| true`, `; exit 0`, `set +e`, a test runner told to pass with no tests, a pipe into a pager
+# or `tee` without pipefail on a line that promises an exit status)
+DOD_MASKED = re.compile(r"\|\|\s*(?:true|:|exit\s+0)(?![\w-])|;\s*(?:true|exit\s+0)\s*(?:`|$)|\bset\s+\+e\b|"
+                        r"--pass-?with-?no-?tests\b", re.I)
+# masked only for a line that promises an exit status: `grep -q x f || echo missing` prints nothing
+DOD_PIPED = re.compile(r"`[^`]*(?:\|\s*(?:tee|tail|head|less|cat)\b|\|\|\s*(?:echo|printf)\b)[^`]*`")
+DOD_EXIT = re.compile(r"\bexit(?:s|ed)?\b|\bpass(?:es)?\b|\bsucceeds?\b|\bgreen\b|\bfails?\b", re.I)
 
 
 def card_problems(cards_dir: Path, ids: list[str], planned: dict, definitions: str,
@@ -619,6 +630,12 @@ def card_problems(cards_dir: Path, ids: list[str], planned: dict, definitions: s
             problems.append(f"{cid}: its Definition of Done greps a `git diff` without keeping only added lines "
                             f"(`grep '^+'` first, or `^-` for removed ones): the other lines match too, so the "
                             f"check lies")
+        masked = [ln.strip() for ln in dod.splitlines()
+                  if DOD_MASKED.search(ln) or (DOD_PIPED.search(ln) and DOD_EXIT.search(ln) and "pipefail" not in ln)]
+        if masked and "dod-masked" in PLAN_WARNINGS_ON:
+            problems.append(f"{cid}: its Definition of Done has `{masked[0][:80]}`, whose command passes even when "
+                            f"the check fails (`|| true`, `; exit 0`, a pipe into `tail`/`tee` without pipefail): "
+                            f"let the command's own exit status decide")
         for rule in rules or []:
             hit = next((ln for ln in dod.splitlines() if re.search(rule["pattern"], ln)), None)
             if hit:
@@ -700,8 +717,39 @@ def plan_problems(cards_dir: Path, pending: bool = False, rules: list | None = N
         problems.append("the lead's `## Definitions` has no `threat model` line: who runs the change, who can reach "
                         "its inputs, files and network, and what a failure costs; reviewers rate security and "
                         "robustness findings against it")
+    if "unordered-path" in PLAN_WARNINGS_ON:
+        problems += path_dependency_problems(cards_dir, [c for c in ids if open_(c)], planned, ordered)
     return (problems + card_problems(cards_dir, [c for c in ids if open_(c)], planned, definitions, rules)
             + owned_file_problems(cards_dir, [c for c in ids if open_(c)], planned))
+
+
+# a path a card's text names: with a folder in it, not a URL, not roster's own files
+NAMED_PATH = re.compile(r"(?<![\w:/.-])((?:\.?[\w@+-]+/)+[\w@+.-]*[\w])")
+SPEC_PARTS = ("## Goal", "## Read first", "## Edge cases", "## Definition of Done")
+
+
+def path_dependency_problems(cards_dir: Path, ids: list[str], planned: dict, ordered) -> list[str]:
+    """A planned card whose spec names a file another card of the plan owns, with no `after:` path
+    between the two either way (`ordered` follows `after:` through other cards): it reads that file
+    as it is when it happens to run, before or after the other card changes it. Paths both own are
+    the overlap rule's; a broad folder (one level, such as `src/`) says nothing about a file."""
+    problems = []
+    for b in ids:
+        _, body = card.read(cards_dir / f"{b}.md")
+        text = "\n".join(card.section(body, h) for h in SPEC_PARTS)
+        named = {m.rstrip(".,;:)") for m in NAMED_PATH.findall(text)
+                 if not m.startswith((".roster/", "http")) and "://" not in m}
+        for a in ids:
+            if a == b or ordered(a, b):
+                continue
+            hits = sorted({n for n in named for o in planned[a][1]
+                           if o.rstrip("/").count("/") >= 1 and active.overlap(n, o)
+                           and not any(active.overlap(n, mine) for mine in planned[b][1])})
+            if hits:
+                problems.append(f"{b} names {few(hits)}, which {a} owns, but no `after:` orders them: put {b} "
+                                f"`after:` {a} if it needs {a}'s change, or say in {b} that it reads the file as "
+                                f"it is now")
+    return problems
 
 
 # a file name so common in a tree that one elsewhere says nothing about where a card's file is
@@ -775,12 +823,41 @@ def owned_file_problems(cards_dir: Path, ids: list[str], planned: dict) -> list[
                 if left:
                     problems.append(f"{cid} changes {own} but owns not its test {few(left)}: own it, or say in the "
                                     f"card why the change leaves what it asserts as it is")
+                if "companion" in PLAN_WARNINGS_ON:
+                    left = [c for c in companions(own, tracked) if not owned(c)]
+                    if left:
+                        problems.append(f"{cid} changes {own} but owns not {few(left)}, which a change of its "
+                                        f"dependencies rewrites: own it, or say in the card that the "
+                                        f"dependencies stay as they are")
             elif name.lower() not in COMMON_NAMES:
                 elsewhere = [p for p in by_name.get(name.lower(), []) if p != own]
                 if 0 < len(elsewhere) <= 3:
                     problems.append(f"{cid} owns {own}, which does not exist; the repository has {few(elsewhere)}: "
                                     f"fix the path, or say in the card that it makes a new file there")
     return problems
+
+
+# a dependency manifest and the lock files a change of its dependencies rewrites: beside it, or
+# (a workspace) in a folder above it
+LOCKS = {"package.json": ("pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb", "bun.lock"),
+         "go.mod": ("go.sum",), "cargo.toml": ("Cargo.lock",), "pyproject.toml": ("uv.lock", "poetry.lock"),
+         "composer.json": ("composer.lock",)}
+
+
+def companions(path: str, tracked: list[str]) -> list[str]:
+    """The tracked lock files of a dependency manifest: the nearest folder, from its own up, that
+    holds one (a go.sum only beside its go.mod)."""
+    names = LOCKS.get(os.path.basename(path).lower())
+    if not names:
+        return []
+    have = set(tracked)
+    folder = os.path.dirname(path)
+    while True:
+        found = [os.path.join(folder, n) if folder else n for n in names
+                 if (os.path.join(folder, n) if folder else n) in have]
+        if found or not folder or names == ("go.sum",):
+            return found
+        folder = os.path.dirname(folder)
 
 
 # the lead's questions for the user and the main session's answers, list lines of its Blockers:

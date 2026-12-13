@@ -37,6 +37,10 @@ config, the card format or a command's behaviour; the line here says how to move
   card's spec and the diff inside their own card and asks for their own pass (`## Own pass`) before they
   open the dev's Result and evidence. The ledger notes each review's order, whether it opened the dev's
   claims before writing its pass, and whether it wrote one.
+- Three plan check warnings, off by default (`runner.PLAN_WARNINGS_ON`): a Definition of Done command
+  whose failure cannot show (`dod-masked`), a card naming a file another card owns with no `after:`
+  between them, `after:` followed through other cards (`unordered-path`), and a changed dependency
+  manifest without its lock file (`companion`). None reached 70% right on 30 past plans, so none is on.
 
 ### Changed
 
