@@ -1899,6 +1899,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                       seconds=round(seconds), cost=output.cost_usd, tokens=output.tokens, owns=owns_note,
                       reply=reply, fallbacks=len(hops), **replay, **({"quota": used} if used else {}),
                       **({"why": blocked_why(output.reply, job.card_path)} if status == "blocked" else {}),
+                      **({"stop": reason} if reason and status not in FINISHED else {}),
                       **(finding_origins(root, job.card_path, events.review_of(job.card_path))
                          if job.role in events.REVIEWING else {}),
                       **(review_reading(root, job.card_path, job.meta, tool_inputs(segment) + codex_calls(segment)

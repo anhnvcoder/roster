@@ -35,7 +35,8 @@ and `roster stats` measure what real runs did.
   or `done`.
 - A `blocked` turn records its reason (`why`, the worker's STATUS line); `roster stats` groups them by kind
   (waiting on outside work, a question, access, environment, depending on another card) to know whether to fix
-  the lead prompt or add resources. For an engine that reports no cost (Codex), `roster stats` estimates it
+  the lead prompt or add resources. A turn the engine cut off (quota, login, outage, a session that
+  died) records why (`stop`), so how often quota stops work can be counted. For an engine that reports no cost (Codex), `roster stats` estimates it
   from tokens with `prices` ([configuration](config.md)).
 - `roster lessons` and `roster retro <run>` read the findings of the review cards (by kind) plus the times the
   main session fixed by hand, to know which bugs repeat and should become a check

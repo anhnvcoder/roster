@@ -2813,6 +2813,9 @@ class AgyTest(RunnerBase):
         self.assertIn("may hold this cut-off run's partial change", self.card.read_text())  # the next worker reads it
         # when the windows are full again, in local time (the fake's are fixed instants)
         self.assertRegex(self.card.read_text(), r"agy left: 5h \d+% full at [^,]+, week \d+% full at ")
+        # the ledger says why the run stopped, so cuts by quota or outage can be counted later
+        from roster import events
+        self.assertEqual(json.loads(events.path().read_text().splitlines()[-1])["stop"], "rate limit or quota")
 
     def test_no_worker_without_a_sandbox_starts_while_a_tunnel_is_open(self):
         before = self.card.read_text()

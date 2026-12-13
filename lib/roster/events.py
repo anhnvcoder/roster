@@ -21,7 +21,8 @@ Kinds and their fields, besides `ts` (UTC ISO), `kind`, `project`, `run` and `ca
   as from_fix and missed_earlier); a reviewer's run adds review_order (spec-first or default),
   result_first (default: a call named the dev card; spec-first: one named the dev card or its
   evidence before the review card was written) and, spec-first, own_pass; a blocked run adds
-  why (its STATUS line)
+  why (its STATUS line); a run the engine cut off adds stop (rate limit or quota, login failed,
+  model unavailable, api error, offline, cut off, refusal)
 - gate: level, p (the deciding question's probability), on, signals (every question's probability,
   {"auth": 0.12, …}; lines from before 2026-12-12 and imported ones have none), band_p (the
   probability the borderline band reads, when it differs from p: some question has
