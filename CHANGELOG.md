@@ -101,6 +101,13 @@ config, the card format or a command's behaviour; the line here says how to move
 - A script fed through a heredoc that writes a file through a variable (`p='…'` then `open(p, 'w')`)
   counts as writing it: a spec-first review whose own pass was written that way read as having opened
   the dev's Result first.
+- The cross final review a lead asks for (`cross: [final]`) gives way to a reviewer the user picked
+  (`--profile`, `"review"` in `run.json`), and the worker rules let a lead write that one field.
+- A cross reviewer is picked against the engine the work or the main final review ended on after a
+  fallback, and none is added on an engine that was just cut off.
+- A cross reviewer is skipped as cut off only when its engine stopped (its card left `doing`): one a
+  guard failed is an error of the command, not a quota note. None runs when the main review did not
+  finish, and `roster status` asks for the main final review even when a cross one is done.
 - A script heredoc no longer counts as writing a file it only compares with (`>`) or as writing the
   watched file when it writes another one, and a delimiter with a hyphen (`END-PY`) is read as one.
 - A spec-first review card leaves the dev's evidence folder out of its paths under review, and a diff

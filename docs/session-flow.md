@@ -40,12 +40,14 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    changes: revise it, then run the critique again. Pass `--skip-plan-review` only when the user
    said to skip it.
 3. **Stop and show the user** the plan, the advisor's verdict and the review decisions. Run no
-   dev card before they approve. Each review has one reviewer: do not ask about cross review.
-   Only when the user asks for it, add `"cross": true` to the run's `run.json` (keep any
+   dev card before they approve. Do not ask about cross review. A lead whose threat model rates
+   a failure as lost, leaked or misplaced data writes `cross: [final]` in its card: the final
+   review then gets a second reviewer from the other model family; say so with the plan.
+   Only when the user asks for more, add `"cross": true` to the run's `run.json` (keep any
    `profile` there): the other model family also critiques the plan, reviews each judgment or
    security card the first family wrote, and joins the final review (it spends that family's
-   quota). When the user puts the reviews on one family (`"review": "codex-sub"`), the other
-   family does not review as well.
+   quota); `"cross": false` when they want none. When the user puts the reviews on one family
+   (`"review": "codex-sub"`), the other family does not review as well.
 4. **Build.** `roster run dev <card>` per approved card. roster seats each card on a tier picked
    by Jev (or the `tier:` the card names), and after it ends `done` the review gate writes
    `review: judgment|pattern` into it. The order is the `after:` of each line in the lead card's
@@ -116,7 +118,10 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    approved (before the plan's final check card, if it has one), run `roster review <lead card>
    --final`: a reviewer on the `final` seat reads the run's whole change for what falls between
    the cards (contracts between parts, code that departs from the decisions, flows that cross
-   cards, work no card owned) and writes `<lead id>.final-review.md`. It forms its own view before
+   cards, work no card owned) and writes `<lead id>.final-review.md`; a cross reviewer, when the run
+   has one, writes `<lead id>.final-review-<profile>.md` beside it. Read every final review of the
+   round: the run's verdict is the worst of them, and the findings of each count (the command exits 0
+   whatever they say). Each forms its own view before
    reading the cards' reviews, then reads them only to check each fix was made everywhere it
    applies and that each finding left unfixed has its true severity; drop what those reviews
    already reported before you act on it, unless it now names a higher severity. Its P0/P1 findings are

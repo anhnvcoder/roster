@@ -126,17 +126,27 @@ Rules for the main session:
     - plan → an advisor from a different family than the lead;
     - judgment / security card → a reviewer from a different family than the card's writer;
     - final review → a reviewer from a different family than the main final reviewer;
+    - "the writer" and "the main final reviewer" are the engine the run ended on: after a fallback
+      (Claude out of quota, agy took over) the other family is Claude's again, and none is added when
+      that engine was the one just cut off;
     - pattern cards do not get one, to save quota.
   - A list covers what it names: `["final"]` is one extra review of the whole run, the cheapest place
     for a second family; `["plan", "final", "judgment", "pattern"]` covers every step.
   - When `run.json` says nothing, a lead whose threat model rates a failure as lost, leaked or misplaced
     data writes `cross: [final]` in its card's frontmatter, and the final review gets its cross reviewer;
-    `"cross": false` in `run.json` turns that off.
+    `"cross": false` in `run.json` turns that off, and so does a reviewer the user picked (`--profile`,
+    `"review"` in `run.json`).
 - No cross reviewer is added when a reviewer from another family already sits there (for example
   `--also`, or a card agy wrote that Claude reviews).
 - When the other family is missing (the project does not allow it, not logged in, out of quota, or a tunnel
   is open beside a reviewer with no sandbox such as agy): roster skips it with a note line, and the main
-  review decides. `--no-cross` turns it off for one command.
+  review decides. The same holds when its engine stops mid-review (its card stays `doing`, which roster
+  closes as `failed`); a cross card that ends `failed` or `blocked` for any other reason is an error of
+  the command. `--no-cross` turns it off for one command.
+- No cross reviewer runs when the main review did not finish: it adds to the main one, never stands in
+  for it, and `roster status` asks for the main final review however the cross one ended.
+- The verdict is the worst of all the reviewers': a cross reviewer asking for changes holds the card or
+  the run as the main one would. The command's exit code does not carry verdicts; read every review card.
 - Off by default, apart from the lead's `cross: [final]`: it costs a second review on another plan's quota.
 
 ## End-of-run review

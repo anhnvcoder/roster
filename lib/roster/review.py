@@ -519,13 +519,15 @@ def critique_spent(plan_path: Path, rounds: int = runner.MAX_ATTEMPTS) -> str | 
 
 def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool = False,
            out=print, override: dict | None = None, also: list[str] = (), final: bool = False,
-           cross: bool = True, another_round: bool = False) -> int:
+           cross: bool = True, another_round: bool = False, picked: bool = False) -> int:
     """`override` (--engine, --provider, --model, --effort) names who reviews outright, in place of
     the seat's entry, when the user asked for it; like any explicit --model it is not held back by
     model_guards. `also` names profiles that each add a reviewer (or an advisor, for a plan) on
     their own seat for the same card. `cross` lets a run that turned cross review on add one from
     the other model family (`_cross_reviewer`). `another_round` is the user's go-ahead for one more
-    critique of a plan whose critique asked for changes in each of its rounds so far."""
+    critique of a plan whose critique asked for changes in each of its rounds so far. `picked`: the
+    user chose the run's reviewer (`--profile`, `review` in run.json), so the lead's `cross` default
+    gives way to that choice."""
     dev_path = dev_path.resolve()
     meta, body = card.read(dev_path)
     named = any((override or {}).values())  # a reviewer the user named outright: nobody is added
@@ -541,10 +543,15 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         write, target = (lambda name: final_card(dev_path, meta, name)), _target(dev_path, "final-review")
         code = _side_by_side(workers, "reviewer", write, target, "every card of the run", "final review",
                              dry_run, out)
-        # the run's code may come from both families: the other one than the main final reviewer's
-        main = config.resolve(cfg.data, "reviewer", override, _tags(meta), seat(cfg)).engine
-        return _then_cross(cfg, meta, "reviewer", seat, workers, main, write, target, "final review",
-                           code, dry_run, out) if cross and "final" in _cross_levels(cfg, dev_path, meta) else code
+        if not cross or "final" not in _cross_levels(cfg, dev_path, None if picked else meta):
+            return code
+        # the run's code may come from both families: the other one than the family the main final
+        # review ended on (a fallback may have moved it), and not one cut off there just now
+        main, main_card = config.resolve(cfg.data, "reviewer", override, _tags(meta), seat(cfg)).engine, target("")
+        ran, cut = worked_by(cfg.project_root, main_card, str(card.read(main_card)[0].get("id") or main_card.stem),
+                             ("reviewer",)) if main_card.is_file() else (None, set())
+        return _then_cross(cfg, meta, "reviewer", seat, workers[1:], ran or main, write, target,
+                           "final review", code, dry_run, out, cut)
     if final:
         raise ConfigError("--final reviews the whole run; it takes the run's lead card")
     if meta.get("role") == "lead":
@@ -565,9 +572,9 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
                              "plan review", dry_run, out)
         if not cross or "plan" not in _cross_levels(cfg, dev_path):
             return code
-        writer = writer_engine(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem), ("lead",))
+        writer, cut = worked_by(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem), ("lead",))
         return _then_cross(cfg, meta, "advisor", seat, workers, writer, write, target, "plan review",
-                           code, dry_run, out)
+                           code, dry_run, out, cut)
     if meta.get("role") != "dev":
         raise ConfigError(f"{dev_path.name} is a '{meta.get('role')}' card; review takes a dev or lead card")
     if meta.get("status") == "todo" and not runner.attempts_of(meta):
@@ -604,8 +611,8 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
                          one_by_one=True)
     if not cross or level not in _cross_levels(cfg, dev_path):
         return code
-    writer = writer_engine(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem))
-    return _then_cross(cfg, meta, "reviewer", seat, workers, writer, write, target, why, code, dry_run, out)
+    writer, cut = worked_by(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem))
+    return _then_cross(cfg, meta, "reviewer", seat, workers, writer, write, target, why, code, dry_run, out, cut)
 
 
 # why a cross reviewer may end without a verdict that says nothing about the change
@@ -629,24 +636,34 @@ def _cross_levels(cfg: Config, card_path: Path, lead: dict | None = None) -> lis
     return ["plan", "final", *(config.section(cfg.data, "review").get("cross", {}).get("levels") or [])]
 
 
-def writer_engine(root: Path, card_path: Path, card_id: str, roles=("dev", "tester")) -> str | None:
-    """The engine that last worked a card, from its log ("· claude/claude-sub/opus:high")."""
+def worked_by(root: Path, card_path: Path, card_id: str, roles=("dev", "tester")) -> tuple[str | None, set[str]]:
+    """The engine a card's last run of `roles` ended on, from its log ("· claude/claude-sub/opus:high",
+    then "# fallback: a → b" when a fallback moved it), and the engines that run left because they
+    were cut off (quota, login, outage)."""
     log = runner.run_paths(root, card_path, card_id).log
     try:
-        heads = [ln for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
-                 if any(ln.startswith(f"# roster run {role} ") for role in roles)]
+        text = log.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return None
-    match = re.search(r" · (\w+)/", heads[-1]) if heads else None
-    return match.group(1) if match else None
+        return None, set()
+    runs = [r for r in re.split(r"(?m)^(?=# roster run )", text)
+            if any(r.startswith(f"# roster run {role} ") for role in roles)]
+    head = re.match(r"# roster run \S+ \S+ · (\w+)/", runs[-1]) if runs else None
+    if not head:
+        return None, set()
+    hops = re.findall(r"(?m)^# fallback: (\w+)/\S* → (\w+)/\S* · reason: (.+)$", runs[-1])
+    return (hops[-1][1] if hops else head.group(1)), {a for a, _, why in hops if why.strip() in runner.ENGINE_STOPS}
 
 
 def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: str | None, write, target,
-                why: str, code: int, dry_run: bool, out) -> int:
+                why: str, code: int, dry_run: bool, out, cut: set[str] = frozenset()) -> int:
     """After the main reviewers (or advisors), one from the other model family than `against` (who
     wrote the card, or the main final reviewer), when none sits already and this project and
-    machine can seat one; out of quota or unreachable, it is skipped and the main review decides."""
-    extra, note = _cross_reviewer(cfg, meta, role, seat_of, workers, against)
+    machine can seat one; out of quota or unreachable, it is skipped and the main review decides.
+    None runs when the main review did not finish: a cross one does not stand in for it."""
+    if code:
+        out(f"# no cross review: the main {why} did not finish")
+        return code
+    extra, note = _cross_reviewer(cfg, meta, role, seat_of, workers, against, cut)
     if note:
         out(f"# {note}")
     if extra is None:
@@ -656,8 +673,10 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
         return max(code, _dry_run(c, role, write, target(name), name, None, s, "cross review", why, out))
     path = write(name)
     cross_code = runner.run(c, role, path, None, False, out, s, f"{why} (cross review: {name})")
-    reason = next((r for r in CROSS_UNAVAILABLE if r in card.section(card.read(path)[1], card.BLOCKERS)), None)
-    if cross_code and reason:
+    # an engine stop leaves the card `doing` (a guard that failed it as well leaves it failed: that counts)
+    if cross_code and card.read(path)[0].get("status") == "doing":
+        reason = next((r for r in CROSS_UNAVAILABLE if r in card.section(card.read(path)[1], card.BLOCKERS)),
+                      "its engine stopped")
         out(f"# cross review on {name} did not run through ({reason}); the main review decides")
         # roster leaves a card whose engine could not work `doing`, to be run again; this one is not
         card.set_fields(path, {"status": "failed"})
@@ -665,12 +684,13 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
     return max(code, cross_code)
 
 
-def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, workers, against: str | None):
+def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, workers, against: str | None,
+                    cut: set[str] = frozenset()):
     """The profile, config and seat of a reviewer from the other family than `against`
     (`review.cross.profiles`): each family reviews the other's work harder than its own. None when
     a reviewer of that family sits already, and None with a note when this project or machine
-    cannot seat one (provider not allowed, CLI missing, not logged in, or a tunnel open
-    beside a reviewer with no sandbox)."""
+    cannot seat one (provider not allowed, CLI missing, not logged in, a tunnel open beside a
+    reviewer with no sandbox, or its engine in `cut`: just cut off in the run before)."""
     name = (config.section(cfg.data, "review").get("cross", {}).get("profiles") or {}).get(against or "")
     if not name:
         return None, ""
@@ -684,6 +704,8 @@ def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, workers, agains
         return None, f"no cross review on {name}: {exc}"
     if r.engine == against:
         return None, ""
+    if r.engine in cut:
+        return None, f"no cross review on {name}: {r.engine} was just cut off (quota, login or outage)"
     problem = (None if shutil.which(r.engine) else f"{r.engine} is not installed") or runner.login_problem(r) \
         or runner.tunnel_problem(r)
     if problem:

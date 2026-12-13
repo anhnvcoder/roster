@@ -292,6 +292,10 @@ class FinalReviewReminderTest(unittest.TestCase):
         self.assertEqual(lines(), [])  # D-2 is not done yet
         write_card(cards / "D-2.md", "D-2", "dev", "done")
         self.assertEqual(lines(), ["final review not run: roster review .roster/runs/r2/cards/L-1.md --final"])
+        # a cross reviewer's card beside it does not stand in for the main final review
+        write_card(cards / "L-1-final-review-agy.md", "L-1-final-review-agy", "reviewer", "done",
+                   "updated: 2026-10-30T13:50:00Z\n")
+        self.assertEqual(lines(), ["final review not run: roster review .roster/runs/r2/cards/L-1.md --final"])
         write_card(cards / "L-1-final-review.md", "L-1-final-review", "reviewer", "done",
                    "updated: 2026-10-30T13:50:00Z\n")
         self.assertEqual(lines(), [])

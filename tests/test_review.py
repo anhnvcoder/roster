@@ -27,6 +27,8 @@ if "login" in sys.argv:
     sys.exit(0)
 card = Path(re.search(r"Card: (\S+)", sys.stdin.read()).group(1))
 if os.environ.get("FAKE_CODEX") == "quota":
+    if os.environ.get("FAKE_CODEX_CUT"):  # a write that cut its card's Result before the stop
+        card.write_text(card.read_text().replace("## Result\n", ""))
     print(json.dumps({"type": "turn.failed", "error": {"message": "429 Too Many Requests: usage limit reached"}}))
     sys.exit(1)
 text = card.read_text()
@@ -521,6 +523,13 @@ class ReviewCommandTest(RunnerBase):
         (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": False}))  # the user said no
         _, out, _ = self.roster("review", str(self.card), "--final")
         self.assertNotIn("cross review", out)
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"review": "default"}))  # the user picked
+        _, out, _ = self.roster("review", str(self.card), "--final")
+        self.assertNotIn("cross review", out)
+        (self.card.parent.parent / "run.json").unlink()
+        _, out, _ = self.roster("review", str(self.card), "--final", "--profile", "default")
+        self.assertNotIn("cross review", out)
+        self.assertRegex(runner.compose_prompt("lead"), r"except\s+the `cross` a lead card adds")  # rules agree
 
     def test_a_cross_reviewer_without_a_sandbox_is_skipped_while_a_tunnel_is_open(self):
         # an agy reviewer has no sandbox: roster will not start it beside a tunnel, and the main review decides
@@ -545,6 +554,47 @@ class ReviewCommandTest(RunnerBase):
         # closed, so the run does not wait on it as a card cut off
         cross = next(self.card.parent.glob("T-1.review-cx.md"))
         self.assertEqual(card.read(cross)[0]["status"], "failed")
+
+    def test_a_cross_reviewer_a_guard_failed_is_an_error_not_a_quota_skip(self):
+        # 2026-12-13: the skip read "rate limit or quota" anywhere in Blockers; a card a guard failed
+        # after the stop is the reviewer's doing and must not pass as the main review deciding
+        self.cross_setup(run={"cross": True})
+        with mock.patch.dict(os.environ, {"FAKE_CODEX": "quota", "FAKE_CODEX_CUT": "1"}):
+            code, out, _ = self.roster("review", str(self.card), "--level", "judgment")
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("the main review decides", out)
+        self.assertEqual(card.read(self.card.with_name("T-1.review-cx.md"))[0]["status"], "failed")
+
+    def test_no_cross_final_review_runs_when_the_main_one_did_not_finish(self):
+        self.cross_setup(run={"cross": True})
+        self.lead_for_cross()
+        code, out, _ = self.roster("review", str(self.card), "--final", scenario="silent")
+        self.assertNotEqual(code, 0)
+        self.assertIn("# no cross review: the main final review did not finish", out)
+        self.assertFalse(self.card.with_name("T-1.final-review-cx.md").exists())
+
+    def test_the_cross_final_reviewer_follows_the_family_the_main_one_ended_on(self):
+        # a quota stop moved the main final review from claude to codex: the other family is claude
+        # again, which just ran out, so none is added; without the stop, claude is the cross reviewer
+        self.cross_setup(run={"cross": True})
+        self.lead_for_cross()
+        with mock.patch.object(review, "worked_by", return_value=("codex", {"claude"})):
+            code, out, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# no cross review on default: claude was just cut off (quota, login or outage)", out)
+        with mock.patch.object(review, "worked_by", return_value=("codex", set())):
+            _, out, _ = self.roster("review", str(self.card), "--final")
+        self.assertIn("T-1.final-review-default reviewer claude/", out)
+
+    def test_who_worked_a_card_is_the_engine_its_last_run_ended_on(self):
+        logs = self.card.parent.parent / "logs"
+        logs.mkdir(exist_ok=True)
+        log = "# roster run dev .roster/runs/r1/cards/T-1.md · claude/max/opus:high (profile x) · 2026-10-17T00:00:00Z\n"
+        (logs / "T-1.log").write_text(log)
+        self.assertEqual(review.worked_by(self.w.project, self.card, "T-1"), ("claude", set()))
+        (logs / "T-1.log").write_text(log + "# fallback: claude/max/opus:high → agy/agy/neon:xhigh · reason: rate limit or quota\n")
+        self.assertEqual(review.worked_by(self.w.project, self.card, "T-1"), ("agy", {"claude"}))
+        self.assertEqual(review.worked_by(self.w.project, self.card, "T-1", ("lead",)), (None, set()))
 
     def test_a_cross_profile_this_project_does_not_allow_is_skipped_with_a_note(self):
         self.cross_setup(run={"cross": True})

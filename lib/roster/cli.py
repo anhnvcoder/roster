@@ -239,14 +239,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "review":
             # the run's review profile, else the project's (`review_profile` in .roster.json: every
             # run's reviews on one profile), else the run's own profile
-            cfg = config.load(Path.cwd(), args.profile or runner.run_setting(args.card, "review")
-                              or config.load(Path.cwd()).data.get("review_profile")
+            picked = args.profile or runner.run_setting(args.card, "review")
+            cfg = config.load(Path.cwd(), picked or config.load(Path.cwd()).data.get("review_profile")
                               or runner.run_profile(args.card))
             cfg.data["lite"] = runner.lite(cfg.data, args.card)
             try:
                 return review.review(cfg, args.card, args.level, args.dry_run, override=override_of(args),
                                      also=args.also, final=args.final, cross=not args.no_cross,
-                                     another_round=args.another_round)
+                                     another_round=args.another_round, picked=bool(picked))
             finally:
                 if not args.dry_run:
                     status.refresh_index(cfg, args.card)
