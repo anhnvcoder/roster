@@ -56,6 +56,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 - roster needs Python 3.13 or newer (was 3.11); CI tests 3.13 and 3.15.
 
+- A reviewer rates a security or robustness finding as P2 when its input is one the threat
+  model's user would not give in ordinary use (a hand-built path alias, a crafted malformed file),
+  unless the threat model or a plan decision names such inputs.
+
 - Cross review: a list in `run.json` covers what it names (`plan`, `final`, dev-card levels), so
   `"cross": ["final"]` is one extra review of the whole run; a list used to add the plan and the final
   review as well. The reviewer from the other family than Claude is agy (was Codex); agy's and Codex's

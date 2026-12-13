@@ -548,6 +548,12 @@ class ReviewCommandTest(RunnerBase):
         self.assertNotIn("cross review", out)
         self.assertRegex(runner.compose_prompt("lead"), r"except\s+the `cross` a lead card sets or removes")  # rules agree
 
+    def test_a_reviewer_rates_an_input_no_ordinary_user_gives_as_p2_unless_the_plan_names_it(self):
+        # 2026-12-13: a final review ran ten rounds on hand-built path aliases the threat model never named
+        prompt = " ".join(runner.compose_prompt("reviewer").split())
+        self.assertIn("or whose input the threat model's user would not give in ordinary use", prompt)
+        self.assertIn("A case the threat model or a decision of the plan names keeps its severity.", prompt)
+
     def test_a_cross_reviewer_without_a_sandbox_is_skipped_while_a_tunnel_is_open(self):
         # an agy reviewer has no sandbox: roster will not start it beside a tunnel, and the main review decides
         self.cross_setup(run={"cross": True})

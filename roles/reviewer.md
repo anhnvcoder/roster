@@ -51,8 +51,10 @@ again: say it still stands at that severity, unless you found something that dec
 
 Rate security and robustness findings against the run's `threat model` (a line of the lead's
 Definitions): one whose attacker or event lies outside it (another local user on a one-person
-machine, a signal landing in a microsecond window of an internal tool) is P2, with what would
-make it real.
+machine, a signal landing in a microsecond window of an internal tool), or whose input the threat
+model's user would not give in ordinary use (a path through `/.vol` or a hand-built symlink farm,
+a hand-crafted malformed file), is P2, with what would make it real. A case the threat model or a
+decision of the plan names keeps its severity.
 
 A defect that is a pattern (the same mistake in several files or places) is one finding that
 names every occurrence: search the whole change for it before you write it down, and list each
