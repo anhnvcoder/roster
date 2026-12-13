@@ -393,7 +393,7 @@ class RunnerTest(RunnerBase):
         self.addCleanup(holder.kill)
         other = Path("/elsewhere/web/.roster/runs/w1/cards/20-web.md")
         (active.machine_directory() / "other.json").write_text(json.dumps(
-            {"card": str(other), "uses": ["compose", "k3d-dev"], "pid": holder.pid, "start": 1.0}))
+            {"card": str(other), "uses": ["compose", "k3d-dev"], "pid": holder.pid, "start": time.time()}))
         code, _, err = self.run_card("done")
         self.assertEqual(code, 2)
         self.assertIn(f"T-1 not started: k3d-dev is in use by {other}, which is running", err)
@@ -424,7 +424,7 @@ class RunnerTest(RunnerBase):
         self.addCleanup(holder.kill)
         other = Path("/elsewhere/shop/.roster/runs/s1/cards/40a-csp.md")
         (active.machine_directory() / "other.json").write_text(json.dumps(
-            {"card": str(other), "uses": ["port:3002"], "pid": holder.pid, "start": 1.0}))
+            {"card": str(other), "uses": ["port:3002"], "pid": holder.pid, "start": time.time()}))
         code, _, err = self.run_card("done")
         self.assertEqual(code, 2)
         self.assertIn(f"T-1 not started: port:3002 is in use by {other}, which is running", err)

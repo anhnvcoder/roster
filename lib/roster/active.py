@@ -14,8 +14,11 @@ card of any project or worktree on this machine holds one of the same names.
 from __future__ import annotations
 
 import fcntl
+import functools
 import json
 import os
+import re
+import subprocess
 import time
 from contextlib import contextmanager
 from fnmatch import fnmatch
@@ -41,7 +44,28 @@ def lock(root: Path):
             fcntl.flock(fh, fcntl.LOCK_UN)
 
 
-def _alive(pid: int) -> bool:
+@functools.cache
+def _booted() -> float:
+    """When this machine last started (0 when unknown)."""
+    try:
+        with open("/proc/stat", encoding="utf-8") as fh:
+            return next(float(line.split()[1]) for line in fh if line.startswith("btime "))
+    except (OSError, StopIteration, ValueError):
+        pass
+    try:
+        out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return 0.0
+    found = re.search(r"\bsec = (\d+)", out)
+    return float(found.group(1)) if found else 0.0
+
+
+def _alive(pid: int, start: float) -> bool:
+    """Whether the run that registered at `start` under `pid` still runs. A run registered before
+    the machine last started is gone, whatever process holds that pid now (after a crash or a
+    reboot its entry was never closed)."""
+    if start < _booted():
+        return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -59,7 +83,7 @@ def _entries(root: Path) -> list[tuple[Path, dict]]:
             entry = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if entry.get("end") is None and not _alive(entry.get("pid", 0)):
+        if entry.get("end") is None and not _alive(entry.get("pid", 0), entry.get("start", 0)):
             entry["end"] = path.stat().st_mtime
         out.append((path, entry))
     return out
@@ -154,7 +178,7 @@ def in_use(uses: list[str], card_path: Path) -> str | None:
             entry = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not _alive(entry.get("pid", 0)):
+        if not _alive(entry.get("pid", 0), entry.get("start", 0)):
             path.unlink(missing_ok=True)
             continue
         clash = [u for u in uses if u in entry.get("uses", [])]

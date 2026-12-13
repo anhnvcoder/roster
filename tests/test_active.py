@@ -72,6 +72,20 @@ class ActiveTest(unittest.TestCase):
         self.entry("T-3", ["src/"], pid=dead.pid)
         self.assertIsNone(active.conflict(self.root, "c/T-2.md", ["src/"]))
 
+    def test_a_run_registered_before_the_machine_started_holds_nothing(self):
+        # 2026-12-13: the machine hung and restarted with cards running; their entries kept a pid
+        # that a new process may get after the restart, which would read as the card still running
+        booted = time.time() - 60
+        with mock.patch.object(active, "_booted", return_value=booted):
+            self.entry("T-1", ["src/"], start=booted - 600)  # this test's own pid: alive, but older
+            self.assertIsNone(active.conflict(self.root, "c/T-2.md", ["src/"]))
+            self.assertFalse(active.running(self.root, ".roster/runs/r1/cards/T-1.md"))
+            self.entry("T-3", ["src/"], start=booted + 1)
+            self.assertIn("T-3", active.conflict(self.root, "c/T-2.md", ["src/"]))
+
+    def test_the_boot_time_is_known_on_this_machine(self):
+        self.assertTrue(0 < active._booted() <= time.time())
+
     def test_alongside_is_every_run_that_overlapped_in_time(self):
         mine = self.entry("T-1", ["a/"], start=100.0)
         self.entry("T-2", ["b/"], start=110.0, end=120.0)  # started and ended during mine

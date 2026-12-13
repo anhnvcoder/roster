@@ -92,6 +92,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A card that was running when the machine crashed or restarted no longer reads as running: its entry
+  kept a process id that a new process could get after the restart, holding its paths and resources.
 - A fallback step to a worker with no sandbox (agy, pi, `sandbox: false`) is skipped while a tunnel is
   open: only the first seat was checked, so a quota stop could start agy beside the tunnel.
 - A cross reviewer with no sandbox (agy) while a tunnel is open is skipped with a note; it used to stop

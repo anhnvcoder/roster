@@ -4,6 +4,7 @@ import shutil
 import subprocess
 from datetime import datetime, timezone
 import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -495,7 +496,7 @@ class ChangedAfterRunTest(unittest.TestCase):
         self.touch("src/after.go", self.ended + 120)
         (self.root / ".roster" / "active").mkdir()
         (self.root / ".roster" / "active" / "r3--D-2.json").write_text(json.dumps(
-            {"card": ".roster/runs/r3/cards/D-2.md", "owns": [], "pid": os.getpid(), "start": 0, "end": None}))
+            {"card": ".roster/runs/r3/cards/D-2.md", "owns": [], "pid": os.getpid(), "start": time.time(), "end": None}))
         self.assertEqual(status.changed_after_run(self.root, self.run_dir), [])
 
     def test_a_folder_of_repositories_looks_only_where_the_run_owns(self):
