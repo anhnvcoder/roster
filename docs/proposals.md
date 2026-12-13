@@ -261,6 +261,11 @@ again. Add the new data to that entry rather than starting from scratch.
 - **Baseline:** 740 of 740 earlier reviewer runs saw the Result first.
 - **Status: trial.** On in every project since 2026-12-13.
 - **Data so far:** 10 spec-first reviewer runs (1 changes-requested) and 2 default.
+- **Data caveat:** until 2026-12-13 the spec-first card's diff command took the paths under review,
+  which hold the dev's evidence folder when the dev card owns it; reviewers who followed it saw evidence
+  before their own pass (2 of the first 19 spec-first reviews; a third listed the evidence folder). One
+  more was counted `result_first` wrongly: an own pass written by a heredoc script through a variable
+  read as a read. Count `result_first` from the fix on.
 - **Measure:** `review_order`, `own_pass` and `result_first` per reviewer run in the ledger. Compare findings
   per round and findings a later round says an earlier one missed.
 - **Bar (suggested):** at least 50 spec-first rounds. Keep it if findings missed in earlier rounds fall, or

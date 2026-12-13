@@ -2328,6 +2328,9 @@ class SharedReadTest(unittest.TestCase):
                       "/bin/zsh -lc 'cp new.html plans/qa.html'"):
             self.assertTrue(self.named([("shell", wrote, None)]), wrote)
         self.assertTrue(self.named([("apply_patch", '{"plans/qa.html": {}}', None)]))
+        # 2026-12-13: a script that keeps the path in a variable and writes through it, then a read
+        through = "python3 - <<'EOF'\np='plans/qa.html'\ns=open(p).read()\nopen(p,'w').write(s)\nEOF\ncat plans/qa.html"
+        self.assertTrue(self.named([("Bash", through, None)]))
 
     def test_what_a_codex_worker_printed_is_not_what_it_ran(self):
         log = "\n".join(json.dumps({"type": t, "item": {"id": "i", "type": "command_execution",
@@ -2719,6 +2722,26 @@ class AgyTest(RunnerBase):
         event = json.loads(events.path().read_text().splitlines()[-1])
         self.assertEqual((event["engine"], event["model"]), ("agy", "flash"))
         self.assertEqual(event["tokens"]["output"], 25)  # thinking counts as output
+
+    def test_agys_reply_is_its_last_message_not_every_message_of_the_session(self):
+        # 2026-12-13: agy's result `response` joins every message of the session, so progress notes
+        # ("Waiting for the test suite…") came before the three lines and 60% of agy dev replies of
+        # the week read as malformed
+        def step(i, text, state="ACTIVE"):
+            return json.dumps({"event": "step_update", "step_update": {
+                "conversation_id": "c1", "step_index": i, "state": state, "step_type": "agent_response",
+                "text_delta": text}})
+        last = "STATUS: done — fixed it\nFILES: src/a.py\nOPEN: none\n"
+        result = json.dumps({"event": "result", "result": {
+            "conversation_id": "c1", "status": "SUCCESS", "response": "Waiting for the tests.\n" + last,
+            "usage": {"input_tokens": 1}}})
+        stream = "\n".join([step(4, "Waiting for "), step(4, "the tests.\n", "DONE"),
+                            step(9, last[:20]), step(9, last[20:], "DONE"), result])
+        out = runner.read_output("agy", stream, Path("/nonexistent"))
+        self.assertEqual(out.reply, last)
+        self.assertEqual(runner.check_reply(out.reply, "done"), "reply ok")
+        # agy's older json mode has no steps: its response is the reply
+        self.assertEqual(runner.read_output("agy", result, Path("/nonexistent")).reply, "Waiting for the tests.\n" + last)
 
     def test_carbon_runs_at_most_high_effort(self):
         code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "carbon",

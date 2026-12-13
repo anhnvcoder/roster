@@ -406,7 +406,8 @@ def _spec_first_read(dev_path: Path, meta: dict) -> str:
         diff = "the change: `git diff` of the paths above, plus any new files there"
     return (f"- \"## Spec\" below: the dev card's Goal, Read first, Edge cases and Definition of Done as this\n"
             f"  round began\n"
-            f"- {diff} (earlier cards may have changed the same paths; that is not this card's change)\n"
+            f"- {diff},\n  leaving out the dev's evidence folder (below): it is what the dev claims (earlier cards may\n"
+            f"  have changed the same paths; that is not this card's change)\n"
             f"- only once \"## Own pass\" is written: the dev card `{dev_path}` (its Result is what the dev\n"
             f"  claims) and its evidence folder `{runner.evidence_dir(dev_path)}/`")
 

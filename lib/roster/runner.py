@@ -2631,8 +2631,17 @@ def _only_reads(tool: str, text: str, names: set[str]) -> bool:
     # one that writes anywhere may write it through a variable
     if not WRITES.search(text):
         return True
+    # a script fed to an interpreter through a heredoc that names the file and writes anything may
+    # write it through a variable (`p='<file>'` … `open(p, 'w')`), which the shell parts cannot see
+    if any(any(n in m.group("body") for n in names) and WRITES.search(m.group("body"))
+           for m in SCRIPT_HEREDOC.finditer(text)):
+        return False
     return all(_command_reads(words) for words in _shell_commands(text)
                if any(n in " ".join(words) for n in names))
+
+
+SCRIPT_HEREDOC = re.compile(r"(?m)^[^\n]*\b(?:python3?|node|ruby|perl|bash|sh|zsh)\b[^\n]*<<-?\s*(['\"]?)(\w+)\1[^\n]*\n"
+                            r"(?P<body>.*?)^\s*\2\s*$", re.S)
 
 
 WRITES = re.compile(r">|\b(tee|touch|mv|cp|rm|ln|install|truncate|dd|patch|unlink|rename|chmod)\b|"
@@ -2709,6 +2718,7 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
     is the last one."""
     out = Output()
     sessions: dict[str, dict] = {}  # claude: the last result of each session
+    said: dict[tuple, str] = {}  # agy: the text of each message, by (conversation, step)
 
     def add(**tokens):
         for key, value in tokens.items():
@@ -2735,8 +2745,14 @@ def read_output(engine: str, text: str, last_message: Path) -> Output:
                 cache_read=u.get("cached_input_tokens"))
         elif engine == "agy" and event.get("event") == "init":
             out.model_seen = (event.get("init") or {}).get("model") or out.model_seen
+        elif engine == "agy" and (step := event.get("step_update") or {}).get("step_type") == "agent_response":
+            key = (step.get("conversation_id"), step.get("step_index"))
+            said[key] = said.pop(key, "") + (step.get("text_delta") or "")  # popped: the last said stays last
         elif engine == "agy" and "response" in (event := _agy_result(event)) and "usage" in event:
-            out.reply = event.get("response") or out.reply
+            # `response` joins every message of the session (progress notes too); the reply is the last
+            last = [text for (conversation, _), text in said.items() if conversation == event.get("conversation_id")]
+            out.reply = (last[-1] if last and last[-1].strip() else event.get("response")) or out.reply
+            said.clear()
             u = event.get("usage") or {}
             add(input=u.get("input_tokens"), output=(u.get("output_tokens") or 0) + (u.get("thinking_tokens") or 0),
                 cache_read=u.get("cache_read_tokens"))

@@ -350,6 +350,9 @@ class ReviewCommandTest(RunnerBase):
             self.assertNotIn(mark, runner.compose_prompt("reviewer"))
         read = card.section(body, "## Read first")
         self.assertIn("`git diff aaaa1111 bbbb2222 -- <paths above>`", read)
+        # 2026-12-13: the paths above hold the evidence folder when the dev card owns it, so the diff
+        # showed the dev's evidence before the own pass
+        self.assertIn("leaving out the dev's evidence folder (below)", read)
         later = read.index('only once "## Own pass" is written')
         self.assertGreater(read.index(str(dev)), later)  # the dev card and its evidence only after the pass
         self.assertGreater(read.index(f"{runner.evidence_dir(dev)}/"), later)

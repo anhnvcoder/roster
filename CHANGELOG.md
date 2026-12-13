@@ -81,6 +81,13 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- An agy worker's reply is its last message: agy's `response` joins every message of the session, so
+  progress notes before the three lines made most agy replies read as malformed.
+- A spec-first review card no longer leads the reviewer to the dev's evidence before the own pass: its
+  diff command took the paths under review, which hold the evidence folder when the dev card owns it.
+- A script fed through a heredoc that writes a file through a variable (`p='…'` then `open(p, 'w')`)
+  counts as writing it: a spec-first review whose own pass was written that way read as having opened
+  the dev's Result first.
 - `roster stats --import` leaves out a card that runs now: it used to count it once from its unfinished
   log and again when the run ended.
 - A lead card that stopped `blocked` on its questions no longer stays `blocked` once every question
