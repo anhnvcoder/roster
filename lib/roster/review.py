@@ -389,7 +389,8 @@ def _spec_of(dev_path: Path) -> str:
     for heading in SPEC_SECTIONS:
         text = card.section(body, heading).strip()
         if text:
-            parts.append(f"#{heading}\n{re.sub(r'(?m)^(\s*- )\[[xX]\]', r'\1[ ]', text)}")
+            unticked = re.sub(r"(?m)^(\s*- )\[[xX]\]", r"\1[ ]", text)
+            parts.append(f"#{heading}\n{unticked}")
     return "\n\n".join(parts) or "(the dev card states no spec)"
 
 
@@ -440,6 +441,13 @@ def review_card(dev_path: Path, meta: dict, reviewer: str = "", spec_first: bool
     outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
                "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above"
                ) if card.section(card.read(dev_path)[1], runner.OUTSIDE) else ""
+    # built apart: an f-string inside another one's braces with the same quotes needs Python 3.12
+    read_first = _spec_first_read(dev_path, meta) + outside if spec_first else f"""- `{dev_path}` (the dev card: what was asked, and its Result)
+- the diff of this card's own change: `git diff <base_tree> <head_tree> -- <paths above>`, with
+  the two tree ids from the dev card's frontmatter (earlier cards may have changed the same
+  paths; that is not this card's change). In a folder of repositories they read
+  `<repository>=<tree id>`: run the diff inside each repository, on the paths that lie in it.
+  A dev card without them: `git diff` of the paths above, plus any new files there{outside}"""
     path.write_text(f"""---
 id: {meta.get('id', dev_path.stem)}{suffix}
 role: reviewer
@@ -461,12 +469,7 @@ Paths under review:
 {scope}
 
 ## Read first
-{_spec_first_read(dev_path, meta) + outside if spec_first else f"""- `{dev_path}` (the dev card: what was asked, and its Result)
-- the diff of this card's own change: `git diff <base_tree> <head_tree> -- <paths above>`, with
-  the two tree ids from the dev card's frontmatter (earlier cards may have changed the same
-  paths; that is not this card's change). In a folder of repositories they read
-  `<repository>=<tree id>`: run the diff inside each repository, on the paths that lie in it.
-  A dev card without them: `git diff` of the paths above, plus any new files there{outside}"""}
+{read_first}
 
 {"## Spec" + chr(10) + _spec_of(dev_path) + chr(10) + chr(10) if spec_first else ""}\
 ## Edge cases
@@ -476,7 +479,7 @@ Paths under review:
 - Work the plan gives another card (a path in that card's `owns`, a step in its Goal), such as
   wiring a caller to this card's new input, is no finding against this card: this worker may not
   change it, so a fix round cannot fix it. Say in Result what it waits on and which card does it.
-- The dev card's `## Upstream changes`{" (under \"## Spec\" here)" if spec_first else ""}, when it has one, names owned paths that commits of others
+- The dev card's `## Upstream changes`{' (under "## Spec" here)' if spec_first else ""}, when it has one, names owned paths that commits of others
   (a pull, the main session) changed while it ran: in those paths the diff holds their change too.
   Review only the card's own (`git log <old>..<new> -- <path>` shows theirs); what came with those
   commits is no finding.
