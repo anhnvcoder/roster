@@ -37,6 +37,11 @@ config, the card format or a command's behaviour; the line here says how to move
   card's spec and the diff inside their own card and asks for their own pass (`## Own pass`) before they
   open the dev's Result and evidence. The ledger notes each review's order, whether it opened the dev's
   claims before writing its pass, and whether it wrote one.
+- The ledger keeps a code-changing card run's `trees` (base, head) and `paths` (`owns`), and a main-session
+  fix's new `trees`, so a change can be replayed later from the ledger when its card is gone;
+  `roster stats --import` adds them for the cards of earlier runs.
+- `docs/proposals.md` records each proposal and trial: what was tried, the result with its sample size,
+  its status, and when and how to measure it again; ADR 0006 says why the ledger keeps card trees.
 - Three plan check warnings, off by default (`runner.PLAN_WARNINGS_ON`): a Definition of Done command
   whose failure cannot show (`dod-masked`), a card naming a file another card owns with no `after:`
   between them, `after:` followed through other cards (`unordered-path`), and a changed dependency
@@ -44,6 +49,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- The lead sizes cards by what a split buys: steps that change the same files one after another go in
+  one card, long work whose parts own disjoint paths goes in several, checked first for a shared
+  `after:`, `uses`, port or manifest that would make them run in turn anyway.
 - A gate part whose call fails on the way is asked once more; one still without an answer counts as
   unread instead of failing the gate, so a risk found in another part keeps its level and its seat. The
   gate fails only when no part answers.
@@ -73,6 +81,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- `roster stats --import` leaves out a card that runs now: it used to count it once from its unfinished
+  log and again when the run ended.
 - A lead card that stopped `blocked` on its questions no longer stays `blocked` once every question
   is answered: the first card of its plan to start marks it `done`.
 - agy refusing an account ("not eligible for Antigravity") stops a card as a failed login, not an API

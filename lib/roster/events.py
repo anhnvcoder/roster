@@ -43,7 +43,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from . import card
+from . import active, card
 
 FINDING = re.compile(r"^[-*]?\s*(P[012])\b", re.M)
 # the kind of a finding, from the closed list in roles/reviewer.md and roles/advisor.md:
@@ -138,14 +138,17 @@ def import_project(root: Path, data: dict) -> int:
     """Add what a project's logs and cards record that the ledger lacks: each run (a review's
     verdict is known for its latest two rounds, Result and Previous review, and its level is read
     from the dev card as it is now, with the project's config `data`), the gate answer each card
-    holds, and the main session's accepts and fixes written into the cards. Returns how many
-    events it added."""
+    holds, its change (`trees`, with its `owns`) when no run in the ledger keeps it, and the main
+    session's accepts and fixes written into the cards. Returns how many events it added."""
     from .runner import read_output  # runner records into the ledger; import it only here
 
     root = root.resolve()
     known = read()
     have = {(e["kind"], e.get("project"), e.get("run"), e.get("card"),
              e.get("start") if e["kind"] == "run" else e.get("what") or e.get("why") or "") for e in known}
+    # a change the ledger holds already, from a run or fix recorded with its trees or an earlier import
+    have |= {("trees", e.get("project"), e.get("run"), e.get("card"), e["trees"].get("head"))
+             for e in known if isinstance(e.get("trees"), dict)}
     added = 0
 
     def add(kind: str, run: str, cid: str, key: str, **fields) -> None:
@@ -161,9 +164,11 @@ def import_project(root: Path, data: dict) -> int:
         starts = list(HEADER.finditer(text))
         rounds = _rounds(cards_dir / f"{cid}.md", len(starts))
         for i, head in enumerate(starts):
-            role, _, engine, provider, model, effort, profile, start = head.groups()
+            role, card_rel, engine, provider, model, effort, profile, start = head.groups()
             segment = text[head.end():starts[i + 1].start() if i + 1 < len(starts) else len(text)]
             end = END.search(segment)
+            if not end and active.running(root, card_rel):  # it records itself when it ends
+                continue
             output = read_output(engine, segment, Path("/nonexistent"))
             extra = {**rounds[i], "staffing": _review_level(data, cards_dir, cid)} if role in REVIEWING else {}
             add("run", run, cid, start, ts=start, role=role, engine=engine, provider=provider, model=model,
@@ -173,6 +178,11 @@ def import_project(root: Path, data: dict) -> int:
         run, cid = card_path.parent.parent.name, card_path.stem
         meta, body = card.read(card_path)
         updated = str(meta.get("updated") or "") or None
+        if meta.get("base_tree") and meta.get("head_tree"):  # the card's change, to replay without the card
+            owns = meta.get("owns") or []
+            add("trees", run, cid, str(meta["head_tree"]), ts=updated,
+                trees={"base": str(meta["base_tree"]), "head": str(meta["head_tree"])},
+                paths=[owns] if isinstance(owns, str) else owns)
         if meta.get("review_p"):
             add("gate", run, cid, "", ts=updated, level=meta.get("review"), p=float(meta["review_p"]),
                 on=meta.get("review_on"))

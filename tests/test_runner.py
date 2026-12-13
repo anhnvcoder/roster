@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import active, card, cli, config, engines, gate, runner, status
+from roster import active, card, cli, config, engines, events, gate, runner, status
 from tests.test_config import World
 
 # A stand-in for `claude -p`: it finds the card in its last argument and plays the scenario
@@ -792,6 +792,8 @@ class RunnerTest(RunnerBase):
         self.assertEqual((meta["status"], meta["attempts"], meta["base_tree"]),
                          ("done", before["attempts"], before["base_tree"]))
         self.assertNotEqual(meta["head_tree"], before["head_tree"])
+        fix = [e for e in events.read() if e["kind"] == "fixed"][-1]
+        self.assertEqual(fix["trees"], {"base": meta["base_tree"], "head": meta["head_tree"]})
         self.assertEqual(meta["updated"], "2099-01-03T00:00:00Z")
         self.assertEqual(card.section(body, "## Main session fixes"),
                          "- 2099-01-03T00:00:00Z P1 src/a.py:1 off by one: 2 → 3")
@@ -2116,6 +2118,13 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("--- a/repo-a/src/a.py\n+++ b/repo-a/src/a.py", diff)
         self.assertIn("-original\n+changed", diff)
         self.assertNotIn("earlier", diff)
+
+    def test_the_ledger_keeps_the_cards_trees_and_owns_for_a_later_replay(self):
+        self.run_card("ws")
+        meta = card.read(self.card)[0]
+        run = [e for e in events.read() if e["kind"] == "run"][-1]
+        self.assertEqual(run["trees"], {"base": meta["base_tree"], "head": meta["head_tree"]})
+        self.assertEqual(run["paths"], meta["owns"])
 
     def test_a_change_a_card_of_the_same_run_made_in_another_worktree_is_not_named(self):
         root = self.w.project

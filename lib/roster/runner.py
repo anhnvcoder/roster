@@ -1028,7 +1028,9 @@ def fixed(cfg: Config, card_path: Path, what: str, out=print) -> int:
     heading = "## Main session fixes"
     done = card.section(body, heading)
     card.set_section(card_path, heading, f"{done}\n- {now} {what}".strip(), before="## Result")
-    events.record("fixed", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid, what=what)
+    events.record("fixed", cfg.project_root, run_paths(cfg.project_root, card_path, cid).run_id, cid, what=what,
+                  **({"trees": {"base": str(meta["base_tree"]), "head": str(fields["head_tree"])}}
+                     if "head_tree" in fields else {}))
     out(f"{cid} → main-session fix recorded" + (" · head_tree updated" if "head_tree" in fields else ""))
     over_limits(cfg, card_path, cid, out)
     return 0
@@ -1885,12 +1887,17 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     card.set_fields(job.card_path, {"last_run": f"{duration(seconds)} · " + quota.spent_text(
         output.cost_usd if output.cost_usd is not None else output.estimate,
         {r.engine: {k: used[k] for k in ("5h", "week") if k in used}} if used else {}, output.cost_usd is None)})
+    # the card's change and paths stay in the ledger when its card is gone, so it can be replayed later
+    base, head = job.meta.get("base_tree") or fields.get("base_tree"), fields.get("head_tree")
+    owns = job.meta.get("owns") or []
+    replay = {"trees": {"base": str(base), "head": str(head)}, "paths": [owns] if isinstance(owns, str) else owns} \
+        if base and head else {}
     if paths.run_id != "eval":  # `roster eval` grades its cases in throwaway copies; the ledger is real work
         events.record("run", root, paths.run_id, job.card_id, role=job.role, engine=r.engine, provider=r.provider,
                       model=r.model, effort=r.effort, profile=r.profile, tier=job.tier, staffing=job.staffing,
                       start=begun, status=status, attempts=attempts_of(card.read(job.card_path)[0]),
                       seconds=round(seconds), cost=output.cost_usd, tokens=output.tokens, owns=owns_note,
-                      reply=reply, fallbacks=len(hops), **({"quota": used} if used else {}),
+                      reply=reply, fallbacks=len(hops), **replay, **({"quota": used} if used else {}),
                       **({"why": blocked_why(output.reply, job.card_path)} if status == "blocked" else {}),
                       **(finding_origins(root, job.card_path, events.review_of(job.card_path))
                          if job.role in events.REVIEWING else {}),

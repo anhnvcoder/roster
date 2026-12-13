@@ -176,6 +176,39 @@ class EventsTest(RunnerBase):
         self.assertRegex(out, r"0\.8-1\.0\s+judgment\s+judgment\s+1\s+1 \(100%\)")
         self.assertIn("claude/claude-sub/opus:xhigh", out)
 
+    def test_import_leaves_out_a_run_still_going(self):
+        # its log has no end yet; the run records itself when it ends, and an import now would count it twice
+        from roster import active
+        logs = self.w.project / ".roster/runs/r0/logs"
+        logs.mkdir(parents=True)
+        (self.w.project / ".roster/runs/r0/cards").mkdir()
+        (logs / "D-1.log").write_text(
+            "# roster run dev .roster/runs/r0/cards/D-1.md · claude/claude-sub/opus:high (profile p) · "
+            "2026-10-20T01:00:00Z\n")
+        entry = active.register(self.w.project.resolve(), "r0", ".roster/runs/r0/cards/D-1.md", [])
+        self.addCleanup(active.finish, entry)
+        self.assertIn("imported 0 events", self.stats("--import")[1])
+        active.finish(entry)
+        self.assertIn("imported 1 events", self.stats("--import")[1])  # a run that stopped without an end
+
+    def test_import_keeps_the_trees_of_cards_the_ledger_has_none_for(self):
+        cards = self.w.project / ".roster/runs/r0/cards"
+        cards.mkdir(parents=True)
+        (cards / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: done\nupdated: 2026-10-20T04:00:00Z\n"
+                                      "base_tree: aaa\nhead_tree: bbb\nowns:\n  - src/\n  - tests/a_test.py\n---\n")
+        (cards / "D-2.md").write_text("---\nid: D-2\nrole: dev\nstatus: done\nbase_tree: ccc\nhead_tree: ddd\n"
+                                      "owns: []\n---\n")
+        (cards / "D-3.md").write_text("---\nid: D-3\nrole: dev\nstatus: todo\nowns: []\n---\n")  # never ran
+        # a run recorded since the ledger keeps trees already: no second record of the same change
+        events.record("run", self.w.project.resolve(), "r0", "D-2", role="dev", trees={"base": "ccc", "head": "ddd"})
+        code, out = self.stats("--import")
+        self.assertEqual(code, 0)
+        [e] = self.ledger("trees")
+        self.assertEqual((e["card"], e["trees"], e["paths"], e["ts"], e["imported"]),
+                         ("D-1", {"base": "aaa", "head": "bbb"}, ["src/", "tests/a_test.py"],
+                          "2026-10-20T04:00:00Z", True))
+        self.assertIn("imported 0 events", self.stats("--import")[1])
+
     def test_stats_tell_how_often_a_cards_first_seat_needed_a_fix_round(self):
         # the measure of how a profile describes the seats: a card seated too low comes back
         def run(card, tier, profile, staffing, cost):

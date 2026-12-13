@@ -22,6 +22,11 @@ and `roster stats` measure what real runs did.
 - Each card run, review, critique, final review, each gate result, each `accept`/`fixed`/`done` is written as one
   JSON line into `$XDG_STATE_HOME/roster/events.jsonl` (by default `~/.local/state/roster/events.jsonl`),
   shared by every project on the machine. The log stays when the project's `.roster/` is lost.
+- A card run that changed code keeps the card's `trees` (`base`, `head`: its change from its first run to this
+  one) and its `paths` (`owns`), and a main-session fix keeps the `trees` it moved to: with the git objects
+  still in the repository, the change can be replayed later (its tests on the code before and after it)
+  without the card. Cards of one run that ran side by side start from the same tree, so a card's change is
+  its `trees` read under its own `paths`.
 - `roster stats [--project <root>] [--since YYYY-MM-DD]`: hours and cost by project, by role and seat
   ([seats](seats.md)), the P0/P1/P2 findings by kind of review, the gate's probability (`p`, how likely Jev
   thought the diff needs a judgment review) against what the card's review found, dev/tester cards by the
@@ -62,4 +67,6 @@ and `roster stats` measure what real runs did.
   Measure by the number of cards that needed a fix after review, not by the `done` rate (a worker reporting
   done does not mean it is right).
 - `roster stats --import`: adds history from before the log, read from the logs and cards of the current
-  project (review verdicts are known only for the last 2 rounds).
+  project (review verdicts are known only for the last 2 rounds), and a `trees` event (with `paths`) for each
+  card whose change no run in the log keeps yet.
+- Proposals measured on the log, their results and when to measure them again: [proposals](proposals.md).

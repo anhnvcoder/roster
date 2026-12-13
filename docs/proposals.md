@@ -1,0 +1,299 @@
+# Proposals and trials: what was tried, what it showed, when to look again
+
+One entry per proposal. Each entry says what was tried, the result with its sample size and limits, its
+status, why, and how to measure it again. Read the matching entry here before proposing the same change
+again. Add the new data to that entry rather than starting from scratch.
+
+- **Status words:**
+  - `applied`: in roster and on by default;
+  - `trial`: in roster, behind a switch, collecting data;
+  - `paused`: built or measured, waiting for more data or a decision;
+  - `dropped`: measured and not worth it as designed.
+- **Bars:**
+  - **agreed**: the owner set or approved the bar before the measurement;
+  - **suggested**: a starting point for the next look, not yet agreed.
+- **Data:** the machine's event ledger and the cards of the owner's personal projects (no client data).
+  One project holds about 78% of all dev cards, so totals lean towards it.
+- **Data point:** ledger as of 2026-12-13 (about 9,600 events), roster at `b370b6d` plus the commit that adds
+  this page.
+- How each number was counted stays in local working notes (not in the repository).
+
+## Index
+
+| Proposal | Status | Date |
+|---|---|---|
+| [Leaner worker session (MCP, skills, plugins off)](#leaner-worker-session) | dropped | 2026-12-13 |
+| [Lead card sizing](#lead-card-sizing) | applied | 2026-12-13 |
+| [Red/green evidence on the base tree](#redgreen-evidence-on-the-base-tree) | dropped | 2026-12-13 |
+| [Independent tester per card](#independent-tester-per-card) | paused | 2026-12-13 |
+| [Lessons in the prompt](#lessons-in-the-prompt) | dropped | 2026-12-13 |
+| [More recovery after quota or failures](#more-recovery) | paused | 2026-12-13 |
+| [Check: names removed from code still in docs (`stale-name`)](#check-stale-name) | dropped | 2026-12-13 |
+| [Check: scripts that hide a failure (`masked-exit`)](#check-masked-exit) | paused | 2026-12-13 |
+| [Check: changes no test pins (mutation)](#check-untested-change-mutation) | paused | 2026-12-13 |
+| [Ledger keeps each card's trees and paths](#ledger-keeps-card-trees) | applied | 2026-12-13 |
+| [Three plan warnings](#three-plan-warnings) | paused (code in, off) | 2026-12-13 |
+| [Gate trial questions (`gate_trial`)](#gate-trial-questions) | trial | 2026-12-13 |
+| [Spec-first review (`review_spec_first`)](#spec-first-review) | trial | 2026-12-13 |
+| [Pick the model from history](#pick-the-model-from-history) | paused | 2026-12-13 |
+| [One reviewer instead of cross review](#one-reviewer-instead-of-cross-review) | dropped | 2026-12-13 |
+
+## Leaner worker session
+
+- **Tried:** the same no-op card in fresh `claude -p` sessions.
+  - Same model (Sonnet), effort high, role dev, subscription, worker environment and guards.
+  - Three variants: as roster runs it; MCP servers off (`--strict-mcp-config`); MCP, skills and slash
+    commands off, plus one user plugin off. The global config was not changed.
+- **Result:** context per turn went from 53–60k to 52–56k tokens, a saving of **4–6k per turn**.
+  - Most of the ~52k is Claude Code's fixed system prompt, its built-in tools, the rule files and the role
+    prompt, which no flag removes.
+  - The API-equivalent cost of the lean variants was higher ($0.24 against $0.18), because they miss the
+    cache prefix the default sessions share.
+  - Every variant kept its 8 SessionStart hooks, the deny list and the rule files. The remote-database
+    guard refused the probe command in each.
+  - Weekly quota read 40% before and after every run; at 1% steps it cannot be measured.
+- **Limits:** one run per variant; a short card.
+- **Bar (agreed):** stop below 10k tokens saved per turn. **Status: dropped.**
+- **Look again when:**
+  - Claude Code ships a way to drop part of the fixed prompt or the built-in tools while hooks still run
+    (`--bare` skips hooks, so it is out);
+  - quota is reported finer than 1%.
+- **Measure:** the same no-op card, at least three runs per variant. Compare input plus cache tokens per
+  turn, and check that a guard still refuses its probe.
+
+## Lead card sizing
+
+- **Tried:** guidance in `roles/lead.md` (step 2): steps that change the same files one after another are
+  one card; long work whose parts own disjoint paths is several cards; before splitting for speed, check
+  that no `after:` path, `uses`, port or shared manifest makes the parts run in turn anyway.
+- **Basis:**
+  - In 91 runs with three or more dev cards, the median number of workers busy at once was 1.15 (p25 1.02,
+    p75 1.38).
+  - Review cost about 0.41–0.48 times the dev's cache reads (647 reviewed dev cards).
+  - Cache read grew with turn count to the power of about 1.4 (648 dev turns): about 64k per turn for 3–15
+    turns, about 170k past 60 turns.
+- **Bar:** none. A fixed threshold was agreed against. **Status: applied** (prompt only).
+- **Look again:** after about 10 runs planned with it, look at dev cards per run, turns per dev card,
+  first-review approval and cost per card (`roster stats --by run`).
+- **Bar for the next look (suggested):** keep it unless cost per card rises or first-review approval falls
+  against the runs before 2026-12-13.
+
+## Red/green evidence on the base tree
+
+- **Tried:** 20 personal dev cards that changed code and tests, drawn at random (seed 13) from 201 eligible,
+  across four projects.
+  - For each card, `git archive` of the base tree with the card's new tests, and of the head tree, into a
+    temporary folder. The card's own tests were run on both.
+  - Only the card's `owns` was used: cards that ran side by side share one base tree.
+- **Result:**
+  - 13/20 failed on the old code for the right reason (an assertion);
+  - 6/20 failed only because a name the card adds did not exist yet;
+  - 1/20 passed on the old code, a refactor where passing is right.
+  - **0/20** exposed an empty test or a bug.
+  - Environment failures (an untracked sample, a parallel card's half-written tests) were separated and
+    rerun.
+- **Why it caught nothing:** dev tests already fail on the old code when taken as a whole. The gaps
+  reviewers find sit in single clauses: a card with 10 red tests still had a clause no test touched.
+- **Limits:** 20 cards; cards without unit tests are out of scope.
+- **Bar (agreed):** stop expanding below 2/20. **Status: dropped.** No roster check was written.
+- **Look again when:** reviews report whole-change empty tests (a card whose tests pass on the old code),
+  not single clauses.
+- **Measure:** replay 20 new cards from the ledger's `trees` and `paths`
+  ([ADR 0006](adr/0006-ledger-keeps-card-trees.md)), with the same bar.
+
+## Independent tester per card
+
+- **Data:**
+  - testers failed 9 of 153 gated cards, mostly at the final check, and 2 of those 9 failures were
+    environment noise;
+  - 3.8% of dev Results held red evidence.
+- **Status: paused.** A tester per card adds a worker per card, and testers caught little outside the final
+  check.
+- **Look again when** final checks keep failing on behaviour a per-card tester would have run.
+
+## Lessons in the prompt
+
+- **Data:**
+  - in the largest project, `roster lessons` read 3,808 findings and hand fixes over 103 runs, and 90%
+    of them had a kind guessed from their words;
+  - the kinds are too broad to steer a worker: `docs` recurs in 97 of 103 runs, `logic` in 82;
+  - the project-level lessons-to-check loop was barely used: no `plan_rules` in any personal project, one
+    `checks` entry.
+- **Status: dropped.** Lessons in every prompt add fixed context to every turn
+  ([Leaner worker session](#leaner-worker-session)). The useful part, turning a recurring error into a
+  check, is tried in the next three entries.
+
+## More recovery
+
+- **Data** (3,541 worker turns):
+  - no Claude turn was cut by quota or an engine error; 10 turns of other engines were, and 9 of them
+    finished when rerun;
+  - 113 dev turns ran again after `blocked`; the rerun's cache read was a median 0.21 times the blocked
+    turn's, so it carried on rather than starting over.
+- **Status: paused.** Most of the recovery is in place already.
+- **Look again when** the ledger shows quota cuts or reruns that cost much more.
+
+## Recurring errors (the next three entries)
+
+- **Source:** 795 P0–P2 finding lines from review cards of 46 personal runs. The three most frequent
+  classes a script could recognise:
+
+| Class | Findings | Runs |
+|---|---|---|
+| tests that cannot fail, or a change no test pins | 36 | 20 |
+| docs or comments left stale by a change | 17 (strict) – 29 | 15–20 |
+| scripts that hide a failure | 6–10 | about 6 |
+
+- **Sample for each check:** the 10 latest finished personal runs with dev cards (76 dev cards, 169 review
+  findings), plus 6 other runs as an outside probe.
+
+### Check: stale-name
+
+- **Rule:** a name the card removed from the code, gone from every code file of the head tree (a `--flag`,
+  an `ENV_NAME`, a `snake_case` or `camelCase` name), that a doc or code comment still names.
+- **Result on the 10 runs:**
+  - v1 flagged 12, all false: ADRs and dated notes are history, and one name is built at run time;
+  - v2 (dated ADRs and notes left out unless the card touched them) flagged 3, all false;
+  - it caught 0 of the 4 stale-doc findings reviewers wrote, because those are wrong *wording*, not
+    removed names.
+- **Outside probe:** one true stale doc that every review had missed.
+- **Status: dropped** as designed.
+- **Look again** only with a design that compares what a doc says with what the code does.
+
+### Check: masked-exit
+
+- **Rule:** in shell lines a card adds (scripts and evidence scripts):
+  - `cmd && echo …` with no `||`;
+  - a test run piped into `tee`/`grep`/`tail`/`head` without `pipefail`;
+  - a test run followed by `|| true`.
+- **Result on the 10 runs:**
+  - v1 flagged 6, all false: legitimate `|| true`, `$( … )` captures, conditional assignments;
+  - v2 (test runners only, no captures or assignments) flagged 0;
+  - the 10 runs held no review finding of this class, so recall is unknown.
+- **Outside probe:** v2 caught the 3 lines of one finding a reviewer had written. It missed a `jq -e` that
+  only reports its last input.
+- **Limits:** v2 was tuned after seeing the sample, so its numbers are optimistic.
+- **Status: paused.**
+- **Measure:** run v2 on the next 10 finished runs and compare with their reviews.
+- **Bar (suggested):** at least 70% of flags right and at least one real catch, the same bar the plan
+  warnings use.
+
+### Check: untested change (mutation)
+
+- **Rule:** on the card's head tree, undo one hunk (v1) or drop one added line (v2), then run the tests the
+  card changed. A change whose undo leaves every test green is behaviour no test pins.
+  - At most 6 hunks or 8 lines per card, drawn at random (seed 13), inside the card's `owns`.
+  - Each survivor was graded by hand:
+    - **gap**: real behaviour with no test;
+    - **noise**: docstring, message text, types, re-exports, an equivalent refactor or a test file;
+    - **env**: tests skipped outside a container, or code only integration tests cover.
+
+| Variant | Tried | Survived | Gap | Noise | Env | Review findings of the class it matched* |
+|---|---|---|---|---|---|---|
+| undo a hunk | 246 hunks, 55 cards | 118 | 37 (31%) | 73 (62%) | 8 | 0/7 |
+| drop a line | 410 lines, 54 cards | 164 | 59 (36%) | 82 (50%) | 23 | 1/7 |
+
+\* 12 review findings of the class in the 10 runs; 7 were in files the check tried.
+
+- **Clause-level findings:** three clauses reviewers had named sit inside one line (an item of `and(...)`, a
+  part of an SQL template). Undoing the whole hunk (33–74 lines) is always caught, and dropping the line
+  breaks the syntax.
+- **Cost:** about 40 minutes for the 10 runs. Image tests skip outside their container; integration tests
+  (need a database) were not run.
+- **Status: paused.**
+- **Look again when:**
+  - a filter for strings, types and test files is written and measured on new runs;
+  - or a mutation tool that works at clause level is approved (mutmut for Python, Stryker for TS: new
+    dependencies, the owner decides).
+- **Bar (suggested):** at least half the survivors are real gaps, and the check matches at least a third of
+  the review findings of the class.
+
+## Ledger keeps card trees
+
+- **Applied:** every card run that changed code records `trees` (`base`, `head`) and `paths` (`owns`) in the
+  ledger, and a main-session fix records its new `trees`.
+- `roster stats --import` adds them for earlier cards, and leaves out a card that runs at the time.
+- The first import added 1,680 cards from 10 projects.
+- Why: [ADR 0006](adr/0006-ledger-keeps-card-trees.md).
+
+## Three plan warnings
+
+- **Tried:** three non-blocking plan checks, measured on the 30 latest personal plans with every warning on
+  and `pending=False` (more warnings than a real run prints):
+  - `dod-masked`: a Definition of Done command whose failure cannot show;
+  - `unordered-path`: a card names a file another card owns, with no `after:` path between them, followed
+    through other cards;
+  - `companion`: a changed dependency manifest without its lock file.
+
+| Warning | Fired | Right | Wrong | Unclear | Right rate |
+|---|---|---|---|---|---|
+| `dod-masked` | 0 | 0 | 0 | 0 | not measurable |
+| `unordered-path` | 29 | 1 | 24 | 4 | 3% (17% at most if every unclear case is right) |
+| `companion` | 1 | 0 | 1 | 0 | 0/1 |
+
+- **Bar (agreed):** enough samples and at least 70% right before a warning is turned on.
+- **Status: paused.** The code and tests are in; `runner.PLAN_WARNINGS_ON` is empty
+  ([workers](workers.md)).
+- **Look again:** after about 30 new plans for `dod-masked` and `companion`. For `unordered-path`, only with
+  a stronger signal than a path (the line or function the other card's diff touched, or a note that the
+  card only reads the file).
+- **Measure:** add the name to `PLAN_WARNINGS_ON` on a copy, run the plan check over the new plans, and
+  grade each warning against the cards' trees.
+
+## Gate trial questions
+
+- **What:** three more gate questions (`contract`, `concurrency`, `failure`, see [Jev](jev.md)).
+  - Before the trial: on labelled diffs they caught every risky case the nine questions missed, with no
+    false raise.
+  - Replayed on 518 cards, they moved 11 of 128 pattern reviews (8.6%) up to judgment.
+- **Status: trial.** On in every project's `.roster.json` since 2026-12-13.
+- **Data so far:** no gate call has been recorded since then (the ledger holds 0 gate events with trial
+  questions).
+- **Measure:** the gate event's `signals` keep every probability. For cards a trial question raised,
+  compare the judgment review's P0/P1 findings with the extra review cost.
+- **Bar (suggested):** keep the questions if at least a third of raised cards get a real P0/P1 a pattern
+  review would not have looked for, over at least 20 raised cards.
+
+## Spec-first review
+
+- **What:** reviewers read the spec and the diff, and write their own pass, before they open the dev's
+  Result and evidence ([review](review.md)).
+- **Baseline:** 740 of 740 earlier reviewer runs saw the Result first.
+- **Status: trial.** On in every project since 2026-12-13.
+- **Data so far:** 10 spec-first reviewer runs (1 changes-requested) and 2 default.
+- **Measure:** `review_order`, `own_pass` and `result_first` per reviewer run in the ledger. Compare findings
+  per round and findings a later round says an earlier one missed.
+- **Bar (suggested):** at least 50 spec-first rounds. Keep it if findings missed in earlier rounds fall, or
+  real findings per round rise, with no more rounds per card.
+
+## Pick the model from history
+
+- **Proposal:** choose model and review level per kind of work from past runs.
+- **Data:**
+  - first-round failure depends on the reviewer itself: two reviewers on the same diff agree at kappa 0.44
+    (corrected; see the next entry);
+  - card size barely predicts the first review (AUC 0.53–0.59);
+  - a model sits inside a tier, and some engines' models lasted about a week.
+- **Sample needed:** to see a 10-point difference takes about 250–330 cards *per arm*, with the same
+  reviewer, while the model is still in use. 200 cards split over kinds of work and models leave about 13
+  per cell (±24 points).
+- **Status: paused.** A history table is dropped. Change one model at a time, with a small randomised trial
+  and a fixed reviewer.
+
+## One reviewer instead of cross review
+
+- **Data:**
+  - 150 review rounds on 89 dev cards from one project (6 runs, 2026-10-16 to 10-24), with the same diff,
+    effort and role prompt on both sides (one model family on each engine). Model versions cannot be
+    verified (the ledger keeps aliases).
+  - Agreement: kappa **0.44**, with returns of 45% for one model against 25% for the other. An earlier count
+    of 96 pairs, kappa 0.29, mixed in plan critiques and is replaced by these numbers.
+  - By hand on a stratified sample (34 real findings):
+    - 12 of 13 blocking findings one side raised in rounds the other approved were real bugs, fixed in the
+      committed code;
+    - 4 of 4 the other way were real, one a P0.
+  - Overlap is low: 84 of 127 blocking findings on one side and 38 of 51 on the other had nothing from the
+    other side within ±10 lines.
+- **Status: dropped.** A single reviewer, whichever model, misses real blocking bugs the other catches.
+  Keep cross review at the judgment level. Seat assignments were not changed (the owner's call).
+- **Look again** when a model family is replaced, with the same pairing by round and tree.
