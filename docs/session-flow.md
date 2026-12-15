@@ -27,7 +27,11 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    Definition of Done line itself. A fix added as a new section or a Blockers note beside the
    old line leaves the card saying both, and the next round finds that contradiction. A finding
    about a term several cards share is fixed in the lead card's `## Definitions`, and each card that
-   restated it then points there instead of keeping its own copy. When the user asks for more advisors, `--also <profile>` adds each on
+   restated it then points there instead of keeping its own copy. Before the critique, ask the user who critiques beside the main advisor, offering the families
+   the project allows that `review.beside` does not seat already: Codex (`--also codex-sub`) as the
+   recommended choice, since it found P0 and P1 in plans Claude approved; agy (`--also agy`, Gemini 4
+   Neon, on the Gemini quota) when Codex is out of quota or for one more opinion; both; or none. Ask
+   the same before the final review. When the user asks for more advisors, `--also <profile>` adds each on
    that profile's plan seat, side by side in the same command, each writing
    `<lead id>.review-<profile>.md` without seeing the others. Fix the P0/P1 findings of every
    advisor, and show the user each verdict.

@@ -493,6 +493,60 @@ class ReviewCommandTest(RunnerBase):
         (self.card.parent.parent / "logs" / "T-1.log").write_text(
             "# roster run lead .roster/runs/r1/cards/T-1.md · claude/max/opus:high (profile x) · 2026-10-17T00:00:00Z\n")
 
+    def beside_setup(self, run=None, **project):
+        """`review.beside` seats profile `cx` (a fake codex) beside the plan and final reviews."""
+        self.cross_setup(run=run)
+        self.lead_for_cross()
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["review"]["beside"] = {"plan": ["cx"], "final": ["cx"]}
+        (self.w.project / ".roster.json").write_text(json.dumps({**data, **project}))
+
+    def test_a_second_family_sits_beside_the_plan_and_the_final_review_unasked(self):
+        # 2026-12-14: Claude approved plans and finals in which Codex then found real P0/P1s; the user
+        # wants both on every plan and final review when Codex can be seated
+        self.beside_setup()
+        code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1.review advisor claude/", out)
+        self.assertIn("T-1.review-cx advisor codex/company-codex/sol:high → done · plan review (cx)", out)
+        code, out, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        self.assertIn("T-1.final-review-cx reviewer codex/company-codex/sol:high → done · final review (cx)", out)
+        self.assertNotIn("cross review", out)  # the second family is there already
+        self.assertEqual(card.read(self.card.with_name("T-1.final-review-cx.md"))[0]["status"], "done")
+
+    def test_no_seat_beside_when_the_user_or_the_run_turned_the_second_family_off(self):
+        self.beside_setup()
+        _, out, _ = self.roster("review", str(self.card), "--no-cross")
+        self.assertNotIn("review-cx", out)
+        self.assertNotIn("final-review-cx", self.roster("review", str(self.card), "--final", "--no-cross")[1])
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": False}))
+        self.assertNotIn("review-cx", self.roster("review", str(self.card), "--another-round")[1])
+        (self.card.parent.parent / "run.json").write_text(json.dumps({"lite": True}))  # lite saves quota
+        self.assertNotIn("final-review-cx", self.roster("review", str(self.card), "--final")[1])
+
+    def test_a_seat_beside_out_of_quota_leaves_the_main_one_deciding(self):
+        self.beside_setup()
+        with mock.patch.dict(os.environ, {"FAKE_CODEX": "quota"}):
+            code, out, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        self.assertIn("# cx beside the plan review did not run through (rate limit or quota); the main one decides",
+                      out)
+        self.assertEqual(card.read(self.card.with_name("T-1.review-cx.md"))[0]["status"], "failed")
+        self.assertEqual(card.read(self.review_card)[0]["status"], "done")
+
+    def test_a_seat_beside_this_project_or_machine_cannot_take_is_left_out_with_a_note(self):
+        self.beside_setup(allow_providers=["max"])
+        code, out, _ = self.roster("review", str(self.card))
+        self.assertEqual(code, 0)
+        self.assertIn("# no cx beside the plan review: provider 'company-codex' is not in allow_providers", out)
+        self.assertFalse(self.card.with_name("T-1.review-cx.md").exists())
+        self.beside_setup(allow_providers=None)
+        with mock.patch.object(runner, "login_problem", lambda r: "codex is not logged in" if r.engine == "codex"
+                               else None):
+            _, out, _ = self.roster("review", str(self.card), "--final")
+        self.assertIn("# no cx beside the final review: codex is not logged in", out)
+
     def test_a_plan_gets_an_advisor_from_the_other_family_when_the_run_asks(self):
         self.cross_setup(run={"cross": True})
         self.lead_for_cross()

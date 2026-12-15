@@ -548,10 +548,11 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
             raise ConfigError(f"final review waits on the review of {skipped}: run `roster review <card>` for "
                               f"each first (only the lead's `review: none` in a card skips one)")
         seat = lambda c: ("review", "final")
-        workers = _workers(cfg, meta, "reviewer", seat, override, also)
+        beside = _beside(cfg, meta, "reviewer", seat, "final", dev_path, also, cross, out)
+        workers = _workers(cfg, meta, "reviewer", seat, override, [*also, *beside])
         write, target = (lambda name: final_card(dev_path, meta, name)), _target(dev_path, "final-review")
         code = _side_by_side(workers, "reviewer", write, target, "every card of the run", "final review",
-                             dry_run, out)
+                             dry_run, out, optional=beside)
         if not cross or not asks_cross_final(cfg, dev_path, meta, picked):
             return _verdict_line(dev_path, code, dry_run, out)
         # the run's code may come from both families: the other one than the family the main final
@@ -576,10 +577,11 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
             card.add_blocker(dev_path, f"roster: {card.now_utc()} one more plan review after {rounds} rounds "
                                        f"asking for changes (--another-round: the user's go-ahead)")
         seat = lambda c: ("review", "plan")
-        workers = _workers(cfg, meta, "advisor", seat, override, also)
+        beside = _beside(cfg, meta, "advisor", seat, "plan", dev_path, also, cross, out)
+        workers = _workers(cfg, meta, "advisor", seat, override, [*also, *beside])
         write, target = (lambda name: plan_card(dev_path, meta, name)), _target(dev_path)
         code = _side_by_side(workers, "advisor", write, target, "the lead card and the cards beside it",
-                             "plan review", dry_run, out)
+                             "plan review", dry_run, out, optional=beside)
         if not cross or "plan" not in _cross_levels(cfg, dev_path):
             return code
         writer, cut = worked_by(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem), ("lead",))
@@ -697,6 +699,8 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
     engines = set()
     for name, c, o, s in workers:
         done = target(name)
+        if done.is_file() and card.read(done)[0].get("status") == "failed":
+            continue  # a seat beside closed when its engine stopped: it read nothing
         ran = worked_by(cfg.project_root, done, str(card.read(done)[0].get("id") or done.stem),
                         ("reviewer", "advisor"))[0] if done.is_file() else None
         engines.add(ran or config.resolve(c.data, role, o, _tags(meta), s).engine)
@@ -710,15 +714,22 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
         return max(code, _dry_run(c, role, write, target(name), name, None, s, "cross review", why, out))
     path = write(name)
     cross_code = runner.run(c, role, path, None, False, out, s, f"{why} (cross review: {name})")
-    # an engine stop leaves the card `doing` (a guard that failed it as well leaves it failed: that counts)
-    if cross_code and card.read(path)[0].get("status") == "doing":
-        reason = next((r for r in CROSS_UNAVAILABLE if r in card.section(card.read(path)[1], card.BLOCKERS)),
-                      "its engine stopped")
-        out(f"# cross review on {name} did not run through ({reason}); the main review decides")
-        # roster leaves a card whose engine could not work `doing`, to be run again; this one is not
-        card.set_fields(path, {"status": "failed"})
+    if cross_code and _engine_stopped(path, f"cross review on {name}", "review", out):
         return code
     return max(code, cross_code)
+
+
+def _engine_stopped(path: Path, who: str, main: str, out) -> bool:
+    """Close an extra reviewer's card whose engine stopped (it stays `doing`; a guard that failed
+    it as well leaves it failed, and that counts): the main one decides, and the run does not
+    wait on it as a card to run again."""
+    meta, body = card.read(path)
+    if meta.get("status") != "doing":
+        return False
+    reason = next((r for r in CROSS_UNAVAILABLE if r in card.section(body, card.BLOCKERS)), "its engine stopped")
+    out(f"# {who} did not run through ({reason}); the main {main} decides")
+    card.set_fields(path, {"status": "failed"})
+    return True
 
 
 def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, engines: set[str], against: str | None,
@@ -742,11 +753,43 @@ def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, engines: set[st
         return None, ""
     if r.engine in cut:
         return None, f"no cross review on {name}: {r.engine} was just cut off (quota, login or outage)"
-    problem = (None if shutil.which(r.engine) else f"{r.engine} is not installed") or runner.login_problem(r) \
-        or runner.tunnel_problem(r)
+    problem = _machine_problem(r)
     if problem:
         return None, f"no cross review on {name}: {problem}"
     return (name, extra, seat_of(extra)), ""
+
+
+def _machine_problem(r) -> str | None:
+    return (None if shutil.which(r.engine) else f"{r.engine} is not installed") or runner.login_problem(r) \
+        or runner.tunnel_problem(r)
+
+
+def _beside(cfg: Config, meta: dict, role: str, seat_of, step: str, lead_path: Path, also, cross: bool,
+            out) -> list[str]:
+    """The profiles `review.beside.<step>` seats beside the main advisor of a plan (`plan`) or
+    reviewer of a final review (`final`), side by side: another family reads what one alone missed.
+    Left out: one already in `also` or on the main seat's engine; all of them when cross review is
+    off (`--no-cross`, `"cross": false`, a reviewer named outright) or the run is lite (it saves
+    quota); with a note, one this project does not allow or this machine cannot seat."""
+    if not cross or runner.run_setting(lead_path, "cross") is False or runner.lite(cfg.data, lead_path):
+        return []
+    main = config.resolve(cfg.data, role, None, _tags(meta), seat_of(cfg)).engine
+    picked = []
+    for name in (config.section(cfg.data, "review").get("beside") or {}).get(step) or []:
+        if name in also or name == config.chain(cfg.data)[0]:
+            continue
+        extra = Config(config.deep_merge(cfg.data, {"profile": name}), cfg.project_root, cfg.project_file)
+        try:
+            r = config.resolve(extra.data, role, tags=_tags(meta), seat=seat_of(extra))
+        except ConfigError as exc:
+            out(f"# no {name} beside the {step} review: {exc}")
+            continue
+        problem = None if r.engine == main else _machine_problem(r)
+        if problem:
+            out(f"# no {name} beside the {step} review: {problem}")
+        elif r.engine != main:
+            picked.append(name)
+    return picked
 
 
 def _tags(meta: dict) -> list[str]:
@@ -775,11 +818,13 @@ def _workers(cfg: Config, meta: dict, role: str, seat_of, override: dict | None,
 
 
 def _side_by_side(workers, role: str, write, target, what: str, note: str, dry_run: bool, out,
-                  one_by_one: bool = False) -> int:
+                  one_by_one: bool = False, optional=()) -> int:
     """Run each worker on its own card (`write(name)` writes or refreshes it), side by side when
     there are several, none seeing another's verdict. The exit code is the worst one.
     `one_by_one` runs them in turn instead: reviewers of a dev card run its tests, and two runs
-    of one test suite at once collide on what the tests share (a test database, a cache db)."""
+    of one test suite at once collide on what the tests share (a test database, a cache db).
+    A worker named in `optional` (a seat `review.beside` added) whose engine stopped (quota, login,
+    outage) is closed and leaves the others deciding."""
     if dry_run:
         return max(_dry_run(c, role, write, target(name), name, o, seat, what, note, out)
                    for name, c, o, seat in workers)
@@ -798,7 +843,8 @@ def _side_by_side(workers, role: str, write, target, what: str, note: str, dry_r
         except BaseException:
             runner.STOPPING.set()  # interrupted: stop every worker, not just one
             raise
-    return max(f.result() for f in futures)
+    return max(0 if code and name in optional and _engine_stopped(path, f"{name} beside the {note}", "one", out)
+               else code for (name, _, _, _), path, code in zip(workers, paths, (f.result() for f in futures)))
 
 
 def _dry_run(cfg: Config, role: str, write, target: Path, name: str, override: dict | None,

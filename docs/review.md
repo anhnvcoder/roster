@@ -53,7 +53,15 @@ Terms used below:
 - Use `--skip-plan-review` only when you say to skip this step. It does not skip the lead's unanswered
   `Q<n>` questions ([card](cards.md#what-roster-does-itself-when-code-can)): answer them first, then critique.
 - **More opinions:** `--also <profile>` (repeatable) adds an advisor on that profile's `plan` seat, for
-  example `--also codex-sub` is Astra high.
+  example `--also codex-sub` is Astra high. Before each critique the main session offers the families the
+  project allows: Codex first (it found P0 and P1 in plans Claude approved), agy (`--also agy`) when Codex
+  is out of quota or for one more opinion, both, or none.
+- **Every time, for a project:** `"review": {"beside": {"plan": ["codex-sub"], "final": ["codex-sub"]}}` in
+  `.roster.json` seats those profiles beside the main advisor (and final reviewer) unasked, side by side,
+  when the project allows them and their CLI is installed and logged in; otherwise a `# no codex-sub
+  beside …` line says why and the main one works alone. One whose engine stops (quota, login, outage) is
+  closed `failed` and the main one decides. None sits beside on the main seat's own engine, in a lite run,
+  with `--no-cross` or `"cross": false` in `run.json`.
   - The advisors run in parallel in the same command, each with its own card `<id>.review-<profile>.md`,
     and do not read each other's conclusions.
   - The main session fixes the P0/P1 findings of every advisor and shows you each conclusion; if the
@@ -184,7 +192,8 @@ work no card holds.
 - A run of one card, or a small plan (at most 2 pattern cards), needs no final review, nor does a lite run of
   3 dev cards or fewer ([lite](lite.md#lite-runs)), unless `card_reviews` is on or the run asks for a cross
   final review (the lead's `cross: [final]`, or `final` in `run.json`'s `cross`). `roster status` reminds you
-  when the run is done without one, and `roster review --final` ends with the round's `final verdict`. `--also` works here too (the final reviewers run side by side).
+  when the run is done without one, and `roster review --final` ends with the round's `final verdict`. `--also` works here too (the final reviewers run side by side; `--also codex-sub` is Sol xhigh), offered
+  the same way as before a plan critique, and `review.beside.final` seats one unasked.
 
 ## Short on time or quota
 

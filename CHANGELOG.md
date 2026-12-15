@@ -9,6 +9,12 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- Before a plan critique or a final review, the main session offers Codex beside the main reviewer
+  (`--also codex-sub`) as the recommended choice when the project allows it, agy (`--also agy`) as the
+  other one: Claude alone approved plans and
+  finals in which Codex found real P0 and P1. A project that wants it every time sets `review.beside`
+  (`{"plan": ["codex-sub"], "final": ["codex-sub"]}`): the seat runs side by side unasked when codex can
+  take it, and one whose engine stops (quota, login) leaves the main one deciding.
 - A lead whose threat model rates a failure as lost, leaked or misplaced data writes `cross: [final]` in its
   card, and the run's final review gets a second reviewer from another model family (`"cross": false` in
   `run.json` turns it off).
