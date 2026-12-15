@@ -453,8 +453,9 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
 def final_verdicts(cards_dir: Path) -> list[tuple[str, str, list[str]]]:
     """Each lead's final review round: (lead id, the worst verdict, "<card> <verdict>" of each final
     review in it). The round is the main final review's latest run and the ones beside it (cross,
-    --also) that started since; one from an earlier round (a later one ran with --no-cross) is not
-    in it. A verdict asking for changes is worst, then any card that did not finish, then approve."""
+    --also) that ended since it started: seats started side by side may start a moment before it,
+    while one from an earlier round (a later one ran with --no-cross) ended before it and is not in
+    it. A verdict asking for changes is worst, then any card that did not finish, then approve."""
     found = []
     for lead in sorted(cards_dir.glob("*.md")):
         if card.read(lead)[0].get("role") != "lead":
@@ -465,7 +466,7 @@ def final_verdicts(cards_dir: Path) -> list[tuple[str, str, list[str]]]:
                 continue
             start = runner.last_run_start(main) or ""
             beside = [p for p in sorted(cards_dir.glob(f"{lead.stem}{sep}final-review-*.md"))
-                      if (runner.last_run_start(p) or "") >= start]
+                      if (card.read(p)[0].get("updated") or runner.last_run_start(p) or "") >= start]
             each = [(p.stem, verdict(p)) for p in (main, *beside)]
             rank = lambda v: 2 if runner.VERDICT_CHANGES.match(f"Verdict: {v}") else 0 if v.startswith("approve") else 1
             worst = max((v for _, v in each), key=rank)

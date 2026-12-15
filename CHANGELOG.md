@@ -118,6 +118,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- The final verdict of a run counts a seat beside the final review that started a moment before the
+  main one: side by side, a Codex seat asking for changes started 2 s earlier and `roster status` said
+  `approve`.
 - roster replaces a card whole when it updates it, so advisors running side by side no longer stop with
   `card has no frontmatter` when one reads the cards while roster rewrites another's.
 - A codex command of several lines that only reads a card (a script over other files, then `sed -n` of

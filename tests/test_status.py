@@ -296,6 +296,22 @@ class FinalVerdictTest(unittest.TestCase):
         status.status(config.Config({}, root, None), "r3", out.append)
         self.assertIn("final verdict of L-1: approve", out)
 
+    def test_a_seat_beside_that_started_a_moment_before_the_main_one_is_in_its_round(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cards = Path(tmp.name) / "cards"
+        logs = Path(tmp.name) / "logs"
+        cards.mkdir()
+        logs.mkdir()
+        write_card(cards / "L-1.md", "L-1", "lead", "done")
+        for name, verdict, start, end in (
+                ("L-1.final-review", "approve", "2026-12-15T18:25:18Z", "2026-12-15T18:31:25Z"),
+                ("L-1.final-review-codex-sub", "changes-requested", "2026-12-15T18:25:16Z", "2026-12-15T18:30:17Z")):
+            (cards / f"{name}.md").write_text(f"---\nid: {name}\nrole: reviewer\nstatus: done\nowns: []\n"
+                                              f"updated: {end}\n---\n## Result\nVerdict: {verdict}\n")
+            (logs / f"{name}.log").write_text(f"# roster run reviewer x · agy/agy/neon:xhigh (profile x) · {start}\n")
+        self.assertEqual(status.final_verdicts(cards)[0][1], "changes-requested")
+
 
 class CrossFinalSmallRunTest(unittest.TestCase):
     def test_a_small_run_whose_lead_asks_for_a_cross_final_review_needs_its_final_review(self):
