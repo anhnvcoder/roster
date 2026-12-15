@@ -58,6 +58,15 @@ def override_text() -> str:
             f"   `{config.ROOT / 'session.md'}`: how to work with roster when the user asks for it.\n")
 
 
+def agy_rule_text() -> str:
+    return ("---\ntrigger: always_on\n---\n\n"
+            f"{OVERRIDE_MARKER}\n# roster\n\n"
+            "1. When this folder has a `CLAUDE.md` and no `AGENTS.md`, read `CLAUDE.md`: the project's own\n"
+            "   rules, binding as if you had loaded them.\n"
+            "2. Unless your prompt names a task card (\"Card: <path>\"), read\n"
+            f"   `{config.ROOT / 'session.md'}`: how to work with roster when the user asks for it.\n")
+
+
 def init(cwd: Path, profile: str | None = None, out=print) -> int:
     if (cwd / MANIFEST).is_file():
         out("already initialised; rebuilding agents")
@@ -179,6 +188,11 @@ def build(cwd: Path, out=print) -> int:
         if rel not in manifest["files"]:
             manifest["files"].append(rel)
         out(f"wrote {rel}")
+    if config.agy_allowed(cfg.data) and not (root / config.AGY_RULE).exists():
+        _mkdirs(root, config.AGY_RULE.parent, manifest)
+        (root / config.AGY_RULE).write_text(agy_rule_text(), encoding="utf-8")
+        manifest["files"].append(str(config.AGY_RULE))
+        out(f"wrote {config.AGY_RULE}: points an agy session here at roster's guide")
     _write_manifest(root, manifest)
     return 0
 
@@ -193,8 +207,9 @@ def remove(cwd: Path, out=print) -> int:
         path = root / rel
         if not path.is_file():
             continue
-        mark = OVERRIDE_MARKER if rel == OVERRIDE else MARKER
-        if (rel.startswith(str(AGENTS_DIR)) or rel == OVERRIDE) and mark not in path.read_text(encoding="utf-8"):
+        written = rel in (OVERRIDE, str(config.AGY_RULE))
+        mark = OVERRIDE_MARKER if written else MARKER
+        if (rel.startswith(str(AGENTS_DIR)) or written) and mark not in path.read_text(encoding="utf-8"):
             out(f"kept {rel}: it no longer has the generated marker")
             continue
         path.unlink()

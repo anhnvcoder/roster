@@ -149,6 +149,14 @@ holds only `codex-sub`. With no Claude provider allowed, the main session is the
 - Cost shows `$?` because codex runs on the ChatGPT plan's quota; `roster status` records the token counts.
 `roster remove` removes exactly what `init` created and keeps `.roster/runs`.
 
+### agy as the main session
+
+Antigravity (`agy`) reads neither `CLAUDE.local.md` nor `AGENTS.override.md`, and it drops a workspace rule
+without a `trigger:`. So in a project that allows an agy provider, `init` also writes
+`.agents/rules/roster.md` with `trigger: always_on`: it points an agy session at `session.md`, and at
+`CLAUDE.md` when the folder has no `AGENTS.md`. Run `roster init` again in a project initialised before,
+keep the file out of git like roster's other files, and open a new agy session there.
+
 ## Your first run
 
 In the project's Claude Code (or Codex) session, describe the work and say to use roster:

@@ -295,6 +295,18 @@ def session_file(data: dict) -> str:
     return "AGENTS.override.md"
 
 
+# Antigravity reads neither CLAUDE.local.md nor AGENTS.override.md: an agy main session finds
+# roster's guide through a workspace rule, and loads one only with a `trigger:` in its frontmatter.
+AGY_RULE = Path(".agents") / "rules" / "roster.md"
+
+
+def agy_allowed(data: dict) -> bool:
+    """Whether this project may run on agy, so a main session may be agy too."""
+    providers = data.get("providers", {})
+    allowed = data.get("allow_providers")
+    return any(providers.get(p, {}).get("api") == "agy" for p in (providers if allowed is None else allowed))
+
+
 def check_allowed(data: dict, provider: str) -> None:
     allowed = data.get("allow_providers")
     if allowed is not None and provider not in allowed:

@@ -9,6 +9,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- An agy session can be the main session: in a project that allows an agy provider, `roster init`
+  writes `.agents/rules/roster.md` (`trigger: always_on`), which points it at roster's guide, since
+  Antigravity reads neither `CLAUDE.local.md` nor `AGENTS.override.md`. An initialised project gets it
+  by running `roster init` again; `roster remove` deletes it.
 - Before a plan critique or a final review, the main session offers Codex beside the main reviewer
   (`--also codex-sub`) as the recommended choice when the project allows it, agy (`--also agy`) as the
   other one: Claude alone approved plans and

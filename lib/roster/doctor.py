@@ -35,7 +35,8 @@ def unignored(root: Path, data: dict) -> list[str] | None:
         return None
     agents = [str(p.relative_to(root)) for p in sorted([*(root / ".claude" / "agents").glob("roster-*.md"),
                                                         *(root / ".codex" / "agents").glob("roster-*.toml")])]
-    paths = [*ROSTER_FILES, config.session_file(data), *agents]
+    rule = [str(config.AGY_RULE)] if (root / config.AGY_RULE).is_file() else []
+    paths = [*ROSTER_FILES, config.session_file(data), *rule, *agents]
     ignored = subprocess.run(["git", "check-ignore", "--stdin"], cwd=root, input="\n".join(paths),
                              capture_output=True, text=True).stdout.splitlines()
     tracked = subprocess.run(["git", "ls-files", "--", *paths], cwd=root,

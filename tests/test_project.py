@@ -91,6 +91,32 @@ class ProjectTest(unittest.TestCase):
         outside_git = lambda t: {k: v for k, v in t.items() if not k.startswith(".git")}
         self.assertEqual(outside_git(tree(self.root)), outside_git(before))
 
+    def test_a_project_that_allows_agy_gets_a_rule_an_agy_session_loads(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        (self.root / ".roster.json").write_text(json.dumps(
+            {"allow_providers": ["max", "gem"], "providers": {"gem": {"api": "agy", "models": {"neon": "g"}}}}))
+        before = tree(self.root)
+        code, out, err = self.roster("init")
+        self.assertEqual(code, 0, err)
+        rule = (self.root / ".agents" / "rules" / "roster.md").read_text()
+        self.assertTrue(rule.startswith("---\ntrigger: always_on\n---\n"))  # agy drops a rule without one
+        self.assertIn(str(config.ROOT / "session.md"), rule)
+        self.assertIn("`.agents/rules/roster.md`", out)  # keep it out of git too
+        self.roster("remove")
+        self.assertEqual(tree(self.root), before)
+
+    def test_init_writes_no_agy_rule_where_agy_is_not_allowed_nor_over_one_of_yours(self):
+        self.roster("init")
+        self.assertFalse((self.root / ".agents").exists())
+        self.roster("remove")
+        (self.root / ".roster.json").write_text(json.dumps(
+            {"allow_providers": ["gem"], "providers": {"gem": {"api": "agy", "models": {"neon": "g"}}}}))
+        (self.root / ".agents" / "rules").mkdir(parents=True)
+        (self.root / ".agents" / "rules" / "roster.md").write_text("mine\n")
+        self.roster("init")
+        self.roster("remove")
+        self.assertEqual((self.root / ".agents" / "rules" / "roster.md").read_text(), "mine\n")
+
     def test_init_keeps_an_override_of_yours_and_says_what_to_add(self):
         (self.root / ".roster.json").write_text('{"allow_providers": ["company-codex"]}')
         (self.root / "AGENTS.override.md").write_text("mine\n")
