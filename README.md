@@ -96,7 +96,6 @@ Your main session (where you talk) is Claude Code or Codex. Pick the row for the
 | a ChatGPT plan | `codex-sub` | every seat on Codex (Sol, Astra, Terra, Luna); open the main session in Codex ([Codex only](#codex-only)) |
 | a ChatGPT plan and Google AI Pro | `{"plan": "codex-sub", "work": "agy", "review": "codex-sub"}` | Codex plans and reviews, agy builds |
 | an OpenRouter or DeepSeek key | a profile of your own, such as `deepseek` ([other models](docs/providers.md#other-models-openrouter-deepseek-)) | every seat, or only the work in a mix, on that vendor's models in Claude Code's harness; try one card first |
-| an Anthropic API key | `claude-api` | as `claude-sub`, billed per token; also a backup: `["claude-sub", "claude-api"]` moves to the key only when the plan runs out |
 
 - Each part of a run can sit on its own plan: `plan` (the lead, the plan critique), `work` (dev, tester),
   `review` (card, security and final reviews), and one dev tier apart, such as `"tiers.expert": "claude-sub"`,
@@ -128,7 +127,6 @@ Then do what `init` prints:
 3. **Decide where data may go:** `allow_providers` in `.roster.json` starts with only
    `claude-sub`. Add more when needed:
    - `openrouter-decisions`: lets Jev read cards and diffs;
-   - `claude-api`: a paid key may be used;
    - a provider of this machine only (for example a company gateway), when that project allows it.
 
    roster refuses to send to a provider that is not in the list, even when a prompt tells it to.

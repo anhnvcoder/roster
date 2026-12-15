@@ -31,11 +31,11 @@ sessions also change:
 }
 ```
 
-A run's `run.json` (next to `cards/`, written by the main session when you say so): cross review, review on a
-paid key, only security cards reviewed on their own:
+A run's `run.json` (next to `cards/`, written by the main session when you say so): cross review, reviews on
+Codex, only security cards reviewed on their own:
 
 ```json
-{"cross": true, "review": "claude-api", "card_reviews": "security"}
+{"cross": true, "review": "codex-sub", "card_reviews": "security"}
 ```
 
 ## `roster.json` (shared)
@@ -66,7 +66,7 @@ Usually holds only:
 | `review_spec_first` | `true`: every run's reviewers read the spec and the diff before the dev's Result ([trial](review.md#per-card-review)) |
 | `profiles` | the project's own profiles (for example one that sends routine work through a gateway) |
 | `gate`, `staffing` | the project's own gate questions, its own tier descriptions |
-| `review_profile` | every review of the project on one profile (for example `claude-api`) |
+| `review_profile` | every review of the project on one profile (for example `codex-sub`) |
 | `shared` | paths that other sessions or you also change, delete, commit, amend while a card runs (for example every non-code folder such as `work/`, `docs/`, `infra/`, every ticket's notes). There, changes outside `owns` and a moved HEAD count against the worker only when its own commands mention them, and `roster status` does not treat them as edits after the run |
 | `resources` | shared resources (below) |
 | `prices` | `{"codex-sub/sol": {"input": 1.25, "output": 10, "cache_read": 0.125}}` (USD per million tokens; these numbers are only an example, fill in the real prices of the plan you use): `roster stats` estimates cost from tokens for runs whose engine reports no price (Codex; Claude Code on a model it cannot price, [other models](providers.md#other-models-openrouter-deepseek-)), written `~$… from tokens`; left empty, those runs stay `unpriced` |

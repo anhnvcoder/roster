@@ -8,13 +8,12 @@
 | Provider | Way in | Notes |
 |---|---|---|
 | `claude-sub` | the Claude plan login of `claude` | the default profile |
-| `claude-api` | paid Anthropic key in `ANTHROPIC_PAID_KEY` | only when you say so; not `ANTHROPIC_API_KEY`, because `claude -p` would prefer it over the plan |
 | `codex-sub` | the ChatGPT login of `codex` | roster refuses if codex is logged in with an API key, because that key would be billed |
 | `agy` | the Antigravity CLI (`agy`), your Google login | Gemini models; see [agy](#agy) |
 | `openrouter` (provider only) | OpenRouter key, models run through `pi` | `pi` has no sandbox; no profile ships for it. To run OpenRouter models in Claude Code's harness instead, see [other models](#other-models-openrouter-deepseek-) |
 | `openrouter-decisions` | the same OpenRouter key, decisions API | only for [Jev](jev.md) |
 
-Shipped profiles: `claude-sub`, `claude-api`, `codex-sub`, `agy`, and the mix `claude-agy`. Any of them can
+Shipped profiles: `claude-sub`, `codex-sub`, `agy`, and the mix `claude-agy`. Any of them can
 run lite (`"lite": true`: same models, one effort lower, fewer rounds; [lite](lite.md#lite-runs)).
 
 ### agy
@@ -147,11 +146,13 @@ both Claude and codex:
 to that provider; `"models"` renames the parent's aliases to the provider's (see the next section). A project
 allowed to use it adds `gw-claude` to its `allow_providers`. A `codex_provider` other than
 `openai` must also be declared in `~/.codex/config.toml` (`[model_providers.gw]`); roster does not edit that
-file.
+file. A Claude provider sends its key as a bearer token (`ANTHROPIC_AUTH_TOKEN`); one taking an `x-api-key`
+header, as the Anthropic API itself does, adds `"auth": "x-api-key"` (then `ANTHROPIC_API_KEY`). Name its
+key something other than `ANTHROPIC_API_KEY`, which `claude -p` would prefer over the plan in every shell.
 
 ## Fallback profiles
 
-`"profile"` can be a list in order of preference, for example `["claude-sub", "claude-api"]`:
+`"profile"` can be a list in order of preference, for example `["claude-sub", "agy"]`:
 
 - when the first plan cannot do the work, the same role and the same seat run on the next profile, staffed
   that profile's way;
@@ -178,7 +179,7 @@ file.
 
 For example Fable 5.5 or Opus 6 is released. Seats refer only to aliases (`fable`, `opus`), so:
 
-1. Change the id in `models` of the providers that use it (`claude-sub`, `claude-api`, and the machine's own
+1. Change the id in `models` of the providers that use it (`claude-sub`, and the machine's own
    provider if any), for example `"fable": "claude-fable-5-5"`. To keep both, add a new alias
    (`"fable55": …`).
 2. `roster doctor --live`: does the provider serve that id, does a test call work.

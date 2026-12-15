@@ -98,6 +98,14 @@ config, the card format or a command's behaviour; the line here says how to move
 - `roster stats` reads each card's first gate (a later one reads the change after a fix round), puts
   the level its review ran at beside the gate's, and counts the gated cards that had no review.
 
+### Removed
+
+- The shipped `claude-api` provider and profile (a paid Anthropic key in `ANTHROPIC_PAID_KEY`). To keep
+  using a key, declare the provider in `~/.config/roster/roster.json` with `"auth": "x-api-key"`
+  ([machine-only config](docs/providers.md#machine-only-config)). Otherwise a `run.json` or `.roster.json`
+  that picks `claude-api` as its profile stops with `profile 'claude-api' not found`; the name left in
+  `allow_providers` does nothing.
+
 ### Fixed
 
 - A codex command of several lines that only reads a card (a script over other files, then `sed -n` of

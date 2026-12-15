@@ -26,7 +26,7 @@ agent directly.
 ## Lite runs
 
 `"lite": true` in `.roster.json` (every run) or in a run's `run.json` (that run only; `false` there turns
-it off for one run). It works under every profile (`claude-sub`, `claude-api`, `codex-sub`, `agy`, a mix
+it off for one run). It works under every profile (`claude-sub`, `codex-sub`, `agy`, a mix
 such as `claude-agy`, your own), so a ChatGPT-only or Gemini-only user gets it too:
 
 ```json

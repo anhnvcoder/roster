@@ -225,7 +225,7 @@ second reviewer or advisor, cross review, reviews only at the end), read `docs/w
 the roster checkout before you act: each request there maps to a `run.json` key or a flag. Say
 back what you set.
 
-Never use the paid key, the gateway or another provider unless the user said so. `roster status`
+Never use a gateway or another provider unless the user said so. `roster status`
 shows the run's profile; a `--profile` flag on one command overrides `run.json` for that command.
 
 ## Task records

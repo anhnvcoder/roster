@@ -197,7 +197,7 @@ class Outcome:
 
 
 def hop(a: Resolved, b: Resolved) -> str:
-    """`fable→opus` on one provider, `claude-api/sonnet→claude-sub/sonnet` across providers."""
+    """`fable→opus` on one provider, `claude-sub/sonnet→agy/neon` across providers."""
     if a.provider == b.provider:
         return f"{a.model}→{b.model}"
     return f"{a.provider}/{a.model}→{b.provider}/{b.model}"

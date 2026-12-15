@@ -63,7 +63,7 @@ You: "use roster for …"
 
 - The default is the `claude-sub` column. The `codex-sub` column applies when the run uses that profile
   (`.roster.json`, `run.json` or `--profile`; codex must be logged in to ChatGPT).
-- `claude-api`, and a Claude provider you declare yourself (for example a gateway), staff seats like the
+- A Claude provider you declare yourself (for example a gateway) staffs seats like the
   Claude column; a codex provider of your own like the codex column. Only the way in differs.
 - `agy` seats the lead, the advisor and every review on Gemini 4 Neon high (security and final reviews
   xhigh); dev `junior` on Hydrogen medium, `mid` on Hydrogen high, `senior` on Neon high, `staff` and
@@ -120,7 +120,7 @@ that same run. A fallback is not a fix round.
   own cap falls back to Opus while `claude week` still shows room.
 - Codex: Astra → Sol, Sol → Terra → Luna, Terra ↔ Luna.
 - agy: none (its models share one quota).
-- When `profile` is a list (`["claude-sub", "claude-api"]`), the next profile's seat comes after the
+- When `profile` is a list (`["claude-sub", "agy"]`), the next profile's seat comes after the
   whole chain ([fallback profiles](providers.md#fallback-profiles)).
 
 ## Changing who works, in words
