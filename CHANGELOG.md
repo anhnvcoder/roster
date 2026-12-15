@@ -108,6 +108,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- roster replaces a card whole when it updates it, so advisors running side by side no longer stop with
+  `card has no frontmatter` when one reads the cards while roster rewrites another's.
 - A codex command of several lines that only reads a card (a script over other files, then `sed -n` of
   the card) no longer counts as writing it, so an advisor is not failed for a change someone else made.
 

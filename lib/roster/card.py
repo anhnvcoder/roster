@@ -6,7 +6,9 @@ whatever the worker wrote elsewhere in the card is left exactly as it was.
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
+import tempfile
 from pathlib import Path
 
 STATUSES = ("todo", "doing", "done", "blocked", "failed")
@@ -62,6 +64,20 @@ def read(path: Path) -> tuple[dict, str]:
     return parse(path.read_text(encoding="utf-8"))
 
 
+def _write(path: Path, text: str) -> None:
+    """Replace the card whole: workers side by side read every card of the run, and a card
+    truncated then rewritten in place reads as one without frontmatter in between."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(tmp, path.stat().st_mode & 0o777)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
 def set_fields(path: Path, fields: dict) -> None:
     """Rewrite scalar frontmatter keys in place; a key that is not there yet is appended."""
     lines = path.read_text(encoding="utf-8").split("\n")
@@ -74,7 +90,7 @@ def set_fields(path: Path, fields: dict) -> None:
         else:
             lines.insert(end, f"{key}: {value}")
             end += 1
-    path.write_text("\n".join(lines), encoding="utf-8")
+    _write(path, "\n".join(lines))
 
 
 def section(body: str, heading: str) -> str:
@@ -144,7 +160,7 @@ def restore(path: Path, before: str, worker_owned: tuple[str, ...]) -> list[str]
         done.append(heading)
     if done:
         text = "\n".join("\n".join(([h] if h else []) + ls) for h, ls in new)
-        path.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+        _write(path, text.rstrip("\n") + "\n")
     return done
 
 
@@ -162,7 +178,7 @@ def set_section(path: Path, heading: str, text: str, before: str | None = None) 
         if at == len(lines):
             block = ["", *block]
         lines[at:at] = block
-    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    _write(path, "\n".join(lines).rstrip("\n") + "\n")
 
 
 def add_blocker(path: Path, text: str) -> None:
@@ -177,4 +193,4 @@ def add_blocker(path: Path, text: str) -> None:
     while end > start + 1 and not lines[end - 1].strip():
         end -= 1
     lines.insert(end, f"- {text}")
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _write(path, "\n".join(lines) + "\n")

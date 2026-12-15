@@ -1,4 +1,5 @@
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -52,6 +53,32 @@ class CardTest(unittest.TestCase):
         self.assertEqual((meta["status"], meta["attempts"], meta["extra"]), ("doing", "1", "new"))
         self.assertEqual(meta["owns"], ["src/a.py", "tests/"])
         self.assertEqual(self.path.read_text().count("\n"), TEXT.count("\n") + 1)
+
+    def test_a_reader_never_sees_a_card_half_written_while_roster_rewrites_it(self):
+        # advisors side by side: one worker's card is rewritten while the other reads every card
+        self.path.chmod(0o640)
+        stop = threading.Event()
+        errors = []
+
+        def read_all_the_time():
+            while not stop.is_set():
+                try:
+                    card.read(self.path)
+                except CardError as exc:
+                    errors.append(exc)
+
+        reader = threading.Thread(target=read_all_the_time)
+        reader.start()
+        try:
+            for i in range(300):
+                card.set_fields(self.path, {"attempts": i})
+                card.set_section(self.path, "## Result", f"run {i}")
+                card.add_blocker(self.path, f"note {i}")
+        finally:
+            stop.set()
+            reader.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(oct(self.path.stat().st_mode & 0o777), oct(0o640))  # the card keeps its mode
 
     def test_add_blocker_appends_inside_its_section(self):
         card.add_blocker(self.path, "roster: something")
