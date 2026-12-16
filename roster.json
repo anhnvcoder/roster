@@ -114,7 +114,7 @@
         "pattern": {"engine": "codex", "provider": "codex-sub", "model": "terra", "effort": "high"},
         "plan": {"engine": "codex", "provider": "codex-sub", "model": "astra", "effort": "high"},
         "security": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"},
-        "final": {"engine": "codex", "provider": "codex-sub", "model": "sol", "effort": "xhigh"}
+        "final": {"engine": "codex", "provider": "codex-sub", "model": "astra", "effort": "xhigh"}
       },
       "fallback": {"astra": ["sol"], "sol": ["terra", "luna"], "terra": ["luna"], "luna": ["terra"]}
     },

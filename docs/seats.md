@@ -53,7 +53,7 @@ You: "use roster for …"
                      (security card: Opus 5.5 xhigh)
  │
  ▼  every card that changes code is approved
-⑦ final review       Opus 5.5 xhigh          Sol 6.2 xhigh     the whole run as one block: between the cards
+⑦ final review       Opus 5.5 xhigh          Astra 6.3 xhigh   the whole run as one block: between the cards
                      P0/P1 → extra round (with the P2s worth fixing), reviewed as usual
  │
  ▼
@@ -85,7 +85,7 @@ You: "use roster for …"
 | reviewer judgment | Opus 5.5 high | Sol 6.2 high |
 | reviewer pattern | Sonnet 5.5 high | Terra 6.1 high |
 | reviewer security (a card tagged `security`, or one the gate sent to judgment for `auth`, `privacy`, `secrets` or `untrusted`) | Opus 5.5 xhigh | Sol 6.2 xhigh |
-| end-of-run review (`final`) | Opus 5.5 xhigh | Sol 6.2 xhigh |
+| end-of-run review (`final`) | Opus 5.5 xhigh | Astra 6.3 xhigh |
 | dev/tester junior | Haiku 5.5 medium | Luna 6 high |
 | dev/tester mid | Sonnet 5.5 high | Terra 6.1 high |
 | dev/tester senior | Opus 5.5 high | Sol 6.2 high |

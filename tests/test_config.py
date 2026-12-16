@@ -446,7 +446,7 @@ class ShippedConfigTest(unittest.TestCase):
                 self.assertEqual(label("advisor", ("review", "plan")), "codex/codex-sub/astra:high")
                 self.assertEqual(label("dev", ("tiers", "staff")), "agy/agy/neon:xhigh")
                 self.assertEqual(label("tester"), "agy/agy/hydrogen:high")
-                self.assertEqual(label("reviewer", ("review", "final")), "codex/codex-sub/sol:xhigh")
+                self.assertEqual(label("reviewer", ("review", "final")), "codex/codex-sub/astra:xhigh")
                 self.assertEqual(list(config.section(data, "tiers")), ["junior", "mid", "senior", "staff", "expert"])
                 # each seat keeps its own profile's fallbacks; lite lowers the mix like any profile
                 self.assertEqual([f.label for f in config.resolve(data, "lead").fallbacks],
