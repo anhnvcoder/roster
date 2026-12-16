@@ -1788,7 +1788,11 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
                                         + (", its evidence folder and its owns" if job.role in PLANNED_ROLES else "")
                                         + f": {', '.join(under_roster)}")
         status = "failed"
-    with_others = f" (alongside {', '.join(sorted(Path(e['card']).stem for e in others))})" if others else ""
+    def named(e: dict) -> str:  # a card of another run with its run: two runs hold cards of one name
+        other = Path(e["card"])
+        return other.stem if other.parent == Path(card_rel).parent else f"{other.parent.parent.name}/{other.stem}"
+
+    with_others = f" (alongside {', '.join(sorted(named(e) for e in others))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
     elif outside:

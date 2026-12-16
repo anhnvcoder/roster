@@ -1686,10 +1686,10 @@ class ParallelTest(RunnerBase):
             self.assertLess(time.monotonic(), deadline, "the worker never started")
             time.sleep(0.05)
 
-    def running(self, name, owns):
-        path = self.w.project / ".roster" / "active" / f"r9--{name}.json"
+    def running(self, name, owns, run="r9"):
+        path = self.w.project / ".roster" / "active" / f"{run}--{name}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"card": f".roster/runs/r9/cards/{name}.md", "owns": owns,
+        path.write_text(json.dumps({"card": f".roster/runs/{run}/cards/{name}.md", "owns": owns,
                                     "pid": os.getpid(), "start": time.time() - 5, "end": None}))
 
     def test_a_card_whose_owns_overlap_a_running_one_is_refused_untouched(self):
@@ -1704,15 +1704,22 @@ class ParallelTest(RunnerBase):
         self.running("X-1", ["README.md"])
         code, out, err = self.run_card("outside")  # writes src/a.py and README.md
         self.assertEqual(code, 0, err)
-        self.assertIn("owns ok (alongside X-1)", out)
+        self.assertIn("owns ok (alongside r9/X-1)", out)
+
+    def test_a_card_of_another_run_alongside_is_named_with_its_run(self):
+        self.running("X-1", ["README.md"], run="r1")  # this card's own run
+        self.running("X-1", ["docs/"])  # run r9 beside it holds a card of the same name
+        code, out, err = self.run_card("outside")
+        self.assertEqual(code, 0, err)
+        self.assertIn("owns ok (alongside X-1, r9/X-1)", out)
 
     def test_a_path_a_card_alongside_owns_that_this_worker_wrote_is_outside_its_owns(self):
         self.running("X-1", ["README.md"])
         code, out, _ = self.run_card("outside-named")  # its own Edit call names README.md
         self.assertEqual(code, 1)
-        self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
+        self.assertIn("OUTSIDE owns (alongside r9/X-1): README.md", out)
         self.assertIn("written by this worker in what a card alongside owns: README.md", out)
-        self.assertIn("roster: changed outside owns (alongside X-1): README.md", self.card.read_text())
+        self.assertIn("roster: changed outside owns (alongside r9/X-1): README.md", self.card.read_text())
 
     def run_writes(self, *targets):
         with mock.patch.dict(os.environ, {"FAKE_WRITES": ",".join(targets)}):
@@ -1828,7 +1835,7 @@ class ParallelTest(RunnerBase):
         self.running("X-1", ["docs/"])
         code, out, _ = self.run_card("outside")
         self.assertEqual(code, 1)
-        self.assertIn("OUTSIDE owns (alongside X-1): README.md", out)
+        self.assertIn("OUTSIDE owns (alongside r9/X-1): README.md", out)
 
     def test_a_change_a_codex_or_agy_card_alongside_made_is_not_this_cards_either(self):
         readme = str(self.w.project / "README.md")
@@ -1855,7 +1862,7 @@ class ParallelTest(RunnerBase):
         self.running("X-1", ["docs/"])
         code, out, err = self.run_card("dotenv")  # .env changes; this worker's calls never name it
         self.assertEqual(code, 0, err)
-        self.assertIn("owns ok (alongside X-1) · an ignored file changed while a card alongside worked in "
+        self.assertIn("owns ok (alongside r9/X-1) · an ignored file changed while a card alongside worked in "
                       "its repository, never named by this worker: .env", out)
 
     def test_a_change_a_card_alongside_made_is_not_this_cards(self):
@@ -1869,7 +1876,7 @@ class ParallelTest(RunnerBase):
                        "2026-10-21T00:00:00Z\n" + json.dumps(edit) + "\n")
         code, out, err = self.run_card("outside")  # README.md changes; this worker's calls never name it
         self.assertEqual(code, 0, err)
-        self.assertIn("owns ok (alongside X-1) · changed by a card alongside, not by this worker: README.md (X-1)", out)
+        self.assertIn("owns ok (alongside r9/X-1) · changed by a card alongside, not by this worker: README.md (X-1)", out)
 
     def test_a_main_session_fix_while_a_card_runs_is_not_that_cards(self):
         self.run_card("done")

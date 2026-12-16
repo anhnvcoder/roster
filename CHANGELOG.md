@@ -122,6 +122,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- The note on the cards that ran alongside one names a card of another run with its run
+  (`261216-feed/00-plan.review`): two runs side by side hold cards of the same names, which read as one
+  card twice.
+
 - The final verdict of a run counts a seat beside the final review that started a moment before the
   main one: side by side, a Codex seat asking for changes started 2 s earlier and `roster status` said
   `approve`.
