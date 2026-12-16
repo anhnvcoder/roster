@@ -66,8 +66,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
-- Codex's final review runs on Astra 6.3 xhigh (was Sol 6.2): on a security card Astra found 2 P0 and 7
-  P1 where Opus approved. One Astra xhigh review of a large run can take a quarter of the 5-hour window;
+- Codex's final and security reviews run on Astra 6.3 xhigh (were Sol 6.2): on a security card Astra
+  found 2 P0 and 7 P1 where Opus approved, and Astra 6.3 comes with about 3 times Astra 6.2's plan usage. One Astra xhigh review of a large run can take a quarter of the 5-hour window;
   out of quota it falls back to Sol.
 
 - The plan advisor names the user's `A<n>` a finding goes against and the fact the user did not have;

@@ -41,7 +41,7 @@ You: "use roster for …"
   gate               Jev 1.13 (both)                           reads the diff → judgment | pattern
  │
  ▼
-⑤ reviewer security  Opus 5.5 xhigh          Sol 6.2 xhigh
+⑤ reviewer security  Opus 5.5 xhigh          Astra 6.3 xhigh
            judgment  Opus 5.5 high           Sol 6.2 high
            pattern   Sonnet 5.5 high         Terra 6.1 high
                      + reviewers of other profiles when you ask (--also <profile>), one after another
@@ -84,7 +84,7 @@ You: "use roster for …"
 | advisor (plan critique) | Fable 5.2 high | Astra 6.3 high |
 | reviewer judgment | Opus 5.5 high | Sol 6.2 high |
 | reviewer pattern | Sonnet 5.5 high | Terra 6.1 high |
-| reviewer security (a card tagged `security`, or one the gate sent to judgment for `auth`, `privacy`, `secrets` or `untrusted`) | Opus 5.5 xhigh | Sol 6.2 xhigh |
+| reviewer security (a card tagged `security`, or one the gate sent to judgment for `auth`, `privacy`, `secrets` or `untrusted`) | Opus 5.5 xhigh | Astra 6.3 xhigh |
 | end-of-run review (`final`) | Opus 5.5 xhigh | Astra 6.3 xhigh |
 | dev/tester junior | Haiku 5.5 medium | Luna 6 high |
 | dev/tester mid | Sonnet 5.5 high | Terra 6.1 high |
@@ -103,7 +103,8 @@ You: "use roster for …"
   Terra 6.1 for ordinary work, Luna for clear-cut work.
   - Equivalent pairs: Luna ↔ Haiku, Terra ↔ Sonnet, Sol ↔ Opus, Astra ↔ Fable.
   - API price (1M tokens in/out): Luna $0.10/$0.50, Terra 6.1 $1/$5, Sol 6.2 $2/$10, Astra 6.2 $8/$40.
-    Through a ChatGPT plan it counts against the quota.
+    Through a ChatGPT plan it counts against the quota; Astra 6.3 (same API price) gets about 3 times
+    Astra 6.2's plan usage, so it takes the final and security reviews.
 - **Put the strength into checking:** the advisor and the security review get the highest model or effort;
   the workers get just enough, and a failure makes the fix round raise the tier on its own.
 - **Fable stays off security work:** Fable has a cybersecurity filter that easily moves a request to Opus
