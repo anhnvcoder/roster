@@ -26,7 +26,7 @@ You: "use roster for …"
 ① lead               Opus 5.5 high           Sol 6.2 high      reads the code, splits the work into dev cards
  │
  ▼  plan has ≥ 3 cards, or a card that needs judgment / is tagged security
-② advisor            Fable 5.2 high          Astra 6.2 high    approve | revise
+② advisor            Fable 5.2 high          Astra 6.3 high    approve | revise
                      + advisors of other profiles when you ask (--also <profile>), in parallel
  │
  ▼  main session fixes the cards from the findings
@@ -49,7 +49,7 @@ You: "use roster for …"
  ├─ approve ─────────────────────────────────▶ ⑦
  ▼  changes-requested
 ⑥ fix round          reruns the dev card one tier higher, then reviews again; at most 2 rounds
-        expert       Fable 5.2 high          Astra 6.2 high    reached only through a fix round
+        expert       Fable 5.2 high          Astra 6.3 high    reached only through a fix round
                      (security card: Opus 5.5 xhigh)
  │
  ▼  every card that changes code is approved
@@ -81,7 +81,7 @@ You: "use roster for …"
 | Seat | `claude-sub` | `codex-sub` |
 |---|---|---|
 | lead | Opus 5.5 high | Sol 6.2 high |
-| advisor (plan critique) | Fable 5.2 high | Astra 6.2 high |
+| advisor (plan critique) | Fable 5.2 high | Astra 6.3 high |
 | reviewer judgment | Opus 5.5 high | Sol 6.2 high |
 | reviewer pattern | Sonnet 5.5 high | Terra 6.1 high |
 | reviewer security (a card tagged `security`, or one the gate sent to judgment for `auth`, `privacy`, `secrets` or `untrusted`) | Opus 5.5 xhigh | Sol 6.2 xhigh |
@@ -90,7 +90,7 @@ You: "use roster for …"
 | dev/tester mid | Sonnet 5.5 high | Terra 6.1 high |
 | dev/tester senior | Opus 5.5 high | Sol 6.2 high |
 | dev/tester staff | Opus 5.5 xhigh | Sol 6.2 xhigh |
-| dev/tester expert | Fable 5.2 high | Astra 6.2 high |
+| dev/tester expert | Fable 5.2 high | Astra 6.3 high |
 | dev/tester without a tier (a command names `--engine`, `--provider` or `--model`) | Sonnet 5.5 high | Terra 6.1 high |
 | card or plan tagged `security` whose seat is Fable | Opus 5.5 xhigh | (unchanged) |
 

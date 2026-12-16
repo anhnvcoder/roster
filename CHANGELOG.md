@@ -64,6 +64,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- A run's `README.md` names each seat's model with its version (`astra 6.3 high (codex-sub)`,
+  `neon 4 high (agy)`), read from the id its provider maps the alias to, and gives the final review a
+  row of its own instead of listing it with the plan critique on the lead card's row.
+
 - roster needs Python 3.13 or newer (was 3.11); CI tests 3.13 and 3.15.
 
 - A reviewer rates a security or robustness finding as P2 when its input is one the threat

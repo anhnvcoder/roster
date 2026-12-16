@@ -101,13 +101,20 @@ def _count(n: int) -> str:
 spent_text = quota.spent_text
 
 
-def who(label: str) -> str:
-    """`claude/claude-sub/fable:high` → `fable high (claude-sub)`: the model first, as a person asks."""
+VERSION = re.compile(r"(?<![\d.])(\d{1,3}(?:[.-]\d{1,2})?)(?![\d])")  # 6.3, 5-2, 4; not a date
+
+
+def who(label: str, providers: dict | None = None) -> str:
+    """`claude/claude-sub/fable:high` → `fable 5.2 high (claude-sub)`: the model first, as a person
+    asks, with the version of the id its provider maps the alias to now (`claude-fable-5-2`), so
+    two releases of one model are told apart."""
     parts = label.split("/")
     if len(parts) != 3:
         return label
     model, _, effort = parts[2].partition(":")
-    return f"{model}{' ' + effort if effort else ''} ({parts[1]})"
+    found = VERSION.search(str(((providers or {}).get(parts[1]) or {}).get("models", {}).get(model, "")))
+    version = found.group(1).replace("-", ".") if found else ""
+    return " ".join(x for x in (model, version, effort) if x) + f" ({parts[1]})"
 
 
 def add_quota(total: dict, used: dict) -> None:
@@ -336,6 +343,7 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
     title = run_dir.name
     rows, minutes, cost, used = [], {"work": 0.0, "review": 0.0}, 0.0, {}
     found = {path: facts(run_dir, path, cfg.data.get("prices")) for path in cards}
+    providers = cfg.data.get("providers")
     for path in cards:
         f = found[path]
         minutes["review" if path in reviews else "work"] += f["minutes"]
@@ -348,22 +356,30 @@ def write_index(cfg: Config, run_dir: Path) -> Path | None:
             heading = next((ln[2:] for ln in f["body"].splitlines() if ln.startswith("# ")), "")
             heading = heading.removeprefix(f"{f['id']} — ")  # a card's title starts with its id
             title = f"{run_dir.name} — {heading}" if heading else title
-        mine = [r for r in sorted(reviews) if any(
-            r.stem == base or r.stem.startswith(base + "-")
-            for base in (f"{path.stem}{sep}{kind}" for sep in ".-" for kind in ("review", "final-review")))]
-        review = "<br>".join(f"[{r.stem[len(path.stem) + 1:]}: {verdict(r)}](cards/{r.name})"
-                             + (f" by {who(found[r]['label'])}" if found[r]["ran"] else "") for r in mine) or "—"
-        r_cost = [found[r]["cost"] for r in mine if found[r]["cost"] is not None]
-        r_est = any(found[r]["estimated"] for r in mine)
-        r_used: dict = {}
-        for r in mine:
-            add_quota(r_used, found[r]["quota"])
-        r_minutes = sum(found[r]["minutes"] for r in mine)
+        def of(kind: str) -> list[Path]:
+            return [r for r in sorted(reviews) if any(r.stem == base or r.stem.startswith(base + "-")
+                                                      for base in (f"{path.stem}{sep}{kind}" for sep in ".-"))]
+
+        def cells(mine: list[Path]) -> str:
+            review = "<br>".join(f"[{r.stem[len(path.stem) + 1:]}: {verdict(r)}](cards/{r.name})"
+                                 + (f" by {who(found[r]['label'], providers)}" if found[r]["ran"] else "")
+                                 for r in mine) or "—"
+            if not mine:
+                return f"{review} | — | — |"
+            r_cost = [found[r]["cost"] for r in mine if found[r]["cost"] is not None]
+            r_used: dict = {}
+            for r in mine:
+                add_quota(r_used, found[r]["quota"])
+            return (f"{review} | {sum(found[r]['minutes'] for r in mine):.1f} min | "
+                    f"{spent_text(sum(r_cost) if r_cost else None, r_used, any(found[r]['estimated'] for r in mine))} |")
+
         status_ = str(meta.get("status")) + (f" ({f['runs']} runs)" if f["runs"] > 1 else "")
         rows.append(f"| [{path.stem}](cards/{path.name}) | {meta.get('role')} | {status_} | "
-                    f"{who(f['label']) if f['ran'] else '—'} | {f['minutes']:.1f} min | {spent_text(f['cost'], f['quota'], f['estimated'])} | "
-                    f"{review} | " + (f"{r_minutes:.1f} min | {spent_text(sum(r_cost) if r_cost else None, r_used, r_est)} |"
-                                      if mine else "— | — |"))
+                    f"{who(f['label'], providers) if f['ran'] else '—'} | {f['minutes']:.1f} min | "
+                    f"{spent_text(f['cost'], f['quota'], f['estimated'])} | {cells(of('review'))}")
+        final = of("final-review")
+        if final:  # the review of the whole run gets a row of its own, apart from the plan's critique
+            rows.append(f"| final review of {path.stem} | reviewer | — | — | — | — | {cells(final)}")
     lines = [f"# {title}", "", "<!-- written by roster from the cards and logs; do not edit -->", "",
              f"- Work: {minutes['work']:.1f} min · review: {minutes['review']:.1f} min (worker time, every run)",
              f"- Spent: {spent_text(cost, used, any(f['estimated'] for f in found.values()))}",

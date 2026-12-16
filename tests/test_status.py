@@ -576,6 +576,26 @@ class RunIndexTest(unittest.TestCase):
         self.assertIn("- Lite run: every seat one effort lower, judgment review from gate p 0.7, at most 2 plan "
                       "critiques, no final review for 3 dev cards or fewer", (self.run_dir / "README.md").read_text())
 
+    def test_a_seat_shows_its_model_version_and_the_final_review_has_its_own_row(self):
+        self.card("00-plan", "lead", "done")
+        self.card("00-plan.review-codex-sub", "advisor", "done", result="Verdict: approve\n")
+        self.card("00-plan.final-review-codex-sub", "reviewer", "done", result="Verdict: changes-requested\n")
+        for cid, model in (("00-plan.review-codex-sub", "astra:high"), ("00-plan.final-review-codex-sub", "sol:xhigh")):
+            (self.run_dir / "logs" / f"{cid}.log").write_text(
+                f"# roster run reviewer .roster/runs/261012-feed/cards/{cid}.md · codex/codex-sub/{model} (profile codex-sub) · "
+                "2026-10-12T01:05:00Z\n# roster: done after 60s\n")
+        self.cfg.data["providers"] = {"codex-sub": {"models": {"astra": "gpt-6.3-astra", "sol": "gpt-6.2-sol"}}}
+        status.status(self.cfg, "261012-feed", [].append)
+        text = (self.run_dir / "README.md").read_text()
+        self.assertIn("| [00-plan](cards/00-plan.md) | lead | done | — | 0.0 min | — | [review-codex-sub: approve]"
+                      "(cards/00-plan.review-codex-sub.md) by astra 6.3 high (codex-sub) | 1.0 min | — |", text)
+        self.assertIn("| final review of 00-plan | reviewer | — | — | — | — | [final-review-codex-sub: changes-requested]"
+                      "(cards/00-plan.final-review-codex-sub.md) by sol 6.2 xhigh (codex-sub) | 1.0 min | — |", text)
+        self.assertEqual(status.who("claude/claude-sub/opus:high", {"claude-sub": {"models": {"opus": "claude-opus-5-5"}}}),
+                         "opus 5.5 high (claude-sub)")
+        self.assertEqual(status.who("claude/r/jev:high", {"r": {"models": {"jev": "typesafe/jev-1.13-20260917"}}}),
+                         "jev 1.13 high (r)")  # the date after the version is not one
+
     def test_a_cost_the_engine_does_not_give_is_estimated_by_prices(self):
         self.card("01-adr", "dev", "done")
         self.card("01-adr-review", "reviewer", "done", result="Verdict: approve\n")
