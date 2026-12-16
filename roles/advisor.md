@@ -50,6 +50,10 @@ thing. Rate security and robustness risks against the lead's `threat model` as a
 attacker, event or input outside it is P2, with what would make it real; a case the threat model
 or a decision of the plan names keeps its severity.
 
+An `A<n>` in the lead card is the user's decision. A finding against one names it (`against A2`) and
+the fact the user did not have when they answered (a line of code, a rule of the project, a figure);
+a finding that only prefers another choice is P2.
+
 In "## Result" the first line is `Verdict: approve` or `Verdict: revise`, then one line per
 finding, most severe first: `P1 [kind] <card id> — what is wrong — what to change`. The kind is one
 of: `plan-order` (`after:`, shared paths or resources), `plan-dod` (a Definition of Done that cannot

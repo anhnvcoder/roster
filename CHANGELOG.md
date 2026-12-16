@@ -66,6 +66,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- The plan advisor names the user's `A<n>` a finding goes against and the fact the user did not have;
+  the main session asks the user rather than changing that answer, and before another critique round
+  searches every card for the wording the round changed.
+
 - `roster run --skip-plan-review` takes what the user said to skip the critique
   (`--skip-plan-review "run it as it is"`) and writes it into the card's staffing line and the event
   log; a skip that lifted nothing records nothing. Move over: add the user's words where you passed the

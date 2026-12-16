@@ -322,3 +322,21 @@ again. Add the new data to that entry rather than starting from scratch.
   the main final review of the same round did not raise, and how many of them the run fixed.
 - **Bar (suggested):** keep agy in the seat if, over 10 cross final reviews, at least a third find a
   real P0/P1 the main review missed; otherwise try another family in the seat before dropping it.
+
+## Rules borrowed from another agent kit
+
+- **Source:** three rules of an outside agent kit, compared with roster by two reviews.
+- **Data** (1,627 review cards, 4,074 P0–P2 finding lines; 129 plan critiques, 507 P0/P1):
+  - critiques do raise findings against the user's `A<n>`, some with a fact the user lacked (a project
+    rule the answer broke), and the session flow said only "fix the P0/P1", so a main session could
+    turn the user's decision over by itself;
+  - about 19 of the 507 plan P0/P1 name a card still saying what an earlier fix changed;
+  - the reviewer's "AI mistakes" lens is mostly found already: tests that cannot fail (16 lines), mocks
+    (36), a second copy of existing code (33); suppressions (`noqa`, `@ts-ignore`) appear in 5 of 4,074.
+- **Applied:**
+  - the advisor names the `A<n>` a finding goes against and the new fact; preferring another choice is P2;
+  - the main session leaves an `A<n>` as it is and asks the user, with the concern, the fact and the options;
+  - before the next critique round it searches every card for the wording that round changed.
+- **Dropped:** the reviewer lens: reviewers find the class already, and it would add lines to every review
+  turn.
+- **Measure:** plan P0/P1 that name stale wording after a fix, and `A<n>` changed without a user answer.

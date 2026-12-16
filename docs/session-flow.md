@@ -34,7 +34,11 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    the same before the final review. When the user asks for more advisors, `--also <profile>` adds each on
    that profile's plan seat, side by side in the same command, each writing
    `<lead id>.review-<profile>.md` without seeing the others. Fix the P0/P1 findings of every
-   advisor, and show the user each verdict.
+   advisor, and show the user each verdict. A finding against the user's `A<n>` is theirs to
+   decide: leave the answer as it is and show them the decision, the advisor's concern and new
+   fact, and the options with what each costs; change it only when they say so. Before running the
+   critique again, list what this round changed (a term, a figure, an assumption, a card's scope)
+   and search every card of the run for the old wording: a card still saying it costs one more round.
    roster enforces this step: while such a plan has no finished critique, `roster run dev`
    refuses its cards (exit 2). A card that needs a judgment review or is tagged `security` and
    was added after the critique (by you or the lead) is refused the same way until another
