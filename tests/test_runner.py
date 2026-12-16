@@ -1140,7 +1140,7 @@ class PlanReviewTest(RunnerBase):
         code, _, err = self.run_card("done")
         self.assertEqual(code, 2)
         self.assertIn("the plan of L-1 has not been critiqued: run `roster review .roster/runs/r1/cards/L-1.md` "
-                      "first, or pass --skip-plan-review if the user said to skip it", err)
+                      "first, or pass --skip-plan-review \"<what the user said>\" if the user said to skip it", err)
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("todo", "0"))
         self.assertEqual(self.run_card("done", "--dry-run")[0], 0)  # a dry run shows the command anyway
         self.advisor("doing")  # an unfinished critique does not count
@@ -1412,7 +1412,7 @@ class PlanReviewTest(RunnerBase):
         lead.write_text(lead.read_text() + "- Q1: limit edits to 10 minutes? — recommended: yes (T-1)\n"
                                            "- Q2: resize GIFs? — recommended: no\n"
                                            "- Assumed: the folder is `post`\n")
-        code, _, err = self.run_card("done", "--skip-plan-review")  # skipping the critique skips no question
+        code, _, err = self.run_card("done", "--skip-plan-review", "skip it")  # skipping the critique skips no question
         self.assertEqual(code, 2)
         self.assertIn("L-1 has questions for the user with no answer: Q1, Q2", err)
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("todo", "0"))
@@ -1431,9 +1431,15 @@ class PlanReviewTest(RunnerBase):
 
     def test_the_user_can_skip_the_critique(self):
         self.plan()
-        code, out, err = self.run_card("done", "--skip-plan-review")
+        code, _, err = self.run_card("done", "--skip-plan-review", "  ")
+        self.assertEqual(code, 2)
+        self.assertIn("--skip-plan-review needs what the user said", err)
+        code, out, err = self.run_card("done", "--skip-plan-review", "user: run it, critique later")
         self.assertEqual(code, 0, err)
-        self.assertIn("plan review skipped (asked)", out)
+        self.assertIn("plan review skipped: user: run it, critique later", out)
+        from roster import events
+        event = json.loads(events.path().read_text().splitlines()[-1])
+        self.assertIn("plan review skipped: user: run it, critique later", event["staffing"])
 
     def test_a_one_card_plan_needs_a_critique_only_for_judgment_or_security(self):
         self.plan(cards=1)
@@ -1550,8 +1556,8 @@ class PlanReviewTest(RunnerBase):
         self.assertEqual(code, 2)
         self.assertIn("the plan critique L-1-review has a P1 on T-1, and T-1 has not changed since: revise "
                       "the card (and run `roster review .roster/runs/r1/cards/L-1.md` again), or pass "
-                      "--skip-plan-review if the user said to run it as it is", err)
-        self.assertEqual(self.run_card("done", "--skip-plan-review")[0], 0)
+                      "--skip-plan-review \"<what the user said>\" if the user said to run it as it is", err)
+        self.assertEqual(self.run_card("done", "--skip-plan-review", "run it as it is")[0], 0)
         self.card.write_text(CARD.format(attempts=0))  # revised since
         self.assertEqual(self.run_card("done")[0], 0)
 

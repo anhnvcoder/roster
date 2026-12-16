@@ -235,7 +235,7 @@ flowchart TD
 
 | Command | What it does |
 |---|---|
-| `roster run <role> <card> [--skip-plan-review] [--dry-run]` | runs one card; a one-line summary, the full log in `.roster/runs/<run>/logs/` |
+| `roster run <role> <card> [--skip-plan-review "<what you said>"] [--dry-run]` | runs one card; a one-line summary, the full log in `.roster/runs/<run>/logs/` |
 | `roster review <card> [--level L] [--final] [--also P] [--dry-run]` | dev card: reviews the change; lead card: the advisor critiques the plan, `--final` reviews the whole run; `--also` adds the reviewer/advisor of profile P |
 | `roster status [run]` | one line per card: who did it, tier, review, gate, status, time, cost; totals; P2 left; cards not reviewed; final review still missing |
 | `roster watch [run] [--every MIN]` | one line for each change of a card in the run (started, done with its verdict or gate, why it stopped), and every MIN minutes (default 10) one line for each running card: how long so far, what it is doing. The main session runs it under a monitor to report progress on its own |

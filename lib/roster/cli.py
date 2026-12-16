@@ -33,9 +33,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("role")
     p.add_argument("card", type=Path)
     add_override_flags(p)
-    p.add_argument("--skip-plan-review", action="store_true",
-                   help="run a dev or tester card of a planned run before an advisor critiqued the plan "
-                        "(only when the user said to skip the critique)")
+    p.add_argument("--skip-plan-review", metavar="WHAT_THE_USER_SAID",
+                   help="run a dev or tester card of a planned run that the plan critique holds, only when "
+                        "the user said to skip it; their words go in the card and the event log")
     p.add_argument("--dry-run", action="store_true", help="print the command, change nothing")
 
     p = sub.add_parser("review", help="review a dev card's change on the seat its risk calls for")

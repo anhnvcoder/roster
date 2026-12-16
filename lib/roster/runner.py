@@ -403,7 +403,7 @@ def over_budget(root: Path, card_path: Path, prices: dict | None = None) -> str 
 
 def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         dry_run: bool = False, out=print, seat: tuple[str, str] | None = None, note: str = "",
-        skip_plan_review: bool = False) -> int:
+        skip_plan_review: str | None = None) -> int:
     if not dry_run:
         why = over_budget(cfg.project_root, card_path, cfg.data.get("prices"))
         if why:
@@ -413,12 +413,16 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         why = unanswered_questions(cfg.project_root, card_path)
         if why:
             raise ConfigError(why)
-        if skip_plan_review:
-            note = f"{note} · plan review skipped (asked)" if note else "plan review skipped (asked)"
-        else:
-            why = unreviewed_plan(cfg.project_root, card_path)
-            if why:
-                raise ConfigError(why)
+        why = unreviewed_plan(cfg.project_root, card_path)
+        if why and skip_plan_review is not None:
+            # 2026-12-16: a main session passed the flag on every card of a plan the critique still held,
+            # unasked; the user's words make a skip one they gave, and show who to ask when it was not
+            if not skip_plan_review.strip():
+                raise ConfigError("--skip-plan-review needs what the user said to skip the critique, in quotes")
+            skipped = f"plan review skipped: {' '.join(skip_plan_review.split())}"
+            note = f"{note} · {skipped}" if note else skipped
+        elif why:
+            raise ConfigError(why)
         settle_answered_leads(card_path)
     job = prepare(cfg, role, card_path, override, seat=seat)
     if note:
@@ -935,7 +939,7 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
         done = [r for r in review_cards(lead) if card.read(r)[0].get("status") == "done"]
         if not done:
             return (f"the plan of {lead.stem} has not been critiqued: run `roster review "
-                    f"{rel(lead, root)}` first, or pass --skip-plan-review if the user said to skip it")
+                    f"{rel(lead, root)}` first, or pass --skip-plan-review \"<what the user said>\" if the user said to skip it")
         critiques += [(lead, r) for r in done]
     # a card added once the run had its final review fixes what that review found, and gets its own
     # judgment review: a plan critique would only read it again, so it waits on none
@@ -946,7 +950,7 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
         lead = critiques[0][0]
         return (f"{card_path.stem} needs a judgment review and was added after the plan of {lead.stem} "
                 f"was critiqued: run `roster review {rel(lead, root)}` again (the new round reads the "
-                f"cards added since), or pass --skip-plan-review if the user said to skip it")
+                f"cards added since), or pass --skip-plan-review \"<what the user said>\" if the user said to skip it")
     # a P0/P1 the latest round names this card in ("P1 50a-cut / 43-tags — …") holds it until the
     # card changes: running it as planned redoes the work the critique already found wrong
     for lead, critique in critiques:
@@ -964,7 +968,7 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
         if unchanged:
             return (f"the plan critique {critique.stem} has a P1 on {card_path.stem}, and {card_path.stem} has "
                     f"not changed since: revise the card (and run `roster review {rel(lead, root)}` again), "
-                    f"or pass --skip-plan-review if the user said to run it as it is")
+                    f"or pass --skip-plan-review \"<what the user said>\" if the user said to run it as it is")
     return None
 
 

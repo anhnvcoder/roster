@@ -66,6 +66,11 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- `roster run --skip-plan-review` takes what the user said to skip the critique
+  (`--skip-plan-review "run it as it is"`) and writes it into the card's staffing line and the event
+  log; a skip that lifted nothing records nothing. Move over: add the user's words where you passed the
+  bare flag.
+
 - A run's `README.md` names each seat's model with its version (`astra 6.3 high (codex-sub)`,
   `neon 4 high (agy)`), read from the id its provider maps the alias to, and gives the final review a
   row of its own instead of listing it with the plan critique on the lead card's row.

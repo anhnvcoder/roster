@@ -32,7 +32,7 @@ Terms used below:
   A card added after the run already has a final review (a card that fixes a finding) does not need
   this: its own judgment review takes that part.
 - A card that the latest critique names in a P0/P1 is refused until the card changes (then critique again,
-  or `--skip-plan-review` if you say to run it as it is).
+  or `--skip-plan-review "<what you said>"` if you say to run it as it is).
 - **Round limit:** when the critique has asked for changes in each of its 3 rounds (2 in a
   [lite run](lite.md#lite-runs)), `roster review <lead>` refuses another (exit 3) and the main session asks
   you: split the plan, accept the findings, or allow one more round with `--another-round`.
@@ -50,7 +50,8 @@ Terms used below:
   and two requests editing the same record (what is left if a later step fails or the other request
   cuts in), and for a change shipped in several steps checks the lead card's `## Rollout` section: an
   order in which CI passes in every repo, and how to roll back each step.
-- Use `--skip-plan-review` only when you say to skip this step. It does not skip the lead's unanswered
+- Use `--skip-plan-review "<what you said>"` only when you say to skip this step: your words go into the
+  card and the event log. It does not skip the lead's unanswered
   `Q<n>` questions ([card](cards.md#what-roster-does-itself-when-code-can)): answer them first, then critique.
 - **More opinions:** `--also <profile>` (repeatable) adds an advisor on that profile's `plan` seat, for
   example `--also codex-sub` is Astra high. Before each critique the main session offers the families the

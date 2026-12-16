@@ -41,8 +41,8 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    round reads it: `roster review <lead card>` again lists the plan as it is now and marks the
    cards added or changed since; that round critiques those and the open P0/P1, not the whole
    plan again. A card the latest round names in a P0/P1 is refused too until the card
-   changes: revise it, then run the critique again. Pass `--skip-plan-review` only when the user
-   said to skip it.
+   changes: revise it, then run the critique again. Pass `--skip-plan-review "<what the user said>"` only when the user
+   said to skip it, with their words: roster writes them into the card and the event log.
 3. **Stop and show the user** the plan, the advisor's verdict and the review decisions. Run no
    dev card before they approve. Do not ask about cross review. A lead whose threat model rates
    a failure as lost, leaked or misplaced data writes `cross: [final]` in its card: the final
