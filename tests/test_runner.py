@@ -2760,7 +2760,8 @@ class AgyTest(RunnerBase):
     def setUp(self):
         super().setUp()
         (self.w.project / ".roster.json").write_text(json.dumps(
-            {"providers": {"agy": {"api": "agy", "models": {"flash": "gemini-3.8-flash", "carbon": "gemini-4-carbon"}}}}))
+            {"providers": {"agy": {"api": "agy", "models": {"flash": "gemini-3.8-flash", "carbon": "gemini-4-carbon",
+                                                        "orchestrator": "gemini-pro-orchestrator-neon"}}}}))
         fake = Path(os.environ["PATH"].split(os.pathsep)[0]) / "agy"
         fake.write_text(FAKE_AGY)
         fake.chmod(0o755)
@@ -2809,6 +2810,14 @@ class AgyTest(RunnerBase):
         self.assertEqual(code, 0, err)
         argv = json.loads(self.argv_file.read_text())
         self.assertEqual(argv[:4], ["--model", "gemini-4-carbon", "--effort", "high"])
+
+    def test_an_orchestrator_runs_without_effort(self):
+        # 2026-12-16: agy refuses `--effort` for gemini-pro-orchestrator-neon, so a seat with an effort failed
+        code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "orchestrator",
+                                       "--effort", "high")
+        self.assertEqual(code, 0, err)
+        argv = json.loads(self.argv_file.read_text())
+        self.assertEqual(argv[:3], ["--model", "gemini-pro-orchestrator-neon", "--sandbox"])
 
     def test_an_agy_card_records_what_it_spent_of_the_accounts_quota(self):
         from roster import events

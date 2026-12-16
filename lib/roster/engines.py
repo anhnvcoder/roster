@@ -144,6 +144,7 @@ def pi(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
 # agy takes low to xhigh (`agy models` lists each model's); a seat asking for more gets the model's highest
 AGY_EFFORTS = ("low", "medium", "high", "xhigh")
 AGY_TOP = {"gemini-4-carbon": "high"}
+AGY_NO_EFFORT = "gemini-pro-orchestrator"  # its orchestrators refuse --effort: one model plans, another works
 
 
 def agy(r: Resolved, *, project: Path, card: Path, prompt_file: Path, **_) -> Command:
@@ -151,7 +152,7 @@ def agy(r: Resolved, *, project: Path, card: Path, prompt_file: Path, **_) -> Co
     prompt to read, as a person would paste it. It loads ~/.gemini/config/hooks.json (the guards)
     and AGENTS.md, never CLAUDE.md, hence the rules note."""
     cmd = Command(["agy", "--model", r.model_id])
-    if r.effort:
+    if r.effort and not r.model_id.startswith(AGY_NO_EFFORT):
         top = AGY_EFFORTS.index(AGY_TOP.get(r.model_id, AGY_EFFORTS[-1]))
         asked = AGY_EFFORTS.index(r.effort) if r.effort in AGY_EFFORTS else len(AGY_EFFORTS)
         cmd.argv += ["--effort", AGY_EFFORTS[min(asked, top)]]

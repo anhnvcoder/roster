@@ -26,7 +26,8 @@
     },
     "agy": {
       "api": "agy",
-      "models": {"neon": "gemini-4-neon", "hydrogen": "gemini-4-hydrogen", "carbon": "gemini-4-carbon"}
+      "models": {"neon": "gemini-4-neon", "hydrogen": "gemini-4-hydrogen", "carbon": "gemini-4-carbon",
+                 "orchestrator": "gemini-pro-orchestrator-neon"}
     },
     "openrouter-decisions": {
       "api": "decisions",

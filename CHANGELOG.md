@@ -9,6 +9,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- agy model `orchestrator` (Orchestrator (Neon)), run without `--effort`, which agy refuses for it.
+
 - An agy session can be the main session: in a project that allows an agy provider, `roster init`
   writes `.agents/rules/roster.md` (`trigger: always_on`), which points it at roster's guide, since
   Antigravity reads neither `CLAUDE.local.md` nor `AGENTS.override.md`. An initialised project gets it

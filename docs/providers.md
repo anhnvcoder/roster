@@ -31,6 +31,9 @@ its token out or turning it into a model proxy.
   or higher; Free and AI Plus have only Hydrogen. Argon and Gemini Flash remain only in Enterprise.
 - **Effort:** low to xhigh for Neon and Hydrogen, low to high for Carbon, passed with `--effort`; a seat
   asking for more runs at the model's highest.
+- **Orchestrator:** `orchestrator` (Orchestrator (Neon): Neon plans and checks, Hydrogen does the work)
+  takes no effort, so roster passes none. Its quota use against Neon high is not measured yet; use it
+  only when named (`--model orchestrator`).
 - **No fallback between Gemini models:** they share one quota. When the quota runs out the card stays
   `doing` and its Blockers say when each window refills (from `agy usage`; a window counts from the first
   use after it refills).
