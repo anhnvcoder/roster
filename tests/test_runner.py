@@ -2341,6 +2341,16 @@ class SharedReadTest(unittest.TestCase):
         with mock.patch.object(Path, "stat", side_effect=OSError):
             return runner.by_worker(root, "plans/qa.html", [], [], calls, ["plans/"])
 
+    def test_a_path_that_starts_another_does_not_name_it(self):
+        # 2026-12-17: a worker that edited `.env.example` was failed for `.env`, which the card
+        # running beside it wrote
+        with mock.patch.object(Path, "stat", side_effect=OSError):
+            named = lambda text: runner.by_worker(Path("/p"), ".env", [], [], [("Edit", text, None)])
+            self.assertFalse(named('{"file_path": ".env.example"}'))
+            self.assertFalse(named('{"file_path": "/p/.envrc"}'))
+            self.assertTrue(named('{"file_path": ".env"}'))
+            self.assertTrue(named('{"file_path": "/p/.env"}'))
+
     def test_a_script_that_only_reads_a_shared_file_does_not_claim_its_change(self):
         read = ("/bin/zsh -lc \"python3 - <<'PY'\nfrom pathlib import Path\n"
                 "s=Path('plans/qa.html').read_text()\nprint(s[:100])\nPY\"")

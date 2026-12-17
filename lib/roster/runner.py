@@ -1796,7 +1796,7 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
         other = Path(e["card"])
         return other.stem if other.parent == Path(card_rel).parent else f"{other.parent.parent.name}/{other.stem}"
 
-    with_others = f" (alongside {', '.join(sorted(named(e) for e in others))})" if others else ""
+    with_others = f" (alongside {', '.join(sorted({named(e) for e in others}))})" if others else ""
     if outside is None:
         owns_note = "owns unchecked (no git repository)"
     elif outside:
@@ -2695,6 +2695,11 @@ def _unwrapped(command: str) -> str:
 SHELL_WRAP = re.compile(r"\s*(?:\S*/)?(?:zsh|bash|sh)\s+-l?c\s")
 
 
+def _names(text: str, names: set[str]) -> bool:
+    """Whether `text` names one of `names` as a whole path: `.env` is not named by `.env.example`."""
+    return any(re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w.-])", text) for n in names)
+
+
 def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],
               asked: list[tuple[str, str, float | None]],
               shared: list[str] = ()) -> bool:
@@ -2716,7 +2721,7 @@ def by_worker(root: Path, path: str, repos: list[Path], own_repos: list[Path],
     except OSError:  # deleted: when is unknown
         changed_at = None
     # a call made after the file's last change cannot have made it
-    return any(any(n in text for n in names) and not _only_reads(tool, text, names)
+    return any(_names(text, names) and not _only_reads(tool, text, names)
                and (when is None or changed_at is None or when <= changed_at + 1)
                for tool, text, when in asked)
 

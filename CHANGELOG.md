@@ -137,6 +137,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A worker is no longer failed for a file outside its owns that it only named as the start of another
+  path: editing `.env.example` claimed `.env`, which the card running beside it wrote. The note on
+  cards that ran alongside names each card once.
 - A reviewer `--also` added whose engine stopped (quota, login, outage) is closed `failed` and the others
   decide, as one `review.beside` seats is: left `doing`, the later rounds ran without it and the run
   showed a card doing for good, with no command to close it. `--also` on a later round seats it again.
