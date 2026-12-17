@@ -123,11 +123,13 @@ Rules for the main session:
 ## Cross review
 
 - **Per card:** `--also <profile>` adds a reviewer on that profile's seat of the same level
-  (`--also codex-sub` on a `security` card is Sol xhigh).
+  (`--also codex-sub` on a `security` card is Astra xhigh).
   - They run one after another (run at the same time, the two test runs collide in the shared test DB
     and Redis), each with its own card `<id>.review-<profile>.md`.
   - The card passes when every reviewer says `approve`; the fix round gets the findings of every
     reviewer that asks for changes.
+  - One whose engine stops (quota, login, outage) is closed `failed` and the others decide, at the plan
+    and the final review too; `--also` on a later round seats it again.
 - **Per run**: with `"cross"` in `run.json` there is one more reviewer from another model family, running
   after the main reviewer (table `review.cross.profiles` in `roster.json`: Claude → agy, Codex and agy →
   Claude):
@@ -193,7 +195,7 @@ work no card holds.
 - A run of one card, or a small plan (at most 2 pattern cards), needs no final review, nor does a lite run of
   3 dev cards or fewer ([lite](lite.md#lite-runs)), unless `card_reviews` is on or the run asks for a cross
   final review (the lead's `cross: [final]`, or `final` in `run.json`'s `cross`). `roster status` reminds you
-  when the run is done without one, and `roster review --final` ends with the round's `final verdict`. `--also` works here too (the final reviewers run side by side; `--also codex-sub` is Sol xhigh), offered
+  when the run is done without one, and `roster review --final` ends with the round's `final verdict`. `--also` works here too (the final reviewers run side by side; `--also codex-sub` is Astra xhigh), offered
   the same way as before a plan critique, and `review.beside.final` seats one unasked.
 
 ## Short on time or quota

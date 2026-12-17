@@ -137,6 +137,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A reviewer `--also` added whose engine stopped (quota, login, outage) is closed `failed` and the others
+  decide, as one `review.beside` seats is: left `doing`, the later rounds ran without it and the run
+  showed a card doing for good, with no command to close it. `--also` on a later round seats it again.
 - The note on the cards that ran alongside one names a card of another run with its run
   (`261216-feed/00-plan.review`): two runs side by side hold cards of the same names, which read as one
   card twice.

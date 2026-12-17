@@ -552,7 +552,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         workers = _workers(cfg, meta, "reviewer", seat, override, [*also, *beside])
         write, target = (lambda name: final_card(dev_path, meta, name)), _target(dev_path, "final-review")
         code = _side_by_side(workers, "reviewer", write, target, "every card of the run", "final review",
-                             dry_run, out, optional=beside)
+                             dry_run, out, optional=[*also, *beside])
         if not cross or not asks_cross_final(cfg, dev_path, meta, picked):
             return _verdict_line(dev_path, code, dry_run, out)
         # the run's code may come from both families: the other one than the family the main final
@@ -581,7 +581,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         workers = _workers(cfg, meta, "advisor", seat, override, [*also, *beside])
         write, target = (lambda name: plan_card(dev_path, meta, name)), _target(dev_path)
         code = _side_by_side(workers, "advisor", write, target, "the lead card and the cards beside it",
-                             "plan review", dry_run, out, optional=beside)
+                             "plan review", dry_run, out, optional=[*also, *beside])
         if not cross or "plan" not in _cross_levels(cfg, dev_path):
             return code
         writer, cut = worked_by(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem), ("lead",))
@@ -620,7 +620,7 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
     write, target = (lambda name: review_card(dev_path, meta, name, first)), _target(dev_path)
     code = _side_by_side(workers, "reviewer", write, target,
                          f"scope: {', '.join(meta.get('owns') or []) or 'none'}", why, dry_run, out,
-                         one_by_one=True)
+                         one_by_one=True, optional=also)
     if not cross or level not in _cross_levels(cfg, dev_path):
         return code
     writer, cut = worked_by(cfg.project_root, dev_path, str(meta.get("id") or dev_path.stem))
@@ -823,8 +823,9 @@ def _side_by_side(workers, role: str, write, target, what: str, note: str, dry_r
     there are several, none seeing another's verdict. The exit code is the worst one.
     `one_by_one` runs them in turn instead: reviewers of a dev card run its tests, and two runs
     of one test suite at once collide on what the tests share (a test database, a cache db).
-    A worker named in `optional` (a seat `review.beside` added) whose engine stopped (quota, login,
-    outage) is closed and leaves the others deciding."""
+    A worker named in `optional` (one `--also` or `review.beside` added) whose engine stopped (quota,
+    login, outage) is closed and leaves the others deciding: left `doing`, a later round without it
+    would keep it open for good, and `--also` on that round seats it again."""
     if dry_run:
         return max(_dry_run(c, role, write, target(name), name, o, seat, what, note, out)
                    for name, c, o, seat in workers)
@@ -833,18 +834,20 @@ def _side_by_side(workers, role: str, write, target, what: str, note: str, dry_r
         _, c, o, seat = workers[0]
         return runner.run(c, role, paths[0], o, False, out, seat, note)
     if one_by_one:
-        return max(runner.run(c, role, path, o, False, out, seat, f"{note} ({name or 'main'})")
-                   for (name, c, o, seat), path in zip(workers, paths))
-    with ThreadPoolExecutor(len(workers)) as pool:
-        futures = [pool.submit(runner.run, c, role, path, o, False, out, seat, f"{note} ({name or 'main'})")
-                   for (name, c, o, seat), path in zip(workers, paths)]
-        try:
-            wait(futures)
-        except BaseException:
-            runner.STOPPING.set()  # interrupted: stop every worker, not just one
-            raise
+        codes = [runner.run(c, role, path, o, False, out, seat, f"{note} ({name or 'main'})")
+                 for (name, c, o, seat), path in zip(workers, paths)]
+    else:
+        with ThreadPoolExecutor(len(workers)) as pool:
+            futures = [pool.submit(runner.run, c, role, path, o, False, out, seat, f"{note} ({name or 'main'})")
+                       for (name, c, o, seat), path in zip(workers, paths)]
+            try:
+                wait(futures)
+            except BaseException:
+                runner.STOPPING.set()  # interrupted: stop every worker, not just one
+                raise
+        codes = [f.result() for f in futures]
     return max(0 if code and name in optional and _engine_stopped(path, f"{name} beside the {note}", "one", out)
-               else code for (name, _, _, _), path, code in zip(workers, paths, (f.result() for f in futures)))
+               else code for (name, _, _, _), path, code in zip(workers, paths, codes))
 
 
 def _dry_run(cfg: Config, role: str, write, target: Path, name: str, override: dict | None,

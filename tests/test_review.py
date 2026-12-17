@@ -629,6 +629,18 @@ class ReviewCommandTest(RunnerBase):
         _, out, _ = self.roster("review", str(self.card), "--level", "judgment")
         self.assertNotIn("cross review", out)
 
+    def test_a_reviewer_also_asked_for_whose_engine_stopped_is_closed(self):
+        # 2026-12-17: an `--also codex-sub` review cut off by a revoked login stayed `doing`; the next
+        # rounds ran without it, and the run showed one card doing for good with no command to close it
+        self.cross_setup()
+        with mock.patch.dict(os.environ, {"FAKE_CODEX": "quota"}):
+            code, out, err = self.roster("review", str(self.card), "--level", "judgment", "--also", "cx")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# cx beside the review judgment (asked) did not run through (rate limit or quota); "
+                      "the main one decides", out)
+        self.assertEqual(card.read(self.card.with_name("T-1.review-cx.md"))[0]["status"], "failed")
+        self.assertEqual(card.read(self.review_card)[0]["status"], "done")
+
     def test_a_cross_reviewer_out_of_quota_leaves_the_main_review_deciding(self):
         self.cross_setup(run={"cross": True})
         with mock.patch.dict(os.environ, {"FAKE_CODEX": "quota"}):
