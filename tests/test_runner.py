@@ -1586,6 +1586,16 @@ class PlanReviewTest(RunnerBase):
         code, _, err = self.run_card("done")
         self.assertEqual(code, 0, err)
 
+    def test_a_p1_the_critique_calls_resolved_does_not_hold_a_card(self):
+        self.plan()
+        self.advisor("done")
+        critique = self.card.parent / "L-1-review.md"
+        critique.write_text(critique.read_text().replace(
+            "Verdict: approve\n", "Verdict: approve\nP1 resolved [plan-card] T-1 — scoped to the exception.\n"))
+        os.utime(self.card, (1, 1))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+
     def test_a_pattern_card_added_after_the_critique_runs(self):
         self.plan()
         self.advisor("done")  # its plan lists no cards at all

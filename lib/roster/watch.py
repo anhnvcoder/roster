@@ -55,7 +55,7 @@ def _states(run_dir: Path) -> dict[str, tuple[str, str]]:
         result = card.section(body, "## Result")
         if status == "done" and meta.get("role") in ("reviewer", "advisor"):
             found = re.search(r"^Verdict:\s*(\S+)", result, re.M)
-            severe = len(re.findall(r"^[-*]?\s*P[01]\b", result, re.M))
+            severe = len(runner.OPEN_FINDING.findall(result))
             what = (found.group(1) if found else "done") + (f", {severe} P0/P1" if severe else "")
         elif meta.get("role") == "tester" and runner.gate_of(body):
             what = f"gate {runner.gate_of(body)}"

@@ -137,6 +137,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A plan critique that approves and lists `P1 resolved …` lines no longer holds the cards they name:
+  roster read each such line as an open P1, so a dev card waited on a change the critique had already
+  accepted. The next round's scope and `roster watch` count no closed finding either.
+
 - A worker is no longer failed for a file outside its owns that it only named as the start of another
   path: editing `.env.example` claimed `.env`, which the card running beside it wrote. The note on
   cards that ran alongside names each card once.

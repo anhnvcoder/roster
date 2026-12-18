@@ -70,7 +70,8 @@ class EventsTest(RunnerBase):
                                 "P1 [errors] capture.py:1151 — wait() interrupted\n"
                                 "P1 [test] tests/test_capture.py:2556 — depends on machine speed\n"
                                 "P1 cũ khi Popen vừa tạo con đã sửa.\n"
-                                "P2 old join finding resolved.\n")
+                                "P2 old join finding resolved.\n"
+                                "P1 resolved [plan-card] 10a-api — scoped to the exception.\n")
         self.assertEqual((found["p0"], found["p1"], found["p2"]), (0, 2, 0))
         self.assertEqual([f.get("label") for f in found["findings"]], ["errors", "test"])
 

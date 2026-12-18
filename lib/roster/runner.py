@@ -912,6 +912,10 @@ def settle_answered_leads(card_path: Path) -> None:
             card.set_fields(path, {"status": "done", "updated": card.now_utc()})
 
 
+# a P0/P1 finding line of a review's Result; "P1 resolved …" (a later round closing one) is not one
+OPEN_FINDING = re.compile(r"^[-*\s]*\**P[01]\b(?!\s+[Rr]esolved\b)", re.M)
+
+
 def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     """Why a dev or tester card of a run may not start yet: the run has a lead card whose plan
     calls for a critique (not a `small_plan`) and no advisor has finished one; or this card needs
@@ -956,7 +960,7 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
     for lead, critique in critiques:
         meta, body = card.read(critique)
         heads = [ln.split("—")[0] for ln in card.section(body, "## Result").split("\n")
-                 if re.match(r"[-*\s]*\**P[01]\b", ln)]
+                 if OPEN_FINDING.match(ln)]
         if not any(re.search(rf"(?<![\w-]){re.escape(card_path.stem)}(?![\w-])", h) for h in heads):
             continue
         seen = plan_seen(critique)

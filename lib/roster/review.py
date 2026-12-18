@@ -207,7 +207,7 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
                  "other cards only where the marked ones meet them (shared paths, `after:`, contracts "
                  "between them); the earlier rounds critiqued them.") if any(marks) or lead_mark else ""
         # a round with no card changed still checks the open P0/P1: they may be resolved elsewhere
-        if not scope and re.search(r"^[-*\s]*\**P[01]\b", _result_of(old_body), re.M):
+        if not scope and runner.OPEN_FINDING.search(_result_of(old_body)):
             scope = ("\n\nA later round, and no card of this plan changed since the last: say for each P0/P1 "
                      "under \"## Previous review\" whether it is resolved (it may be, outside these cards), "
                      "reading only what that takes; the earlier rounds critiqued the rest.")
