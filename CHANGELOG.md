@@ -137,6 +137,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- An agy seat with an effort runs again: agy 1.6 refuses `--effort` (`not supported for model
+  "gemini-4-neon"`) and lists the effort in the model id, so roster asks for `gemini-4-neon-high`.
+
 - A plan critique that approves and lists `P1 resolved …` lines no longer holds the cards they name:
   roster read each such line as an open P1, so a dev card waited on a change the critique had already
   accepted. The next round's scope and `roster watch` count no closed finding either.

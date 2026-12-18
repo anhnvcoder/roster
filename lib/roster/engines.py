@@ -151,11 +151,14 @@ def agy(r: Resolved, *, project: Path, card: Path, prompt_file: Path, **_) -> Co
     """The Antigravity CLI in print mode. It has no system-prompt flag: the message names the role
     prompt to read, as a person would paste it. It loads ~/.gemini/config/hooks.json (the guards)
     and AGENTS.md, never CLAUDE.md, hence the rules note."""
-    cmd = Command(["agy", "--model", r.model_id])
-    if r.effort and not r.model_id.startswith(AGY_NO_EFFORT):
-        top = AGY_EFFORTS.index(AGY_TOP.get(r.model_id, AGY_EFFORTS[-1]))
+    model = r.model_id
+    if r.effort and not model.startswith(AGY_NO_EFFORT):
+        top = AGY_EFFORTS.index(AGY_TOP.get(model, AGY_EFFORTS[-1]))
         asked = AGY_EFFORTS.index(r.effort) if r.effort in AGY_EFFORTS else len(AGY_EFFORTS)
-        cmd.argv += ["--effort", AGY_EFFORTS[min(asked, top)]]
+        # 2026-12-18: agy refuses `--effort` ("not supported for model gemini-4-neon"); the effort is
+        # part of the model id now (`agy models` lists gemini-4-neon-high)
+        model = f"{model}-{AGY_EFFORTS[min(asked, top)]}"
+    cmd = Command(["agy", "--model", model])
     if r.sandbox:
         cmd.argv.append("--sandbox")  # terminal restrictions; agy has no write sandbox beyond it
     rules = project_rules_note(project)

@@ -2802,7 +2802,7 @@ class AgyTest(RunnerBase):
         self.assertEqual(code, 0, err)
         self.assertIn("agy/agy/flash:max → done · reply ok · owns ok", out)
         argv = json.loads(self.argv_file.read_text())
-        self.assertEqual(argv[:-1], ["--model", "gemini-3.8-flash", "--effort", "xhigh", "--sandbox",
+        self.assertEqual(argv[:-1], ["--model", "gemini-3.8-flash-xhigh", "--sandbox",
                                      "--dangerously-skip-permissions", "--output-format", "stream-json", "-p"])
         self.assertRegex(argv[-1], r"^Read \S+/prompts/T-1\.md and follow it: .* Card: \S+/cards/T-1\.md$")
         from roster import events
@@ -2835,7 +2835,16 @@ class AgyTest(RunnerBase):
                                        "--effort", "xhigh")
         self.assertEqual(code, 0, err)
         argv = json.loads(self.argv_file.read_text())
-        self.assertEqual(argv[:4], ["--model", "gemini-4-carbon", "--effort", "high"])
+        self.assertEqual(argv[:3], ["--model", "gemini-4-carbon-high", "--sandbox"])
+
+    def test_agy_takes_the_effort_in_the_model_id(self):
+        # 2026-12-18: agy refuses `--effort` for gemini-4-neon; its models are listed as gemini-4-neon-high
+        code, out, err = self.run_card("done", "--engine", "agy", "--provider", "agy", "--model", "flash",
+                                       "--effort", "high")
+        self.assertEqual(code, 0, err)
+        argv = json.loads(self.argv_file.read_text())
+        self.assertEqual(argv[:3], ["--model", "gemini-3.8-flash-high", "--sandbox"])
+        self.assertNotIn("--effort", argv)
 
     def test_an_orchestrator_runs_without_effort(self):
         # 2026-12-16: agy refuses `--effort` for gemini-pro-orchestrator-neon, so a seat with an effort failed
