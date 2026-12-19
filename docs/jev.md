@@ -1,6 +1,6 @@
 # Jev
 
-Jev (`typesafe/jev-1.13`, pinned as `typesafe/jev-1.13-20260917`) is a small model that does not write text:
+Jev (`typesafe/jev-1.16`, pinned as `typesafe/jev-1.16-20261216`) is a small model that does not write text:
 it only answers typed questions (yes/no, pick one) with a probability, through OpenRouter's Decisions API.
 About 1 second and a few thousandths of a cent per call. roster uses it for two choices that would otherwise
 be guesses: how strong a model a card needs (its **tier**), and how deep a review a finished change needs

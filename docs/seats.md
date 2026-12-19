@@ -33,12 +33,12 @@ You: "use roster for …"
 ③ STOP               you approve the plan
  │
  ▼  each dev card; cards that do not wait on each other run in parallel, at most 3
-④ Jev picks the tier Jev 1.13 (both)                           security card or review: judgment: at least senior
+④ Jev picks the tier Jev 1.16 (both)                           security card or review: judgment: at least senior
   dev   junior       Haiku 5.5 medium        Luna 6 high
         mid          Sonnet 5.5 high         Terra 6.1 high
         senior       Opus 5.5 high           Sol 6.2 high
         staff        Opus 5.5 xhigh          Sol 6.2 xhigh
-  gate               Jev 1.13 (both)                           reads the diff → judgment | pattern
+  gate               Jev 1.16 (both)                           reads the diff → judgment | pattern
  │
  ▼
 ⑤ reviewer security  Opus 5.5 xhigh          Astra 6.3 xhigh

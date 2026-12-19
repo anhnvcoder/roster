@@ -66,6 +66,11 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- Jev is now Jev 1.16 (`typesafe/jev-1.16-20261216`; `jev113` keeps 1.13 for comparison). On the
+  labeled sets it matches 1.13: gate 65/66 at 0.5 with no risky change missed (its one miss sends a
+  docs change to a judgment review), staffing 19/20 exact, judge 24/24; and it holds 66/66 up to 0.9,
+  where 1.13 starts to miss risky changes from 0.8.
+
 - Profile `agy` seats junior and mid dev and tester cards and the pattern roles on Gemini Helium
   (`helium`, `gemini-helium`) instead of Gemini 4 Hydrogen, which Helium replaces in every plan, Free
   included; the `hydrogen` model name is gone.
