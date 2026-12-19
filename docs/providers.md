@@ -23,15 +23,15 @@ Antigravity terms (§6) allow calling the original CLI, headless, from another h
 its token out or turning it into a model proxy.
 
 - **Seats of profile `agy`:** lead, advisor and the plan and card reviews on Gemini 4 Neon high; the
-  security and final reviews on Neon xhigh. Dev and tester: tier `junior` Hydrogen medium, `mid` Hydrogen
+  security and final reviews on Neon xhigh. Dev and tester: tier `junior` Helium medium, `mid` Helium
   high, `senior` Neon high, `staff` and `expert` Neon xhigh; without a tier, judgment roles Neon high,
-  pattern roles Hydrogen high.
-- **Models:** `neon`, `hydrogen`, `carbon` (`agy models` lists the ids). Carbon (up to high only) uses about
+  pattern roles Helium high.
+- **Models:** `neon`, `helium`, `carbon` (`agy models` lists the ids). Carbon (up to high only) uses about
   3 times the quota of Neon at the same effort; use it only when named. Neon and Carbon need the AI Pro plan
-  or higher; Free and AI Plus have only Hydrogen. Argon and Gemini Flash remain only in Enterprise.
-- **Effort:** low to xhigh for Neon and Hydrogen, low to high for Carbon, passed with `--effort`; a seat
+  or higher; Free and AI Plus have only Helium. Argon and Gemini Flash remain only in Enterprise.
+- **Effort:** low to xhigh for Neon and Helium, low to high for Carbon, passed with `--effort`; a seat
   asking for more runs at the model's highest.
-- **Orchestrator:** `orchestrator` (Orchestrator (Neon): Neon plans and checks, Hydrogen does the work)
+- **Orchestrator:** `orchestrator` (Orchestrator (Neon): Neon plans and checks, Helium does the work)
   takes no effort, so roster passes none. Its quota use against Neon high is not measured yet; use it
   only when named (`--model orchestrator`).
 - **No fallback between Gemini models:** they share one quota. When the quota runs out the card stays

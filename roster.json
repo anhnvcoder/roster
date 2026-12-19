@@ -26,7 +26,7 @@
     },
     "agy": {
       "api": "agy",
-      "models": {"neon": "gemini-4-neon", "hydrogen": "gemini-4-hydrogen", "carbon": "gemini-4-carbon",
+      "models": {"neon": "gemini-4-neon", "helium": "gemini-helium", "carbon": "gemini-4-carbon",
                  "orchestrator": "gemini-pro-orchestrator-neon"}
     },
     "openrouter-decisions": {
@@ -122,10 +122,10 @@
                    "review": "claude-sub"},
     "agy": {
       "judgment": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
-      "pattern": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
+      "pattern": {"engine": "agy", "provider": "agy", "model": "helium", "effort": "high"},
       "tiers": {
-        "junior": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "medium"},
-        "mid": {"engine": "agy", "provider": "agy", "model": "hydrogen", "effort": "high"},
+        "junior": {"engine": "agy", "provider": "agy", "model": "helium", "effort": "medium"},
+        "mid": {"engine": "agy", "provider": "agy", "model": "helium", "effort": "high"},
         "senior": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "high"},
         "staff": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "xhigh"},
         "expert": {"engine": "agy", "provider": "agy", "model": "neon", "effort": "xhigh"}

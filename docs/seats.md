@@ -66,7 +66,7 @@ You: "use roster for …"
 - A Claude provider you declare yourself (for example a gateway) staffs seats like the
   Claude column; a codex provider of your own like the codex column. Only the way in differs.
 - `agy` seats the lead, the advisor and every review on Gemini 4 Neon high (security and final reviews
-  xhigh); dev `junior` on Hydrogen medium, `mid` on Hydrogen high, `senior` on Neon high, `staff` and
+  xhigh); dev `junior` on Helium medium, `mid` on Helium high, `senior` on Neon high, `staff` and
   `expert` on Neon xhigh. `claude-agy` seats the plan and the reviews like the Claude column, dev and
   tester on agy, and only the `expert` tier and the cards tagged `docs` on Claude ([mixing profiles](providers.md#mixing-profiles)).
 - A lite run keeps these models and lowers each effort one step ([lite](lite.md#lite-runs)).

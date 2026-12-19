@@ -445,7 +445,7 @@ class ShippedConfigTest(unittest.TestCase):
                 self.assertEqual(label("lead"), "codex/codex-sub/sol:high")
                 self.assertEqual(label("advisor", ("review", "plan")), "codex/codex-sub/astra:high")
                 self.assertEqual(label("dev", ("tiers", "staff")), "agy/agy/neon:xhigh")
-                self.assertEqual(label("tester"), "agy/agy/hydrogen:high")
+                self.assertEqual(label("tester"), "agy/agy/helium:high")
                 self.assertEqual(label("reviewer", ("review", "final")), "codex/codex-sub/astra:xhigh")
                 self.assertEqual(list(config.section(data, "tiers")), ["junior", "mid", "senior", "staff", "expert"])
                 # each seat keeps its own profile's fallbacks; lite lowers the mix like any profile
@@ -492,7 +492,7 @@ class ShippedConfigTest(unittest.TestCase):
                 effort = "xhigh" if level in ("security", "final") else "high"  # as Opus: xhigh where it matters most
                 self.assertEqual((r.label, r.model_id, r.fallbacks), (f"agy/agy/neon:{effort}", "gemini-4-neon", []))
         r = config.resolve(data, "dev", seat=("tiers", "mid"))
-        self.assertEqual((r.label, r.fallbacks), ("agy/agy/hydrogen:high", []))
+        self.assertEqual((r.label, r.fallbacks), ("agy/agy/helium:high", []))
 
 
 if __name__ == "__main__":
