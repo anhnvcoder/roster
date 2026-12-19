@@ -72,10 +72,11 @@ text = card.read_text()
 if scenario == "slow-own":  # works a moment, writes only under its own first `owns` path
     import time
     own = re.search(r"^owns:\n\s+- (\S+)", text, re.M).group(1)
+    began = time.time()
     time.sleep(1.5)
     target = Path(own) / (card.stem + ".txt") if own.endswith("/") else Path(own)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("x\n")
+    target.write_text(f"{began} {time.time()}\n")  # when it worked, for a test of two at once
     card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M))
     print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: " + str(target) + "\nOPEN: none"}))
     sys.exit(0)
@@ -102,13 +103,16 @@ if scenario == "loose-evidence":  # an evidence script that cannot fail; told so
     card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M))
     print(json.dumps({"type": "result", "result": "STATUS: done — x\nFILES: src/a.py\nOPEN: none"}))
     sys.exit(0)
-if scenario == "review-slow":  # a reviewer that takes a while
+worked = ""
+if scenario == "review-slow":  # a reviewer that takes a while, and notes when it worked
     import time
+    began = time.time()
     time.sleep(2)
+    worked = f"worked: {began} {time.time()}\n"
     scenario = "review-ok"
 if scenario == "review-ok":  # a reviewer: writes its verdict in the card, touches nothing else
     card.write_text(re.sub(r"^status: .*$", "status: done", text, count=1, flags=re.M)
-                    .replace("## Result\n", "## Result\nVerdict: approve\n"))
+                    .replace("## Result\n", "## Result\nVerdict: approve\n" + worked))
     print(json.dumps({"type": "result", "result": "STATUS: done — approve\nFILES: none\nOPEN: none"}))
     sys.exit(0)
 final = "blocked" if scenario in ("blocked", "outside-blocked", "waiting", "outside-waiting") else "done"
@@ -1972,13 +1976,16 @@ class ParallelTest(RunnerBase):
 
         with mock.patch.dict(os.environ, {"FAKE_SCENARIO": "slow-own"}):
             threads = [threading.Thread(target=work, args=(p,)) for p in cards]
-            started = time.monotonic()
             for t in threads:
                 t.start()
             for t in threads:
                 t.join()
         self.assertEqual(codes, [0, 0], lines)
-        self.assertLess(time.monotonic() - started, 2.9)  # side by side, not one after the other
+        # side by side, not one after the other: one worker began before the other ended (a wall-clock
+        # bound failed on a loaded machine)
+        spans = [tuple(map(float, (self.w.project / own / f"{name}.txt").read_text().split()))
+                 for name, own in (("P-1", "src/p1/"), ("P-2", "src/p2/"))]
+        self.assertLess(max(b for b, _ in spans), min(e for _, e in spans))
         text = "\n".join(lines)
         self.assertIn("P-1 dev claude/max/sonnet:medium → done", text)
         self.assertIn("owns ok (alongside P-2)", text)

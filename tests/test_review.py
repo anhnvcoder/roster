@@ -2,7 +2,7 @@ import contextlib
 import io
 import json
 import os
-import time
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -737,12 +737,19 @@ class ReviewCommandTest(RunnerBase):
         (self.card.parent / "D-1.md").write_text("---\nid: D-1\nrole: dev\nstatus: todo\nowns: []\n---\n")
         self.with_a_second_profile(**extra)
 
+    def worked(self):
+        """When each review card's slow worker began and ended (a wall-clock bound on the whole review
+        failed on a loaded machine)."""
+        spans = [tuple(map(float, re.search(r"^worked: (\S+) (\S+)$", self.card.with_name(f"T-1.{n}.md").read_text(),
+                                            re.M).groups())) for n in ("review", "review-second")]
+        return [b for b, _ in spans], [e for _, e in spans]
+
     def test_more_advisors_critique_a_plan_side_by_side_each_in_its_own_card(self):
         self.lead_with_a_second_profile()
-        started = time.monotonic()
         code, out, err = self.roster("review", str(self.card), "--also", "second", scenario="review-slow")
         self.assertEqual(code, 0, err)
-        self.assertLess(time.monotonic() - started, 3.5)  # each takes 2s: they ran together
+        began, ended = self.worked()
+        self.assertLess(max(began), min(ended))  # they ran together: one began before the other ended
         self.assertIn("T-1.review advisor claude/max/fable:high → done · plan review (main)", out)
         self.assertIn("T-1.review-second advisor claude/max/opus:xhigh → done · plan review (second)", out)
         meta, body = card.read(self.card.with_name("T-1.review-second.md"))
@@ -763,11 +770,11 @@ class ReviewCommandTest(RunnerBase):
     def test_more_reviewers_review_a_change_one_after_another_each_in_its_own_card(self):
         self.with_a_second_profile()
         self.card.write_text(self.card.read_text().replace("owns:", "tags: [security]\nowns:"))
-        started = time.monotonic()
         code, out, err = self.roster("review", str(self.card), "--also", "second", scenario="review-slow")
         self.assertEqual(code, 0, err)
-        # each takes 2s: in turn, so that their test runs do not share a test database at once
-        self.assertGreaterEqual(time.monotonic() - started, 4)
+        # in turn, so that their test runs do not share a test database at once: one ended before the other began
+        began, ended = self.worked()
+        self.assertLessEqual(min(ended), max(began))
         # each on its own profile's seat for the same level: here the security seat
         self.assertIn("T-1.review reviewer claude/max/opus:xhigh → done · review judgment (tag security) (main)", out)
         self.assertIn("T-1.review-second reviewer claude/max/sonnet:max → done · review judgment (tag security) "
