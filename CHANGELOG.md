@@ -146,6 +146,8 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A lead's `after:` may name a card by its number alone once the card has been reviewed: its review
+  cards (`10a-x.review.md`) shared the number, so `10a` named several cards and the order went unchecked.
 - An agy seat with an effort runs again: agy 1.6 refuses `--effort` (`not supported for model
   "gemini-4-neon"`) and lists the effort in the model id, so roster asks for `gemini-4-neon-high`.
 

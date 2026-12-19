@@ -526,10 +526,11 @@ AFTER = re.compile(r"\bafter:\s*(.+?)(?:\s+—|$)")
 
 def card_id(name: str, ids) -> str | None:
     """The card a Result line names: its full id, or its number alone (`10b` for `10b-docs`) when
-    exactly one card of the run has that number. None when it names no card, or several."""
+    exactly one card of the run has that number (its reviews, `<id>.review…`, share it). None when it
+    names no card, or several."""
     if name in ids:
         return name
-    found = [i for i in ids if i.startswith(f"{name}-")]
+    found = [i for i in ids if i.startswith(f"{name}-") and "." not in i]
     return found[0] if len(found) == 1 else None
 
 

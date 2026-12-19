@@ -1228,6 +1228,10 @@ class PlanReviewTest(RunnerBase):
                                       "- 30-side dev — beside — after: 10, 2x, 9\n")
         for cid, status in (("10-base", "todo"), ("20-top", "todo"), ("30-side", "todo")):
             (cards / f"{cid}.md").write_text(f"---\nid: {cid}\nrole: dev\nstatus: {status}\nowns: [src/]\n---\n")
+        # a card's reviews share its number but are no other card of the plan (`10a` stayed the dev card's
+        # number once 10a-route-wording.review.md existed, 12-19)
+        for rid in ("10-base.review", "10-base.review-agy"):
+            (cards / f"{rid}.md").write_text(f"---\nid: {rid}\nrole: reviewer\nstatus: done\nowns: []\n---\n")
         problems = runner.plan_problems(cards)
         self.assertFalse([p for p in problems if "no `after:` orders" in p and "10-base" in p], problems)
         self.assertIn("`after:` names 2x, 9, which is no card of the run (or the number of several): write the "
