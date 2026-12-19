@@ -2329,12 +2329,12 @@ def roster_listing(root: Path) -> set[str]:
 def roster_allowed(root: Path, card_path: Path, role: str, owns: list[str]) -> list[str]:
     """What a worker may write under `.roster/runs/`: every worker its card; a dev or tester also
     its run's `evidence/<card id>/` (given without the lead listing it) and what its owns lists
-    there; the lead the cards of its run."""
+    there; the lead the cards of its run and what its own owns lists."""
     allowed = [str(rel(card_path, root))]
     if role in PLANNED_ROLES:
         allowed += [f"{rel(evidence_dir(card_path), root)}/", *owns]
     if role == "lead":
-        allowed.append(f"{rel(card_path.parent, root)}/")
+        allowed += [f"{rel(card_path.parent, root)}/", *owns]
     return allowed
 
 

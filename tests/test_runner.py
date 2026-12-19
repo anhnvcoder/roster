@@ -1779,6 +1779,14 @@ class ParallelTest(RunnerBase):
         self.assertEqual(found(cards / "T-1.review.md", "reviewer"),  # a reviewer: its own card only
                          [f"{run}/cards/00-plan.md", f"{run}/cards/T-1.md", f"{run}/cards/X-2.md", f"{run}/evidence/T-1/out.txt"])
         self.assertEqual(found(cards / "00-plan.md", "lead"), [f"{run}/evidence/T-1/out.txt"])  # the cards are the lead's
+        # what a lead card's own owns lists under its run is the lead's too (a findings file beside the
+        # cards failed a lead that wrote only what its owns gave it, 12-19)
+        (cards.parent / "00-plan-findings.md").write_text("x\n")
+        wrote.append(("Write", str(cards.parent / "00-plan-findings.md"), None))
+        self.assertEqual(runner.roster_writes(self.w.project, cards / "00-plan.md", "lead",
+                                              [f"{run}/cards/", f"{run}/00-plan-findings.md"], wrote, since),
+                         [f"{run}/evidence/T-1/out.txt"])
+        self.assertIn(f"{run}/00-plan-findings.md", found(cards / "T-1.review.md", "reviewer"))
         # a deletion follows the same rules: the lead may remove a card of its run, a reviewer may not
         before = runner.roster_listing(self.w.project)
         (cards / "X-2.md").unlink()
