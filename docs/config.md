@@ -94,6 +94,7 @@ Usually holds only:
 | `card_reviews` | `security` or `none`: moves per-card reviews into the final review ([review](review.md#short-on-time-or-quota)) |
 | `p2` | `"followup"`: the P2s left after review are gathered by `roster followup` into one dev card and the main session runs it right away, without asking you again; without this key you decide each P2 |
 | `budget` | `{"usd": 60, "hours": 12}`: when the event ledger shows the run has spent this much (money the engine reports, or estimated from `prices`; hours of all workers), roster runs no more workers for the run and says to ask you: raise the limit or stop the run |
+| `dropped` | why you dropped the run (`"done in another ticket"`): roster runs none of its cards, `status` shows the reason, and its `owns` stop counting as another run's open work in final reviews; remove the key to run it again |
 
 ## Shared resources
 

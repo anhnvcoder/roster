@@ -53,6 +53,12 @@ class StatusTest(unittest.TestCase):
         self.assertIn("D-3              dev      todo    attempts 1 · not run", lines[3])
         self.assertTrue(lines[4].startswith("total ") and "$0.56 · 1 done, 1 failed, 1 todo" in lines[4])
 
+    def test_a_dropped_run_says_so_and_why(self):
+        (self.run / "run.json").write_text(json.dumps({"dropped": "done in another ticket"}))
+        lines = []
+        status.status(self.cfg, "r1", lines.append)
+        self.assertEqual(lines[0], "run r1 · 3 cards · dropped: done in another ticket")
+
     def test_latest_run_by_default_and_unknown_run(self):
         lines = []
         status.status(self.cfg, None, lines.append)

@@ -197,7 +197,8 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     if isinstance(profile, dict):
         profile = " ".join(f"{k} {v}" for k, v in profile.items())
     out(f"run {run_dir.name} · {len(cards)} cards" + (f" · profile {profile} (run.json)" if profile else "")
-        + (" · lite" if runner.lite(cfg.data, run_dir / "cards" / "x.md") else ""))
+        + (" · lite" if runner.lite(cfg.data, run_dir / "cards" / "x.md") else "")
+        + (f" · dropped: {runner.dropped(run_dir)}" if runner.dropped(run_dir) else ""))
     minutes = cost = 0.0
     estimated = False
     counts: dict[str, int] = {}

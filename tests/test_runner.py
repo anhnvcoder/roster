@@ -515,6 +515,18 @@ class RunnerTest(RunnerBase):
         (self.card.parent.parent / "run.json").write_text(json.dumps({"budget": {"usd": 5, "hours": 10}}))
         self.assertEqual(self.run_card("done")[0], 0)
 
+    def test_a_dropped_run_runs_no_more_cards_and_holds_no_paths(self):
+        run_dir = self.card.parent.parent
+        (run_dir / "run.json").write_text(json.dumps({"dropped": "done in another ticket"}))
+        code, _, err = self.run_card("done")
+        self.assertEqual(code, 2)
+        self.assertIn("the run was dropped (`dropped` in its run.json: done in another ticket)", err)
+        other = run_dir.parent / "r2"
+        (other / "cards").mkdir(parents=True)
+        self.assertEqual(runner.open_runs_owns(other), [])  # its todo card's owns are not open work
+        (run_dir / "run.json").unlink()
+        self.assertEqual(runner.open_runs_owns(other), [("src/", run_dir.name)])
+
     def test_the_feature_map_is_pointed_to_for_the_roles_that_test_and_plan(self):
         (self.w.project / ".roster.json").write_text(json.dumps({"feature_map": "docs/feature-map.md"}))
         dev = runner.prepare(self.w.load(), "dev", self.card).prompt

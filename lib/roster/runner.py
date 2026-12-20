@@ -401,9 +401,19 @@ def over_budget(root: Path, card_path: Path, prices: dict | None = None) -> str 
             f"raise it or stop the run here")
 
 
+def dropped(run_dir: Path) -> str | None:
+    """Why the user dropped a run (`dropped` in its run.json: the work went elsewhere): its cards
+    run no more and its paths no longer count as another run's open work."""
+    return run_setting(run_dir / "cards" / "x.md", "dropped")
+
+
 def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
         dry_run: bool = False, out=print, seat: tuple[str, str] | None = None, note: str = "",
         skip_plan_review: str | None = None) -> int:
+    why = dropped(card_path.resolve().parent.parent)
+    if why:
+        raise ConfigError(f"the run was dropped (`dropped` in its run.json: {why}): remove that to run its "
+                          f"cards again")
     if not dry_run:
         why = over_budget(cfg.project_root, card_path, cfg.data.get("prices"))
         if why:
@@ -984,9 +994,12 @@ CHECK_FAILURES = ("roster: changed outside owns", "roster: a repository is gone"
 
 def open_runs_owns(run_dir: Path, mine: list[str] = ()) -> list[tuple[str, str]]:
     """(path, run) of what the cards of the project's other runs own, for each run with a planned
-    card not done yet: runs side by side in one worktree leave each other's work uncommitted."""
+    card not done yet and not dropped: runs side by side in one worktree leave each other's work
+    uncommitted."""
     found = []
     for other in sorted(p for p in run_dir.parent.iterdir() if p.is_dir() and p != run_dir):
+        if dropped(other):
+            continue
         cards = [card.read(p)[0] for p in sorted((other / "cards").glob("*.md"))]
         planned = [m for m in cards if m.get("role") in PLANNED_ROLES]
         if not any(m.get("status") != "done" for m in planned):

@@ -9,6 +9,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- `"dropped": "<why>"` in a run's `run.json` marks a run the user dropped: its cards no longer run,
+  `roster status` shows why, and its paths stop being excused in other runs' final reviews.
+
 - agy model `orchestrator` (Orchestrator (Neon)), run without `--effort`, which agy refuses for it.
 
 - An agy session can be the main session: in a project that allows an agy provider, `roster init`
