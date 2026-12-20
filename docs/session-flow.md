@@ -90,7 +90,10 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    Blockers (a question, a path outside its owns) is answered and run again before its review:
    roster refuses to review it as it is. One waiting on CI did its work and is reviewed.
    Review every finished dev card before you commit it, docs cards too: only the lead's
-   `review: none` skips one. `roster status` names each finished card no review has read, and
+   `review: none` skips one. The commit messages, PR descriptions and branch names you write
+   name the change and its ticket, never roster, a run, a card id, a review round or a model:
+   people read the project's history without the cards, as they read its files.
+   `roster status` names each finished card no review has read, and
    `roster review <lead card> --final` refuses to start while one is left. A run short of time or
    quota can leave the cards' reviews to the final review: `"card_reviews": "security"` in its
    `run.json` reviews only the cards tagged security one by one, `"none"` reviews none of them;
