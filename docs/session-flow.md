@@ -92,7 +92,8 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    Review every finished dev card before you commit it, docs cards too: only the lead's
    `review: none` skips one. The commit messages, PR descriptions and branch names you write
    name the change and its ticket, never roster, a run, a card id, a review round or a model:
-   people read the project's history without the cards, as they read its files.
+   people read the project's history without the cards, as they read its files. The `commit-msg`
+   hook `roster init` adds refuses a message naming roster, a card or a run.
    `roster status` names each finished card no review has read, and
    `roster review <lead card> --final` refuses to start while one is left. A run short of time or
    quota can leave the cards' reviews to the final review: `"card_reviews": "security"` in its

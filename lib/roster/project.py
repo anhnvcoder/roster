@@ -7,6 +7,7 @@ removed goes back to how it was (run logs under .roster/runs are kept: they are 
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 from . import config, doctor, runner
@@ -65,6 +66,75 @@ def agy_rule_text() -> str:
             "   rules, binding as if you had loaded them.\n"
             "2. Unless your prompt names a task card (\"Card: <path>\"), read\n"
             f"   `{config.ROOT / 'session.md'}`: how to work with roster when the user asks for it.\n")
+
+
+HOOK_MARK = "# roster: commit-msg check (roster remove takes this line out)"
+
+
+def _repos(root: Path) -> list[Path]:
+    """The project's repositories: the root itself, or each folder under it that is one."""
+    if (root / ".git").exists():
+        return [root]
+    return sorted(d for d in root.iterdir() if d.is_dir() and (d / ".git").exists())
+
+
+def _hooks_dir(repo: Path) -> Path | None:
+    """Where git looks for this repository's hooks, or None when that is a folder the repository
+    tracks (`core.hooksPath` = `.husky`): a file there would reach everyone's clone."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True).stdout.strip()
+    hooks = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks"))
+    common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+    inside = hooks.resolve().is_relative_to(repo.resolve()) and not hooks.resolve().is_relative_to(common.resolve())
+    return None if inside else hooks
+
+
+def hook_line() -> str:
+    exe = config.ROOT / "bin" / "roster"
+    return f'[ ! -x "{exe}" ] || "{exe}" commit-msg "$1" || exit 1  {HOOK_MARK}'
+
+
+def install_hooks(root: Path, manifest: dict, out=print) -> None:
+    """A `commit-msg` hook in each repository of the project, outside git's tracked files: it
+    refuses a message naming roster, a card or a run (`roster commit-msg`). An existing hook keeps
+    its content and gets the line after its first one."""
+    done: set[Path] = set()
+    for repo in _repos(root):
+        hooks = _hooks_dir(repo)
+        if hooks is None:
+            out(f"{repo.name}: hooks live in a tracked folder (core.hooksPath); no commit-msg check there")
+            continue
+        if hooks in done:
+            continue
+        done.add(hooks)
+        path = hooks / "commit-msg"
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if HOOK_MARK in text:
+            continue
+        first = text.splitlines()[0] if text else ""
+        if text and not (first.startswith("#!") and first.rstrip().endswith(("sh", "bash", "zsh"))):
+            out(f"{repo.name}: its commit-msg hook is not a shell script ({first}); no commit-msg check there")
+            continue
+        hooks.mkdir(parents=True, exist_ok=True)
+        rest = text.split("\n", 1)[1] if "\n" in text else ""
+        path.write_text(f"{first or '#!/bin/sh'}\n{hook_line()}\n{rest}", encoding="utf-8")
+        path.chmod(0o755)
+        manifest.setdefault("hooks", []).append(str(path))
+        out(f"{repo.name}: commit-msg hook {'extended' if text else 'written'} ({path})")
+
+
+def remove_hooks(manifest: dict, out=print) -> None:
+    for name in manifest.get("hooks", []):
+        path = Path(name)
+        if not path.is_file():
+            continue
+        lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if HOOK_MARK not in ln]
+        if len(lines) <= 1:
+            path.unlink()
+            out(f"removed {path}")
+        else:
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            out(f"took roster's line out of {path}")
 
 
 def init(cwd: Path, profile: str | None = None, out=print) -> int:
@@ -193,6 +263,7 @@ def build(cwd: Path, out=print) -> int:
         (root / config.AGY_RULE).write_text(agy_rule_text(), encoding="utf-8")
         manifest["files"].append(str(config.AGY_RULE))
         out(f"wrote {config.AGY_RULE}: points an agy session here at roster's guide")
+    install_hooks(root, manifest, out)
     _write_manifest(root, manifest)
     return 0
 
@@ -214,6 +285,7 @@ def remove(cwd: Path, out=print) -> int:
             continue
         path.unlink()
         out(f"removed {rel}")
+    remove_hooks(manifest, out)
     (root / MANIFEST).unlink()
     for rel in sorted(manifest["dirs"], key=lambda d: d.count("/"), reverse=True):
         path = root / rel

@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, doctor, engines, evals, events, gate, http_call, project, review, runner, status, update
+from . import checks, config, doctor, engines, evals, events, gate, http_call, project, review, runner, status, update
 from .card import CardError
 from .config import ConfigError
 
@@ -120,6 +120,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", help="pin this project to a profile in .roster.json (default: follow roster.json)")
     sub.add_parser("build", help="regenerate .claude/agents/roster-*.md from roles/ and the profile")
     sub.add_parser("remove", help="remove everything init and build created")
+    p = sub.add_parser("commit-msg", help="refuse a commit message that names roster, a card or a run "
+                                          "(the git hook init installs runs it)")
+    p.add_argument("file", type=Path, help="the message file git passes the hook")
 
     p = sub.add_parser("ask", help="one call to a model over http, no tools (stdin is appended)")
     p.add_argument("model", help="model alias, or alias@provider")
@@ -257,6 +260,17 @@ def main(argv: list[str] | None = None) -> int:
             return project.build(Path.cwd())
         if args.cmd == "remove":
             return project.remove(Path.cwd())
+        if args.cmd == "commit-msg":
+            found = config.find_project_config(Path.cwd())
+            if found is None or found.parent.resolve() == config.ROOT.resolve():
+                return 0
+            hits = checks.message_mentions(found.parent, args.file.read_text(encoding="utf-8"))
+            for line in hits:
+                print(f"roster: {line}", file=sys.stderr)
+            if hits:
+                print("roster: people read this history without the cards: name the change and its ticket "
+                      "instead", file=sys.stderr)
+            return 1 if hits else 0
         if args.cmd == "eval" and args.role == "gate":
             return evals.eval_gate(args.threshold, model=args.model)
         if args.cmd == "eval" and args.role == "staffing":

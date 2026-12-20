@@ -142,6 +142,32 @@ ROSTER_WORD = re.compile(r"\broster\b", re.I)
 ROSTER_PATH = re.compile(r"\.roster\b")  # the folder in an ignore list is a path, not a mention
 
 
+FIX_ROUND = re.compile(r"\bfix round\b", re.I)
+
+
+def message_mentions(root: Path, text: str) -> list[str]:
+    """What a commit message names that only the cards know: roster, a card or run of this
+    project, a fix round. The `commit-msg` hook `roster init` installs refuses such a message:
+    people read the project's history without the cards. Comment lines and what follows git's
+    scissors line (the diff of `commit -v`) are not part of the message."""
+    runs = Path(root) / ".roster" / "runs"
+    names = {p.stem for p in runs.glob("*/cards/*.md") if CARD_ID.fullmatch(p.stem)}
+    names |= {d.name for d in runs.iterdir() if d.is_dir()} if runs.is_dir() else set()
+    named = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
+                       + r")(?![\w-])") if names else None
+    found = []
+    for n, line in enumerate(text.split("# ------------------------ >8 ------------------------")[0]
+                             .splitlines(), 1):
+        if line.startswith("#"):
+            continue
+        hit = named.search(line) if named else None
+        what = (f"`{hit.group(1)}`" if hit else "roster" if ROSTER_WORD.search(line) or ROSTER_PATH.search(line)
+                else "a fix round" if FIX_ROUND.search(line) else None)
+        if what:
+            found.append(f"line {n}: names {what}")
+    return found
+
+
 def mentions(cfg, card_path: Path) -> list[str]:
     """Each line the card's change added that names a card of its run or roster (worker rule 3):
     people read the project without the cards. Only added lines count, so a file that said it

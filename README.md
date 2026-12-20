@@ -157,6 +157,16 @@ without a `trigger:`. So in a project that allows an agy provider, `init` also w
 `CLAUDE.md` when the folder has no `AGENTS.md`. Run `roster init` again in a project initialised before,
 keep the file out of git like roster's other files, and open a new agy session there.
 
+### Commit messages
+
+People read a project's history without the cards. `init` (and `build`) adds a `commit-msg` hook to each
+repository of the project (the root, or each repository folder under it): it refuses a message that names
+roster, a card or a run of the project, or a fix round. The hook lives in git's own hooks folder, so it never
+reaches the shared repository; an existing shell hook keeps its content and gets one line after its first.
+A repository whose `core.hooksPath` is a tracked folder (`.husky`) gets none, and `init` says so. `roster
+remove` takes the line out again. A tool that rewrites its hooks (husky 4 on `npm install`) drops it: run
+`roster build` again.
+
 ## Your first run
 
 In the project's Claude Code (or Codex) session, describe the work and say to use roster:

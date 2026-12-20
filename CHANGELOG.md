@@ -9,6 +9,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- `roster init` / `build` add a `commit-msg` hook to each repository of the project, kept out of
+  the shared repository, that refuses a message naming roster, a card or a run of the project
+  (`roster commit-msg <file>`); `roster remove` takes it out.
+
 - `"dropped": "<why>"` in a run's `run.json` marks a run the user dropped: its cards no longer run,
   `roster status` shows why, and its paths stop being excused in other runs' final reviews.
 

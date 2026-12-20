@@ -59,6 +59,51 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(tree(self.root), before)
 
+    def test_init_adds_a_commit_msg_check_to_each_repository_and_remove_takes_it_out(self):
+        def git(repo, *args, check=True):
+            return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                                  capture_output=True, text=True, check=check)
+        fresh, husky4, tracked = (self.root / n for n in ("fresh", "husky4", "tracked"))
+        for repo in (fresh, husky4, tracked):
+            git(self.root, "init", "-q", repo.name)
+        mine = "#!/bin/sh\necho mine >> \"$(dirname \"$0\")/ran\"\n"
+        (husky4 / ".git" / "hooks" / "commit-msg").write_text(mine)
+        (husky4 / ".git" / "hooks" / "commit-msg").chmod(0o755)
+        git(tracked, "config", "core.hooksPath", ".husky")
+        cards = self.root / ".roster" / "runs" / "261220-auth" / "cards"
+        cards.mkdir(parents=True)
+        (cards / "30a-otp-limit.md").write_text("---\nid: 30a-otp-limit\n---\n")
+        code, out, err = self.roster("init")
+        self.assertEqual(code, 0, err)
+        self.assertIn("tracked: hooks live in a tracked folder", out)
+        self.assertFalse((tracked / ".husky").exists())
+        for repo in (fresh, husky4):
+            refused = git(repo, "commit", "-q", "--allow-empty", "-m", "fix: findings of 30a-otp-limit", check=False)
+            self.assertNotEqual(refused.returncode, 0, repo.name)
+            self.assertIn("names `30a-otp-limit`", refused.stderr)
+            git(repo, "commit", "-q", "--allow-empty", "-m", "fix(auth): limit OTP retries")
+        self.assertEqual((husky4 / ".git" / "hooks" / "ran").read_text(), "mine\n")  # its own hook still runs
+        code, out, err = self.roster("remove")
+        self.assertEqual(code, 0, err)
+        self.assertFalse((fresh / ".git" / "hooks" / "commit-msg").exists())
+        self.assertEqual((husky4 / ".git" / "hooks" / "commit-msg").read_text(), mine)
+
+    def test_a_commit_message_naming_roster_a_card_or_a_run_is_refused(self):
+        cards = self.root / ".roster" / "runs" / "261220-auth" / "cards"
+        cards.mkdir(parents=True)
+        (cards / "30a-otp-limit.md").write_text("")
+        (cards / "30a-otp-limit.review.md").write_text("")
+        (self.root / ".roster.json").write_text("{}")
+        msg = self.root / "msg"
+        for text, hit in [("fix: per roster review", "roster"), ("chore: ignore .roster/", "roster"),
+                          ("fix: second fix round", "a fix round"), ("feat: done in 261220-auth", "`261220-auth`"),
+                          ("fix(auth): limit OTP\n\n# 30a-otp-limit in a comment\n", None),
+                          ("fix: limit\n# ------------------------ >8 ------------------------\n+roster", None),
+                          ("feat(card): save the payment card", None)]:
+            msg.write_text(text)
+            code, _, err = self.roster("commit-msg", str(msg))
+            self.assertEqual((code, hit and f"names {hit}" in err), (1, True) if hit else (0, None), text)
+
     def test_next_steps_only_list_what_is_left(self):
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         (self.root / "CLAUDE.local.md").write_text("@~/tools/roster/session.md\n")
