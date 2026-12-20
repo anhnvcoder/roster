@@ -2514,6 +2514,9 @@ class FailureReasonTest(unittest.TestCase):
         self.assertEqual(self.reason({"event": "result", "result": {"conversation_id": "", "status": "ERROR", "error":
                                       "Eligibility check failed: Your current account is not eligible for Antigravity. "
                                       "Verify your account to continue."}}), "login failed")
+        # 2026-12-21: Google asked the agy account to verify itself; every agy seat stopped at once
+        self.assertEqual(self.reason({"event": "result", "result": {"conversation_id": "", "status": "ERROR",
+                                      "error": "Verification Required"}}), "login failed")
 
     def test_refusal(self):
         self.assertEqual(self.reason({"type": "assistant", "message": {"stop_reason": "refusal"}}), "refusal")
