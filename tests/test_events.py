@@ -75,6 +75,14 @@ class EventsTest(RunnerBase):
         self.assertEqual((found["p0"], found["p1"], found["p2"]), (0, 2, 0))
         self.assertEqual([f.get("label") for f in found["findings"]], ["errors", "test"])
 
+    def test_a_numbered_reference_to_a_finding_the_card_fixed_is_no_finding(self):
+        # an approving review of a fix card listed "- P1 #1 (path): fixed …": the ledger counted 2 P1
+        found = events.findings("Verdict: approve\n"
+                                "- P1 #1 (`service.write.ts`): persists the id before the gateway call.\n"
+                                "- P1 #2 (`aws/service.ts`): deletes every version.\n")
+        self.assertEqual((found["verdict"], found["p0"], found["p1"], found["p2"]), ("approve", 0, 0, 0))
+        self.assertNotIn("findings", found)
+
     def test_the_gate_table_takes_each_cards_first_gate_and_the_level_its_review_ran_at(self):
         root = str(self.w.project.resolve())
 

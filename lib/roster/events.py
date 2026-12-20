@@ -47,7 +47,8 @@ from pathlib import Path
 
 from . import active, card
 
-FINDING = re.compile(r"^[-*]?\s*(P[012])\b", re.M)
+# `P1 #2 (path): fixed …` points back at a numbered finding the card was given: not a new one
+FINDING = re.compile(r"^[-*]?\s*(P[012])\b(?![ \t]*#\d)", re.M)
 # the kind of a finding, from the closed list in roles/reviewer.md and roles/advisor.md:
 # `P1 [concurrency] path:line — …`; `roster lessons` counts them across runs
 LABEL = re.compile(r"^[-*]?\s*\**(P[012])\**\s*\[([a-z-]+)\]", re.M)
@@ -55,7 +56,7 @@ LABELS = ("security", "data", "concurrency", "query", "contract", "logic", "erro
           "style", "scope", "ops", "plan-order", "plan-dod", "plan-card", "plan-spec")
 VERDICT = re.compile(r"^Verdict:\s*([\w-]+)", re.M)
 # one finding's line: severity, the kind if named, then where (`path:line`, a path, or a card id)
-WHERE = re.compile(r"^[-*]?\s*(P[012])\b[ \t]*\**[ \t]*(?:\[([a-z-]+)\])?[ \t]*`?([^\s`]*)", re.M)
+WHERE = re.compile(r"^[-*]?\s*(P[012])\b(?![ \t]*#\d)[ \t]*\**[ \t]*(?:\[([a-z-]+)\])?[ \t]*`?([^\s`]*)", re.M)
 PLAIN_PATH = re.compile(r"[\w@+.-]+(?:/[\w@+.-]+)*")
 REVIEWING = ("reviewer", "advisor")
 
