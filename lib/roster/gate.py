@@ -49,6 +49,8 @@ DOTENV = re.compile(r"(^|/)\.env(\.(?!example$)[\w.-]+)?$")
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec|fixtures?|testdata|examples?)/|(^|/)test_[^/]*$"
                        r"|[._-](test|spec)\.[^/]*$|\.tftest\.hcl$|_test\.go$", re.I)
 PLACEHOLDER = re.compile(r"fake|dummy|example|placeholder|changeme|redacted|xxxx|test", re.I)
+# a pattern, not a credential: a regex constant whose name ends in `_TOKEN` (`LENGTH_TOKEN = '^\\d+…'`)
+REGEX_LIKE = re.compile(r"\\[dswbDSWB.()\[\]]|\(\?")
 RETRY_PAUSE = 1.0  # seconds before the one retry of a part whose call failed on the way
 
 
@@ -130,7 +132,7 @@ def redact(state: str) -> tuple[str, dict, int]:
     """The diff with every credential-like value replaced by a marker that names its kind (a
     dotenv file's whole text too, its name kept), done on the whole diff before it is split so a
     key block never straddles two parts; how many of each kind went, and how many sat outside
-    test, fixture and example paths and did not look like a placeholder."""
+    test, fixture and example paths and did not look like a placeholder or a regex."""
     found, outside, out = {}, 0, []
     for section in _split(state, FILE_START):
         path = FILE_PATH.match(section)
@@ -145,7 +147,7 @@ def redact(state: str) -> tuple[str, dict, int]:
             hits = [m.group(0) for m in pattern.finditer(section)]
             if hits:
                 found[kind] = found.get(kind, 0) + len(hits)
-                outside += sum(1 for h in hits if not (TEST_PATH.search(path) or PLACEHOLDER.search(h)))
+                outside += sum(1 for h in hits if not (TEST_PATH.search(path) or PLACEHOLDER.search(h) or REGEX_LIKE.search(h)))
                 section = pattern.sub(marker, section)
         out.append(section)
     return "".join(out), found, outside

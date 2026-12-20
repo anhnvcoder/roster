@@ -114,7 +114,7 @@ new calls).
   `secrets` question still reads that the change handles one. Done on the whole diff, a key block never
   straddles two parts. A diff with none goes byte for byte as before.
 - One such value outside test, fixture and example paths that does not look like a placeholder (`fake`,
-  `changeme`, …) sends the card to judgment review with `review_on: secrets` (the security seat): Jev never
+  `changeme`, …) or a regex (`\d`, `(?:`: a constant named `…_TOKEN`) sends the card to judgment review with `review_on: secrets` (the security seat): Jev never
   saw it, a reviewer should. The ledger keeps how many of each kind went (`redacted`) and how many sat
   outside tests (`secret_outside_tests`), never a value, a key or the file.
 - On 534 real gated diffs (offline, 2026-12-13): 42 lose values (10 of 60k characters or less), the old

@@ -232,6 +232,13 @@ class GateTest(RunnerBase):
     TOKEN = "sk-" + "Q7x" * 10  # built here so no scanner reads a key in this file
     PASSWORD = "hunter" + "2" * 6
 
+    def test_a_regex_constant_named_like_a_token_is_removed_but_raises_nothing(self):
+        diff = ("diff --git a/src/sanitize.ts b/src/sanitize.ts\n@@ -0,0 +1 @@\n"
+                "+const LENGTH_TOKEN = '(?:\\d+(?:\\.\\d+)?)(?:px|em)';\n")
+        text, found, outside = gate.redact(diff)
+        self.assertEqual((found, outside), ({"assignment": 1}, 0))
+        self.assertIn("LENGTH_TOKEN = '[value removed]'", text)
+
     def test_a_secret_like_value_is_removed_before_sending_and_raises_a_security_review(self):
         (self.w.project / "src" / "settings.py").write_text(
             f'API_TOKEN = "{self.TOKEN}"\ndb = {{"password": "{self.PASSWORD}"}}\n')
