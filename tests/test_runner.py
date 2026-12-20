@@ -1347,6 +1347,36 @@ class PlanReviewTest(RunnerBase):
         self.assertNotIn("docs/new.md", found)  # a new file of its own: nothing like it exists
         self.assertNotIn("README.md, which", found)  # a name too common to point anywhere
 
+    def test_an_index_file_or_a_file_in_another_repo_is_matched_only_with_its_own_test(self):
+        # a frontend card changing pages/VerifyToken/index.tsx was told to own another repo's
+        # components/CellWithTooltip/index.test.tsx (2026-12-21)
+        self.plan(cards=1)
+        root = self.w.project
+        for f in ("src/components/pages/Verify/index.tsx", "src/components/Cell/index.test.tsx",
+                  "src/components/Box/index.tsx", "src/components/Box/__tests__/index.test.tsx",
+                  "src/components/Pay.tsx"):
+            (root / f).parent.mkdir(parents=True, exist_ok=True)
+            (root / f).write_text("x\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "files")
+        other = root / "cms"
+        (other / "src/components").mkdir(parents=True)
+        (other / "src/components/pay.test.tsx").write_text("x\n")
+        git(other, "init", "-q")
+        git(other, "add", "-A")
+        git(other, "commit", "-qm", "files")
+        lead = self.card.parent / "L-1.md"
+        lead.write_text(lead.read_text().replace("## Result\n", "## Result\n- T-1 dev — a — after: none — review: pattern\n"))
+        p = self.card.parent / "T-1.md"
+        p.write_text(re.sub(r"owns:\n(  - .*\n)*", "owns:\n  - src/components/pages/Verify/index.tsx\n"
+                            "  - src/components/Box/index.tsx\n  - src/components/Pay.tsx\n  - cms/x.md\n",
+                            p.read_text()))
+        found = "\n".join(runner.plan_problems(self.card.parent))
+        self.assertNotIn("Cell/index.test.tsx", found)
+        self.assertNotIn("pay.test.tsx", found)
+        self.assertIn("T-1 changes src/components/Box/index.tsx but owns not its test "
+                      "src/components/Box/__tests__/index.test.tsx", found)
+
     def plan_for_warnings(self):
         # T-1 changes a shared file and two manifests; T-2 runs after T-1, T-4 after T-2, T-3 beside them
         self.plan(cards=4)

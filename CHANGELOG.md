@@ -157,6 +157,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- The plan check no longer tells a card changing an `index` file to own another folder's
+  `index` test, nor a card to own a test that lives in another repository of the project.
+
 - A lead may write what its own card's `owns` lists under its run (a findings file beside the cards):
   roster allowed it only the cards and failed a lead that wrote nothing else.
 - A lead's `after:` may name a card by its number alone once the card has been reviewed: its review

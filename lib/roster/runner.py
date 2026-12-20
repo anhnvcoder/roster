@@ -806,11 +806,13 @@ def owned_file_problems(cards_dir: Path, ids: list[str], planned: dict) -> list[
     folder). Only tracked files count."""
     root = cards_dir.resolve().parents[3]  # <root>/.roster/runs/<run>/cards
     every = [o for _, owns in planned.values() for o in owns]
-    tracked = []
+    tracked, repo_of = [], {}
     for repo in git_repos(root, every):
         proc = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True, errors="replace")
         if proc.returncode == 0:
-            tracked += [os.path.relpath(repo / f, root) for f in proc.stdout.splitlines()]
+            for f in proc.stdout.splitlines():
+                tracked.append(os.path.relpath(repo / f, root))
+                repo_of[tracked[-1]] = repo
     by_name: dict[str, list[str]] = {}
     tests: dict[str, list[str]] = {}
     for path in tracked:
@@ -833,8 +835,13 @@ def owned_file_problems(cards_dir: Path, ids: list[str], planned: dict) -> list[
                 if TEST_NAME.match(name):
                     continue
                 stem = name.split(".", 1)[0]
+                # a test in another repo never covers the file; an index file is named by its folder, so
+                # only a test in that folder (or its __tests__) is its own
+                folder = os.path.dirname(own)
                 left = [t for t in tests.get(_stem_key(stem), []) if not owned(t)
-                        and _language(t) == _language(own) and _near(t, own)]
+                        and repo_of.get(t) == repo_of.get(own, repo_of.get(t)) and _language(t) == _language(own)
+                        and (_near(t, own) if stem.lower() != "index"
+                             else os.path.dirname(t) in (folder, os.path.join(folder, "__tests__")))]
                 if left:
                     problems.append(f"{cid} changes {own} but owns not its test {few(left)}: own it, or say in the "
                                     f"card why the change leaves what it asserts as it is")
