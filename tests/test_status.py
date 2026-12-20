@@ -53,6 +53,26 @@ class StatusTest(unittest.TestCase):
         self.assertIn("D-3              dev      todo    attempts 1 · not run", lines[3])
         self.assertTrue(lines[4].startswith("total ") and "$0.56 · 1 done, 1 failed, 1 todo" in lines[4])
 
+    def test_an_open_run_says_which_other_open_runs_can_run_beside_it(self):
+        def run(name, owns, uses="[]", state="todo"):
+            cards = self.root / ".roster" / "runs" / name / "cards"
+            cards.mkdir(parents=True, exist_ok=True)
+            (cards / "20-a.md").write_text(f"---\nid: 20-a\nrole: dev\nstatus: {state}\nuses: {uses}\nowns:\n"
+                                           + "".join(f"  - {o}\n" for o in owns) + "---\n")
+            return cards.parent
+        mine = run("r1", ["backend/src/auth/", ".roster/runs/r1/evidence/20-a/"], "[port:3096]")
+        run("r2", ["backend/src/auth/login.ts"])
+        run("r3", ["worker/"], "[port:3096]")
+        run("r4", ["docs/"])
+        run("r5", ["backend/"], state="done")
+        (run("r6", ["backend/"]) / "run.json").write_text('{"dropped": "done elsewhere"}')
+        self.assertEqual(status.side_by_side(mine), [
+            "other open runs (cards left; final steps still run one at a time):",
+            "  r2: in sequence (backend/src/auth/ / backend/src/auth/login.ts)",
+            "  r3: in sequence (uses port:3096)",
+            "  r4: side by side (no common path or resource)"])
+        self.assertEqual(status.side_by_side(run("r7", ["backend/"], state="done")), [])  # nothing left to run
+
     def test_a_dropped_run_says_so_and_why(self):
         (self.run / "run.json").write_text(json.dumps({"dropped": "done in another ticket"}))
         lines = []

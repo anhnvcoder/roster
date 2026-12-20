@@ -236,8 +236,42 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     late = changed_after_run(cfg.project_root, run_dir, cfg.data.get("shared") or [])
     if late:
         out(f"changed after the run's last card ended (no card, no review): {', '.join(late)}")
+    for line in side_by_side(run_dir):
+        out(line)
     write_index(cfg, run_dir)
     return 0
+
+
+def _open_work(run_dir: Path) -> tuple[list[str], list[str]] | None:
+    """What the run's planned cards not done yet own in the tree and use, or None when none is left."""
+    if runner.dropped(run_dir):
+        return None
+    left = [m for m in (card.read(p)[0] for p in sorted((run_dir / "cards").glob("*.md")))
+            if m.get("role") in runner.PLANNED_ROLES and m.get("status") != "done"]
+    if not left:
+        return None
+    return ([o for m in left for o in active.tree(m.get("owns") or [])],
+            [u for m in left for u in m.get("uses") or []])
+
+
+def side_by_side(run_dir: Path) -> list[str]:
+    """For an open run, each other open run of the project and whether the two can run side by side:
+    their cards left own no common path and use no common resource. Their final steps still run one
+    at a time (`active.conflict`)."""
+    mine = _open_work(run_dir)
+    if mine is None:
+        return []
+    lines = []
+    for other in sorted(p for p in run_dir.parent.iterdir() if p.is_dir() and p != run_dir):
+        theirs = _open_work(other)
+        if theirs is None:
+            continue
+        paths = sorted({f"{a} / {b}" for a in mine[0] for b in theirs[0] if active.overlap(a, b)})
+        uses = sorted(set(mine[1]) & set(theirs[1]))
+        why = paths[:3] + (["…"] if len(paths) > 3 else []) + [f"uses {u}" for u in uses]
+        lines.append(f"  {other.name}: " + (f"in sequence ({', '.join(why)})" if why
+                                            else "side by side (no common path or resource)"))
+    return ["other open runs (cards left; final steps still run one at a time):", *lines] if lines else []
 
 
 PHASED = re.compile(r"^\d{2}[a-z]?-")

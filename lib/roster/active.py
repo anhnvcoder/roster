@@ -108,9 +108,23 @@ def running(root: Path, card_rel: str) -> bool:
     return any(entry.get("end") is None and entry["card"] == card_rel for _, entry in _entries(root))
 
 
+def heavy(card_rel: str) -> bool:
+    """A run's last steps, which read or test the whole tree: its final review and its final check."""
+    stem = Path(card_rel).stem
+    return ".final-review" in stem or bool(re.fullmatch(r"\d+[a-z]?-final-check", stem))
+
+
+def tree(owns: list[str]) -> list[str]:
+    """The owned paths in the project's tree, not roster's own files (a lead's cards, evidence)."""
+    return [o for o in owns if not o.removeprefix("./").startswith(".roster/")]
+
+
 def conflict(root: Path, card_rel: str, owns: list[str], reads: list[str] = ()) -> str | None:
     """Why this card cannot start now, or None. What a running card reads (a plan critique, its
-    plan's cards) no other card may change meanwhile, and the other way round."""
+    plan's cards) no other card may change meanwhile, and the other way round. A run's final review
+    or final check runs alone among the other runs: no card of another run that changes files, and
+    no other run's final step, runs beside it (the tests and the review would see half-made work)."""
+    run = Path(card_rel).parent.parent
     for _, entry in _entries(root):
         if entry.get("end") is not None:
             continue
@@ -120,6 +134,14 @@ def conflict(root: Path, card_rel: str, owns: list[str], reads: list[str] = ()) 
         clash += [f"{a} / {b}" for a in reads for b in entry["owns"] if overlap(a, b)]
         if clash:
             return f"its owns overlap {entry['card']}, which is running ({', '.join(clash)}); run it after that one"
+        if Path(entry["card"]).parent.parent == run or entry.get("main"):
+            continue
+        if heavy(card_rel) and (tree(entry["owns"]) or heavy(entry["card"])):
+            return (f"a final step runs alone, and {entry['card']} of another run is running; run it after "
+                    f"that one")
+        if heavy(entry["card"]) and tree(owns):
+            return (f"{entry['card']}, another run's final step, is running and runs alone; run this card "
+                    f"after it")
     return None
 
 

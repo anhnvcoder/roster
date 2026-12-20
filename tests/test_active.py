@@ -65,6 +65,23 @@ class ActiveTest(unittest.TestCase):
         self.entry("00-plan", [cards])
         self.assertIn("overlap", active.conflict(self.root, f"{cards}/00-plan.review.md", [], [cards]))
 
+    def test_a_final_step_runs_alone_among_the_other_runs(self):
+        # a run's final check ran its tests while another run's dev card edited the tree (2026-12-20)
+        r1, r2 = ".roster/runs/r1/cards", ".roster/runs/r2/cards"
+        dev = active.register(self.root, "r2", f"{r2}/30a-lock.md", ["backend/src/pay.ts"])
+        self.assertIn("a final step runs alone", active.conflict(self.root, f"{r1}/80-final-check.md", [f"{r1}/x"]))
+        self.assertIn("a final step runs alone", active.conflict(self.root, f"{r1}/00-plan.final-review.md", []))
+        self.assertIsNone(active.conflict(self.root, f"{r2}/80-final-check.md", []))  # its own run: as before
+        active.finish(dev)
+        check = active.register(self.root, "r1", f"{r1}/80-final-check.md", [f"{r1}/x"])
+        self.assertIn("another run's final step", active.conflict(self.root, f"{r2}/40-docs.md", ["docs/a.md"]))
+        self.assertIn("a final step runs alone", active.conflict(self.root, f"{r2}/00-plan.final-review-astra.md", []))
+        self.assertIsNone(active.conflict(self.root, f"{r2}/40-docs.review.md", []))  # a review changes nothing
+        self.assertIsNone(active.conflict(self.root, f"{r2}/00-plan.md", [r2]))  # a lead writes only its cards
+        self.assertIsNone(active.conflict(self.root, f"{r1}/75a-fix.md", ["backend/src/pay.ts"]))
+        active.finish(check)
+        self.assertIsNone(active.conflict(self.root, f"{r2}/40-docs.md", ["docs/a.md"]))
+
     def test_a_finished_or_dead_run_holds_nothing(self):
         self.entry("T-1", ["src/"], end=time.time())
         dead = subprocess.Popen(["true"])

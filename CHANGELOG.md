@@ -9,6 +9,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- A run's final review and final check run alone among the project's other runs (another run's card
+  that changes files, or its final step, waits), and `roster status` of an open run says which other
+  open runs can run beside it.
+
 - `roster init` / `build` add a `commit-msg` hook to each repository of the project, kept out of
   the shared repository, that refuses a message naming roster, a card or a run of the project
   (`roster commit-msg <file>`); `roster remove` takes it out.

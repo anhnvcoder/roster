@@ -12,6 +12,12 @@ card and its `owns` sit in `.roster/active/`.
 
 - A card whose `owns` overlaps a running card (or that is itself running) is refused before it starts
   (exit 2, "not started").
+- A run's final steps (`<lead>.final-review*` and `<n>-final-check`) run alone among the project's other
+  runs: one is refused while a card of another run that changes the tree (its `owns` outside `.roster/`) or
+  another run's final step is running, and such a card is refused while one runs (exit 2, "not started":
+  start it again when the other ends). Reviews and leads of other runs still run beside it. `roster status`
+  of an open run lists the other open runs and whether their cards left can run side by side (no common
+  path, no common `uses`) or must go in sequence.
 - A `- ` line of `owns` holding several paths (separated by spaces) is refused before it starts
   (exit 2): one `- ` line per path, otherwise the card owns no path and fails the `owns` check.
 - In the `owns` check, a change inside the `owns` of a card running at the same time counts as that
