@@ -278,8 +278,11 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
             since = since or new
             alone = m.get("role") == "dev" and left_to_final(p, m)
             unreviewed_cards += alone
+            # the run's final check runs once this review is clean: its card still waiting is the plan
+            check = m.get("role") == "tester" and m.get("status") != "done"
             planned.append(f"- `{p}` ({m.get('status')}{', since the previous final review' if new else ''}"
                            f"{', no review of its own' if alone else ''}"
+                           f"{', the final check: it runs after this review, not a finding' if check else ''}"
                            f"{', done outside roster: its change is in the commits or PRs it names' if card.section(b, runner.OUTSIDE) else ''})")
             owns += [o for o in m.get("owns") or [] if o not in owns]
     cid = meta.get("id", lead_path.stem)

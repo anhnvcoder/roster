@@ -843,6 +843,15 @@ class ReviewCommandTest(RunnerBase):
         code, _, err = self.roster("review", str(self.card), "--final")
         self.assertEqual(code, 0, err)
 
+    def test_the_final_check_still_waiting_is_not_a_finding(self):
+        self.run_with_two_cards()
+        (self.card.parent / "C-1.md").write_text("---\nid: C-1\nrole: tester\nstatus: todo\nowns: []\n---\n")
+        code, _, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        body = card.read(self.card.with_name("T-1.final-review.md"))[1]
+        self.assertIn("C-1.md` (todo, the final check: it runs after this review, not a finding)", body)
+        self.assertIn("D-1.md` (done)", body)
+
     def test_a_run_can_leave_its_cards_reviews_to_the_final_review(self):
         self.run_with_two_cards()
         for cid in ("D-1", "D-2"):
