@@ -526,6 +526,18 @@ class ChangedAfterRunTest(unittest.TestCase):
         status.status(config.Config({}, self.root, None), "r3", out.append)
         self.assertIn("changed after the run's last card ended (no card, no review): src/after.go", out)
 
+    def test_files_a_card_recorded_done_outside_roster_owns_count_as_its_work(self):
+        recorded = self.ended + 200
+        (self.run_dir / "cards" / "D-2.md").write_text(
+            "---\nid: D-2\nrole: dev\nstatus: done\nupdated: "
+            + datetime.fromtimestamp(recorded, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            + "\nowns:\n  - src/merged.go\n  - src/later.go\n---\n# D-2\n\n"
+            "## Done outside roster\n- merged by hand\n")
+        self.touch("src/merged.go", self.ended + 120)  # before the record: the card's work
+        self.touch("src/later.go", recorded + 120)  # after it: no card did it
+        self.touch("src/other.go", self.ended + 120)  # not the card's
+        self.assertEqual(status.changed_after_run(self.root, self.run_dir), ["src/later.go", "src/other.go"])
+
     def test_the_work_of_another_run_still_open_is_not_named(self):
         self.touch("src/after.go", self.ended + 120)
         self.touch("docs/adr/0025.md", self.ended + 120)

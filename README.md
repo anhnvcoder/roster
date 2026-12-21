@@ -227,7 +227,8 @@ flowchart TD
 - While a run is going, the main session does not edit the product's code, configuration or docs itself: every
   change goes through a card and a review, except a small fix whose exact fix was named (`roster fixed`).
   `roster status` lists files edited after the last card ended that no card made (in a folder of several repos:
-  only within the paths the run's cards own).
+  only within the paths the run's cards own; a file a card recorded with `roster done` owns counts as that
+  card's work up to the time it was recorded).
 - Work of a card that is still done outside roster (in the main session, a separate sub agent, by hand) is
   recorded right away in that card with `roster done`: the card becomes `done`, `roster status` shows
   `outside roster`, and its own review or the final review reads the commit/PR it names. When a card that has

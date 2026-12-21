@@ -455,7 +455,10 @@ def review_card(dev_path: Path, meta: dict, reviewer: str = "", spec_first: bool
         return path
     scope = _scope(dev_path, owns, spec_first)
     outside = ("\n- this card's work was done outside roster: the commits or PRs its `## Done outside roster`\n"
-               "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above"
+               "  names are the change (`git show <commit>`, `gh pr diff <n>`), not the diff above; for a merge\n"
+               "  commit the change is how its conflicts were resolved: `git show --cc <commit>` shows each file\n"
+               "  that differs from every parent, by hand or by a resolution git rerere reused from an older\n"
+               "  merge, which may no longer fit (a dropped import, a stale call); read each such file whole"
                ) if card.section(card.read(dev_path)[1], runner.OUTSIDE) else ""
     read_first = _spec_first_read(dev_path, meta) + outside if spec_first else f"""- `{dev_path}` (the dev card: what was asked, and its Result)
 - the diff of this card's own change: `git diff <base_tree> <head_tree> -- <paths above>`, with

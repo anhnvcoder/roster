@@ -157,6 +157,13 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- `roster status` no longer lists a file as changed after the run's last card when a card recorded
+  with `roster done` owns it and the file changed before that record: that card's review reads it.
+
+- The review of a card done outside roster whose work is a merge commit points the reviewer at the
+  files its conflicts left (`git show --cc`), a resolution git rerere reused from an older merge
+  included.
+
 - The plan check no longer tells a card changing an `index` file to own another folder's
   `index` test, nor a card to own a test that lives in another repository of the project.
 

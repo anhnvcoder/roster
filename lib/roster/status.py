@@ -474,12 +474,24 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
     """Uncommitted files changed after the run's last card ended: work that no card did and no
     review saw (roster's own files left out). The whole repository when the project is one; in a
     folder of repositories, which other tickets and task records share, only the paths the run's
-    cards own. The project's `shared` paths (task notes anyone changes) never count. Nothing
-    while a card of the run still runs."""
+    cards own. The project's `shared` paths (task notes anyone changes) never count, nor a file a
+    card recorded with `roster done` owns, changed before that record. Nothing while a card of the
+    run still runs."""
     end = last_card_end(root, run_dir)
     if end is None:
         return []
-    owns = [o for p in sorted((run_dir / "cards").glob("*.md")) for o in card.read(p)[0].get("owns") or []]
+    owns, recorded = [], []
+    for p in sorted((run_dir / "cards").glob("*.md")):
+        meta, body = card.read(p)
+        mine = meta.get("owns") or []
+        mine = [mine] if isinstance(mine, str) else mine
+        owns += mine
+        try:  # `roster done` writes no log: the time it recorded the card's work ends that work
+            at = dt.datetime.fromisoformat(str(meta.get("updated")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if meta.get("status") == "done" and card.section(body, runner.OUTSIDE):
+            recorded += [(o, at) for o in mine]
     whole = bool(runner.owned_repos(root, []))  # the repository the root lies in, if it does
     beside = runner.open_runs_owns(run_dir, owns)
     late = []
@@ -496,7 +508,8 @@ def changed_after_run(root: Path, run_dir: Path, shared: list[str] = ()) -> list
                 continue
             if any(runner.owned(rel, o) for o, _ in beside):  # another run's work, still open
                 continue
-            if path.is_file() and path.stat().st_mtime > end + 2:  # the log's times are whole seconds
+            ended = max([end, *(at for o, at in recorded if runner.owned(rel, o))])
+            if path.is_file() and path.stat().st_mtime > ended + 2:  # the log's times are whole seconds
                 late.append(rel)
     return sorted(late)
 

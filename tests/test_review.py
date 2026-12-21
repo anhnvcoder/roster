@@ -100,6 +100,14 @@ class ReviewCommandTest(RunnerBase):
         self.assertIn("- `src/`", body)
         self.assertIn("T-1.md` (the dev card", body)
 
+    def test_the_review_of_work_done_outside_roster_reads_its_commits_and_merge_resolutions(self):
+        self.card.write_text(self.card.read_text() + "\n## Done outside roster\n- merged main, commit abc123\n")
+        code, _, err = self.roster("review", str(self.card))
+        self.assertEqual(code, 0, err)
+        body = card.read(self.review_card)[1]
+        self.assertIn("not the diff above", body)
+        self.assertIn("`git show --cc <commit>`", body)
+
     def test_borderline_gate_gets_the_judgment_seat(self):
         self.card.write_text(self.card.read_text().replace("review_p: 0.02", "review_p: 0.49"))
         _, out, _ = self.roster("review", str(self.card))
