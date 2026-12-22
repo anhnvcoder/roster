@@ -161,6 +161,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- A section a lead drops from its own plan (a draft its card files replaced) is no longer put back;
+  its brief, and any section of another role's card, still is.
+
 - The plan check gives one line, not one per file, for owned files in a worktree the plan makes
   before its dev cards run.
 

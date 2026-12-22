@@ -95,7 +95,8 @@ Every file of a card in `.roster/runs/<run>/` carries the same id:
   `<1%` is under one percent); a card the worker abandoned is marked `failed`. If a worker deletes or
   truncates an existing section of the card (usually a script writing Result matched the wrong place, where
   Goal quotes the heading name), roster restores that section from the card as it was when the run started,
-  with a `roster: put back …` line; only when `## Result` is gone entirely is the card `failed`.
+  with a `roster: put back …` line (a lead may drop a section of its own plan: with its brief whole, that one
+  stays out); only when `## Result` is gone entirely is the card `failed`.
 - **The card's own diff:**
   - A dev card snapshots the working tree before the first run and after the latest run (`base_tree`,
     `head_tree`), built with a temporary index, without touching the real index or HEAD.

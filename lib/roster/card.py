@@ -126,11 +126,13 @@ def _sections(text: str) -> list[tuple[str, list[str]]]:
     return out
 
 
-def restore(path: Path, before: str, worker_owned: tuple[str, ...]) -> list[str]:
+def restore(path: Path, before: str, worker_owned: tuple[str, ...], brief: tuple[str, ...] = ("## ",)) -> list[str]:
     """Put back the sections of `before` (the card as the run began) that the worker's last write
     removed or cut short, such as a script that rewrote the card from the first `## Result` the
     Goal quotes. Each goes back where it stood; the sections the worker writes are left as they
-    are. Returns what was put back, "(its end)" for a section cut short."""
+    are. `brief` is how the headings that worker never drops begin (a lead may drop a section of its
+    own plan): with all of those whole, no script cut the card and nothing is put back. Returns what
+    was put back, "(its end)" for a section cut short."""
     text = path.read_text(encoding="utf-8")
     # such a script appends its own section right after the quote it cut at, so the heading ends a
     # line of the Goal (`... under `## Result`): it gets its own line again
@@ -158,9 +160,10 @@ def restore(path: Path, before: str, worker_owned: tuple[str, ...]) -> list[str]
         new.insert(later, (heading, lines))
         have = {h: i for i, (h, _) in enumerate(new)}
         done.append(heading)
-    if done:
-        text = "\n".join("\n".join(([h] if h else []) + ls) for h, ls in new)
-        _write(path, text.rstrip("\n") + "\n")
+    if not any(h.startswith(brief) for h in done):
+        return []
+    text = "\n".join("\n".join(([h] if h else []) + ls) for h, ls in new)
+    _write(path, text.rstrip("\n") + "\n")
     return done
 
 

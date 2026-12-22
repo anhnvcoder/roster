@@ -1388,6 +1388,10 @@ KEPT_HEADINGS = ("## Goal", "## Definition of Done", "## Result")
 # as the run began
 WORKER_SECTIONS = ("## Result", "## Blockers / Questions", "## Own pass")
 ROSTER_SECTIONS = ("## Over the project's limits", "## Upstream changes", "## Previous review")
+# how the sections a lead was given, or its dev cards read, begin; any other is its own plan's text,
+# which it may drop (a design the card files replaced)
+LEAD_BRIEF = ("## Goal", "## Read first", "## Definitions", "## Edge cases", "## Definition of Done", "## Spec",
+              "## Fix round", "## Review findings", "## Recheck", "## Changed since")
 # A worker still running this long after its card is finished (and unchanged) is held open by
 # something it started, such as a command waiting on input or a background job: it is stopped.
 LINGER_SECONDS = 120
@@ -1749,7 +1753,9 @@ def _work(job: Job, owns: list[str], env: dict, fallback: bool, entry: Path, wal
     # a worker that rewrote the card with a find-the-first-match script can hit a heading quoted
     # in the Goal and overwrite the text after it: the spec it cut is put back from the card as the
     # run began; only a Result that is gone leaves the card without the worker's record
-    restored = card.restore(job.card_path, as_begun, (*WORKER_SECTIONS, *ROSTER_SECTIONS))
+    lead = card.read(job.card_path)[0].get("role") == "lead"
+    restored = card.restore(job.card_path, as_begun, (*WORKER_SECTIONS, *ROSTER_SECTIONS),
+                            *([LEAD_BRIEF] if lead else []))
     if restored:
         card.add_blocker(job.card_path, "roster: put back what the worker's last write cut from this card: "
                                         + ", ".join(restored))

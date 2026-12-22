@@ -353,6 +353,20 @@ class RunnerTest(RunnerBase):
                       "## Edge cases, ## Definition of Done", body)
         self.assertLess(body.index("\n## Definition of Done\n"), body.index("\n## Result\n"))
 
+    def test_a_section_a_lead_dropped_from_its_own_plan_stays_out(self):
+        # 2026-12-22: the lead replaced its draft of the cards with the card files; put back, the draft
+        # contradicted them and both critics named it
+        before = "---\nrole: lead\n---\n# L\n\n## Goal\nx\n\n## Draft of the cards\nold\n\n## Result\n"
+        path = self.card.with_name("L-9.md")
+        path.write_text(before.replace("## Draft of the cards\nold\n\n", "") + "done\n")
+        self.assertEqual(card.restore(path, before, runner.WORKER_SECTIONS, runner.LEAD_BRIEF), [])
+        self.assertNotIn("Draft", path.read_text())
+        path.write_text("---\nrole: lead\n---\n# L\n\n## Result\ndone\n")  # a script cut the Goal too
+        self.assertEqual(card.restore(path, before, runner.WORKER_SECTIONS, runner.LEAD_BRIEF),
+                         ["## Goal", "## Draft of the cards"])
+        path.write_text(before.replace("## Draft of the cards\nold\n\n", ""))  # any other role
+        self.assertEqual(card.restore(path, before, runner.WORKER_SECTIONS), ["## Draft of the cards"])
+
     def test_done(self):
         code, out, err = self.run_card("done")
         self.assertEqual(code, 0, err)
