@@ -803,7 +803,8 @@ def owned_file_problems(cards_dir: Path, ids: list[str], planned: dict) -> list[
     """Two `owns` slips a dev card's worker stops on, found from the files in the tree: a file it
     changes whose own test (`x.test.ts`, `test_x.py`, `x_test.go`, ...; same language, same part of
     the tree) no card of the plan owns, and an owned file that does not exist while the tree has one by that name elsewhere (a wrong
-    folder). Only tracked files count."""
+    folder). Files under a folder not made yet that mirrors a repository (a worktree the plan makes
+    before its dev cards run) are one line per folder. Only tracked files count."""
     root = cards_dir.resolve().parents[3]  # <root>/.roster/runs/<run>/cards
     every = [o for _, owns in planned.values() for o in owns]
     tracked, repo_of = [], {}
@@ -823,6 +824,7 @@ def owned_file_problems(cards_dir: Path, ids: list[str], planned: dict) -> list[
             tests.setdefault(_stem_key(m.group("a") or m.group("b") or m.group("c")), []).append(path)
     owned = lambda path: any(active.overlap(path, o) for o in every)
     problems = []
+    unmade: dict[tuple[str, str], int] = {}  # (folder not made yet, the repository it mirrors) -> files
     for cid in ids:
         meta, owns = planned[cid]
         if meta.get("role") != "dev":
@@ -853,9 +855,18 @@ def owned_file_problems(cards_dir: Path, ids: list[str], planned: dict) -> list[
                                         f"dependencies stay as they are")
             elif name.lower() not in COMMON_NAMES:
                 elsewhere = [p for p in by_name.get(name.lower(), []) if p != own]
-                if 0 < len(elsewhere) <= 3:
+                mirror = next(((str(d), os.path.relpath(repo_of[p], root)) for d in Path(own).parents
+                               if str(d) != "." and not (root / d).exists() for p in elsewhere
+                               if root / p == repo_of[p] / os.path.relpath(own, d)), None)
+                if mirror:
+                    unmade[mirror] = unmade.get(mirror, 0) + 1
+                elif 0 < len(elsewhere) <= 3:
                     problems.append(f"{cid} owns {own}, which does not exist; the repository has {few(elsewhere)}: "
                                     f"fix the path, or say in the card that it makes a new file there")
+    for (folder, repo), count in unmade.items():
+        problems.append(f"{count} owned file(s) lie in {folder}/, which does not exist; the same paths are in "
+                        f"{'the repository' if repo == '.' else repo + '/'}: make that worktree before the dev cards "
+                        f"run, or fix the paths")
     return problems
 
 

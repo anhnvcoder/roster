@@ -1318,6 +1318,22 @@ class PlanReviewTest(RunnerBase):
         self.assertIn("T-2 has no ## Goal or ## Definition of Done section", "\n".join(found))
         self.assertNotIn("T-1 has no", "\n".join(found))
 
+    def test_owned_files_in_a_worktree_not_made_yet_are_one_plan_problem(self):
+        root = self.w.project
+        for f in ("src/a.py", "src/b.py", "lib/deep.py"):
+            (root / f).parent.mkdir(parents=True, exist_ok=True)
+            (root / f).write_text("x\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "files")
+        tree = ".worktrees/fix"
+        planned = {"T-1": ({"role": "dev"}, [f"{tree}/src/a.py", f"{tree}/src/b.py", f"{tree}/src/new.py"]),
+                   "T-2": ({"role": "dev"}, [f"{tree}/src/deep.py"])}  # a wrong folder inside it
+        found = runner.owned_file_problems(self.card.parent, ["T-1", "T-2"], planned)
+        self.assertEqual(len(found), 2, found)
+        self.assertIn(f"T-2 owns {tree}/src/deep.py, which does not exist; the repository has lib/deep.py", found[0])
+        self.assertIn(f"2 owned file(s) lie in {tree}/, which does not exist; the same paths are in the repository",
+                      found[1])
+
     def test_a_card_that_changes_a_file_but_not_its_own_test_or_owns_a_missing_path_is_a_plan_problem(self):
         # 6 of 15 blocked stops (2026-12-01..03) were a change breaking the changed file's own test the
         # card did not own; a 91-runbook-drift card owned scripts/preflight-test.sh, which lives in tests/

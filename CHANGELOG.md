@@ -161,6 +161,9 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- The plan check gives one line, not one per file, for owned files in a worktree the plan makes
+  before its dev cards run.
+
 - `roster status` no longer lists a file as changed after the run's last card when a card recorded
   with `roster done` owns it and the file changed before that record: that card's review reads it.
 
