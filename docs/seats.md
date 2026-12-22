@@ -23,7 +23,7 @@ Terms used below:
 You: "use roster for …"
  │
  ▼  main session writes the lead card
-① lead               Opus 5.5 high           Sol 6.2 high      reads the code, splits the work into dev cards
+① lead               Opus 5.6 high           Sol 6.2 high      reads the code, splits the work into dev cards
  │
  ▼  plan has ≥ 3 cards, or a card that needs judgment / is tagged security
 ② advisor            Fable 5.2 high          Astra 6.3 high    approve | revise
@@ -35,25 +35,25 @@ You: "use roster for …"
  ▼  each dev card; cards that do not wait on each other run in parallel, at most 3
 ④ Jev picks the tier Jev 1.16 (both)                           security card or review: judgment: at least senior
   dev   junior       Haiku 5.5 medium        Luna 6 high
-        mid          Sonnet 5.5 high         Terra 6.1 high
-        senior       Opus 5.5 high           Sol 6.2 high
-        staff        Opus 5.5 xhigh          Sol 6.2 xhigh
+        mid          Sonnet 5.6 high         Terra 6.1 high
+        senior       Opus 5.6 high           Sol 6.2 high
+        staff        Opus 5.6 xhigh          Sol 6.2 xhigh
   gate               Jev 1.16 (both)                           reads the diff → judgment | pattern
  │
  ▼
-⑤ reviewer security  Opus 5.5 xhigh          Astra 6.3 xhigh
-           judgment  Opus 5.5 high           Sol 6.2 high
-           pattern   Sonnet 5.5 high         Terra 6.1 high
+⑤ reviewer security  Opus 5.6 xhigh          Astra 6.3 xhigh
+           judgment  Opus 5.6 high           Sol 6.2 high
+           pattern   Sonnet 5.6 high         Terra 6.1 high
                      + reviewers of other profiles when you ask (--also <profile>), one after another
  │
  ├─ approve ─────────────────────────────────▶ ⑦
  ▼  changes-requested
 ⑥ fix round          reruns the dev card one tier higher, then reviews again; at most 2 rounds
         expert       Fable 5.2 high          Astra 6.3 high    reached only through a fix round
-                     (security card: Opus 5.5 xhigh)
+                     (security card: Opus 5.6 xhigh)
  │
  ▼  every card that changes code is approved
-⑦ final review       Opus 5.5 xhigh          Astra 6.3 xhigh   the whole run as one block: between the cards
+⑦ final review       Opus 5.6 xhigh          Astra 6.3 xhigh   the whole run as one block: between the cards
                      P0/P1 → extra round (with the P2s worth fixing), reviewed as usual
  │
  ▼
@@ -80,23 +80,23 @@ You: "use roster for …"
 
 | Seat | `claude-sub` | `codex-sub` |
 |---|---|---|
-| lead | Opus 5.5 high | Sol 6.2 high |
+| lead | Opus 5.6 high | Sol 6.2 high |
 | advisor (plan critique) | Fable 5.2 high | Astra 6.3 high |
-| reviewer judgment | Opus 5.5 high | Sol 6.2 high |
-| reviewer pattern | Sonnet 5.5 high | Terra 6.1 high |
-| reviewer security (a card tagged `security`, or one the gate sent to judgment for `auth`, `privacy`, `secrets` or `untrusted`) | Opus 5.5 xhigh | Astra 6.3 xhigh |
-| end-of-run review (`final`) | Opus 5.5 xhigh | Astra 6.3 xhigh |
+| reviewer judgment | Opus 5.6 high | Sol 6.2 high |
+| reviewer pattern | Sonnet 5.6 high | Terra 6.1 high |
+| reviewer security (a card tagged `security`, or one the gate sent to judgment for `auth`, `privacy`, `secrets` or `untrusted`) | Opus 5.6 xhigh | Astra 6.3 xhigh |
+| end-of-run review (`final`) | Opus 5.6 xhigh | Astra 6.3 xhigh |
 | dev/tester junior | Haiku 5.5 medium | Luna 6 high |
-| dev/tester mid | Sonnet 5.5 high | Terra 6.1 high |
-| dev/tester senior | Opus 5.5 high | Sol 6.2 high |
-| dev/tester staff | Opus 5.5 xhigh | Sol 6.2 xhigh |
+| dev/tester mid | Sonnet 5.6 high | Terra 6.1 high |
+| dev/tester senior | Opus 5.6 high | Sol 6.2 high |
+| dev/tester staff | Opus 5.6 xhigh | Sol 6.2 xhigh |
 | dev/tester expert | Fable 5.2 high | Astra 6.3 high |
-| dev/tester without a tier (a command names `--engine`, `--provider` or `--model`) | Sonnet 5.5 high | Terra 6.1 high |
-| card or plan tagged `security` whose seat is Fable | Opus 5.5 xhigh | (unchanged) |
+| dev/tester without a tier (a command names `--engine`, `--provider` or `--model`) | Sonnet 5.6 high | Terra 6.1 high |
+| card or plan tagged `security` whose seat is Fable | Opus 5.6 xhigh | (unchanged) |
 
 ## Why it is like this
 
-- **The strongest model only where it is needed most.** Anthropic advises starting with Opus 5.5, raising
+- **The strongest model only where it is needed most.** Anthropic advises starting with Opus 5.6, raising
   effort before changing models, and moving up to Fable 5.2 only when Opus at xhigh/max is still not
   enough. So Fable sits only on `expert` (a card that already failed on Opus xhigh) and `advisor`.
 - **The same on the OpenAI side:** Sol 6.2 is close to Astra and cheaper; Astra for the hardest work,

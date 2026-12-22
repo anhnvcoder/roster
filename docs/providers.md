@@ -134,7 +134,7 @@ both Claude and codex:
 {
   "providers": {
     "gw-claude": {"api": "anthropic", "base_url": "https://gateway.example.com/claude", "key_env": "GW_API_KEY",
-                  "models": {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5",
+                  "models": {"fable": "claude-fable-5-2", "opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6",
                              "haiku": "claude-haiku-5-5"}},
     "gw-codex": {"api": "openai", "base_url": "https://gateway.example.com/codex/v1",
                  "key_env": "GW_API_KEY", "codex_provider": "gw", "models": {"sol": "gpt-6.2-sol"}}
@@ -193,5 +193,5 @@ For example Fable 5.5 or Opus 6 is released. Seats refer only to aliases (`fable
    `stats` and `budget` to count money ([config](config.md#rosterjson-the-projects)).
 6. Commit; `roster doctor` prints the seat table again.
 
-Models are pinned to a specific id (`claude-opus-5-5`, `gpt-6.2-sol`, …), not a self-updating name, so that
+Models are pinned to a specific id (`claude-opus-5-6`, `gpt-6.2-sol`, …), not a self-updating name, so that
 the model does not change silently and eval results stay comparable.

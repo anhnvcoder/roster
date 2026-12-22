@@ -10,7 +10,7 @@
   "providers": {
     "claude-sub": {
       "api": "anthropic",
-      "models": {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+      "models": {"fable": "claude-fable-5-2", "opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-5-5"}
     },
     "codex-sub": {
       "api": "openai",

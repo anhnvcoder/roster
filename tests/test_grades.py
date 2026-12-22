@@ -191,7 +191,7 @@ class EvalRunTest(unittest.TestCase):
     def test_eval_dev_scores_and_records_each_trial(self):
         lines = []
         self.assertEqual(evals.eval_role("dev", trials=2, out=lines.append), 0)
-        self.assertRegex(lines[0], r"^parse-duration #1 · claude/claude-sub/sonnet:high \(claude-sonnet-5-5\) · "
+        self.assertRegex(lines[0], r"^parse-duration #1 · claude/claude-sub/sonnet:high \(claude-sonnet-5-6\) · "
                                    r"score 16/16 · done · \d+s · \$0\.05 · 2\.5k tok · ")
         self.assertEqual(lines[-2], "claude/claude-sub/sonnet:high: mean 16.0/16 · 0s over 2 trials")
         files = list((self.results / "dev" / "results").glob("*-sonnet.json"))
@@ -202,7 +202,7 @@ class EvalRunTest(unittest.TestCase):
         self.assertEqual((data["role"], data["model"], len(data["trials"])), ("dev", "sonnet", 2))
         trial = data["trials"][0]
         self.assertEqual((trial["score"], trial["max"], trial["model_seen"], trial["cost_usd"], trial["tokens"]),
-                         (16, 16, "claude-sonnet-5-5", 0.05, {"input": 2000, "output": 500}))
+                         (16, 16, "claude-sonnet-5-6", 0.05, {"input": 2000, "output": 500}))
         evals.eval_role("dev", out=lambda line: None)
         self.assertEqual(len(json.loads(files[0].read_text())["trials"]), 3)
 

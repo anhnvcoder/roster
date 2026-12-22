@@ -77,6 +77,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- The `opus` and `sonnet` model names are now Claude Opus 5.6 and Sonnet 5.6 (`claude-opus-5-6`,
+  `claude-sonnet-5-6`; were 5.5), at the same API price; seats and efforts stay. Run `roster build`
+  in each project to put the new ids into its `.claude/agents/roster-*.md`.
+
 - Jev is now Jev 1.16 (`typesafe/jev-1.16-20261216`; `jev113` keeps 1.13 for comparison). On the
   labeled sets it matches 1.13: gate 65/66 at 0.5 with no risky change missed (its one miss sends a
   docs change to a judgment review), staffing 19/20 exact, judge 24/24; and it holds 66/66 up to 0.9,
