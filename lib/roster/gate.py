@@ -303,8 +303,10 @@ def gate(cfg: config.Config, card_path: Path) -> str | None:
     # a credential-like value outside tests, which Jev never saw: a security review reads it
     if resp["secret_outside_tests"] and (review == "pattern" or risk not in SECURITY_RISKS):
         review, risk = "judgment", "secrets"
-    # review_p is what review.level_of reads against the borderline band: the questions under it only
-    card.set_fields(card_path, {"review": review, "review_p": f"{band:.2f}", "review_on": risk})
+    # review_p is what review.level_of reads against the borderline band: the questions under it only;
+    # review_on_p is what the deciding question got, the number to show beside its name
+    card.set_fields(card_path, {"review": review, "review_p": f"{band:.2f}", "review_on": risk,
+                                "review_on_p": f"{p:.2f}"})
     cid = str(meta.get("id") or card_path.stem)
     events.record("gate", cfg.project_root, runner.run_paths(cfg.project_root, card_path, cid).run_id, cid,
                   level=review, p=round(p, 2), on=risk, signals={q: round(a, 2) for q, a in answers.items()},

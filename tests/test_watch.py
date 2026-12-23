@@ -85,3 +85,21 @@ class WatchTest(unittest.TestCase):
             proc.kill()
             proc.wait()
             proc.stdout.close()
+
+    def test_a_reader_that_leaves_ends_neither_a_command_nor_its_exit_code(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r1" / "cards"
+        cards.mkdir(parents=True)
+        (root / ".roster.json").write_text("{}")
+        write(cards / "10-a.md", "10-a", "dev", "todo")
+        for command in ("status", "watch"):  # a watch would go on for ever with nobody reading
+            read, write_end = os.pipe()
+            os.close(read)
+            try:
+                done = subprocess.run([sys.executable, str(config.ROOT / "bin" / "roster"), command, "r1"], cwd=root,
+                                      stdout=write_end, stderr=subprocess.PIPE, text=True, timeout=30)
+            finally:
+                os.close(write_end)
+            self.assertEqual((command, done.returncode, done.stderr), (command, 0, ""))

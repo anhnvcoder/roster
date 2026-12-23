@@ -74,7 +74,8 @@ gate read their first 60k only, so a risky file later in the diff went unasked.
   threshold (never below `gate.threshold`, nor below `lite_threshold` in a lite run), and with `"borderline":
   false` its probability stays out of the borderline band. The card's `review_p` is then the highest
   probability among the questions under the band, the one `review` reads; `review_on` names the question that
-  decided (the most likely of those that fired, else the most likely of all). With plain text questions both
+  decided (the most likely of those that fired, else the most likely of all) and `review_on_p` its own
+  probability, the one `roster status` and the review show. With plain text questions both
   are the highest probability, as before.
 
 ### Trial questions (one run at a time)

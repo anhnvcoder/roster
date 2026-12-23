@@ -17,7 +17,8 @@ sandbox: true
 #   sandbox: false          its tools cannot work in the sandbox (a listening server, a browser)
 #   tier: senior            pin the seat; a fix round does not escalate it
 # written by roster as the card runs, never by hand: worker, last_run, staffing, tier_used,
-#   base_tree, head_tree, review, review_p, review_on
+#   base_tree, head_tree, review, review_p, review_on,
+#   review_on_p
 ---
 # 01-short-slug — <short title>
 

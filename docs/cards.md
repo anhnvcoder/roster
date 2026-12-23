@@ -62,7 +62,7 @@ Every file of a card in `.roster/runs/<run>/` carries the same id:
 | `staffing` | roster | why that seat (tier, raised tier in a fix round, sandbox off) | `escalated senior → staff (fix round 1)` |
 | `tier_used` | roster | the tier that ran | `staff` |
 | `base_tree`, `head_tree` | roster | snapshot of the tree before the first run and after the latest one: the card's own diff | git tree id |
-| `review`, `review_p`, `review_on` | roster (gate) | the review level the gate chose, the probability a judgment review is needed, the risk that scored highest | `judgment`, `0.99`, `schema` |
+| `review`, `review_p`, `review_on`, `review_on_p` | roster (gate) | the review level the gate chose, the probability the borderline band reads, the risk that decided, that risk's own probability | `judgment`, `0.99`, `schema`, `0.99` |
 
 - A **tier** is the dev seat a card runs on, from the cheapest model to the strongest: `junior`, `mid`,
   `senior`, `staff`, `expert`. A **seat** is one slot of the profile: engine, provider, model, effort

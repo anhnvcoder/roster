@@ -39,6 +39,12 @@ RANK = {"none": 0, "pattern": 1, "judgment": 2}
 SECURITY_RISKS = ("auth", "privacy", "secrets", "untrusted")
 
 
+def gate_p(meta: dict) -> str:
+    """The probability to show for the gate's answer: the deciding question's own (`review_on_p`),
+    which a card gated before that field does not have."""
+    return str(meta.get("review_on_p") or meta.get("review_p") or "")
+
+
 def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
     """The review level for a dev card and why."""
     tags = meta.get("tags") or []
@@ -57,8 +63,11 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
         else:
             borderline = low <= p <= high
             on = f" {meta['review_on']}" if meta.get("review_on") else ""
+            shown = gate_p(meta)
+            if borderline and meta["review"] != "judgment" and shown != f"{p:.2f}":
+                shown, on = f"{p:.2f}", ""  # the band read another question than the one named
             found.append(("judgment" if borderline else meta["review"],
-                          f"gate {p:.2f}{on}" + (" is borderline" if borderline else "")))
+                          f"gate {shown}{on}" + (" is borderline" if borderline else "")))
     lead = LEAD_DECISION.search(body)
     if lead:
         found.append((lead.group(1).lower(), "card"))

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """roster — run fixed roles (lead, dev, reviewer, tester) on whichever model the config names."""
+import io
+import os
 import sys
 from pathlib import Path
 
@@ -10,6 +12,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 from roster.cli import main  # noqa: E402
 
+
+class Out(io.TextIOWrapper):
+    """Stdout that outlives its reader (`roster status | head -1`): the rest goes nowhere and the
+    command, which may be holding a card, finishes. `watch` has nothing left to do and ends."""
+
+    def write(self, text):
+        try:
+            return super().write(text)
+        except BrokenPipeError:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), self.fileno())
+            if sys.argv[1:2] == ["watch"]:
+                sys.exit(0)
+            return len(text)
+
+
 # into a pipe or a file Python holds its output back in blocks: a monitor of `roster watch` saw nothing
-sys.stdout.reconfigure(line_buffering=True)
+sys.stdout = Out(sys.stdout.detach(), encoding=sys.stdout.encoding, errors=sys.stdout.errors, line_buffering=True)
 sys.exit(main())

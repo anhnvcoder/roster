@@ -53,6 +53,13 @@ class StatusTest(unittest.TestCase):
         self.assertIn("D-3              dev      todo    attempts 1 · not run", lines[3])
         self.assertTrue(lines[4].startswith("total ") and "$0.56 · 1 done, 1 failed, 1 todo" in lines[4])
 
+    def test_the_gate_shows_the_probability_of_the_question_that_decided(self):
+        write_card(self.run / "cards" / "D-1.md", "D-1", "dev", "done",
+                   "review: judgment\nreview_p: 0.04\nreview_on: failure\nreview_on_p: 0.70\n")
+        lines = []
+        status.status(self.cfg, "r1", lines.append)
+        self.assertIn(" · gate judgment 0.70 · ", lines[1])
+
     def test_an_open_run_says_which_other_open_runs_can_run_beside_it(self):
         def run(name, owns, uses="[]", state="todo"):
             cards = self.root / ".roster" / "runs" / name / "cards"

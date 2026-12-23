@@ -405,10 +405,12 @@ class GateTest(RunnerBase):
         self.assertEqual((meta["review"], meta["review_p"], meta["review_on"], level), ("judgment", "0.10", "contract", "judgment"))
         [g] = [e for e in events.read() if e["kind"] == "gate"]
         self.assertEqual((g["p"], g["on"], g["band_p"]), (0.55, "contract", 0.1))
+        self.assertEqual(review.level_of(self.settings, meta, "")[1], "review judgment (gate 0.55 contract)")
 
     def test_the_nine_keep_their_band_beside_the_trial_questions(self):
         _, meta, level = self.trial_run({"failure": 0.6, "auth": 0.4, "money": 0.1, "contract": 0.1})
         self.assertEqual((meta["review"], meta["review_p"], level), ("pattern", "0.40", "judgment"))  # auth 0.4 is borderline
+        self.assertEqual(review.level_of(self.settings, meta, "")[1], "review judgment (gate 0.40 is borderline)")
         _, meta, level = self.trial_run({"failure": 0.75, "auth": 0.2, "money": 0.1, "contract": 0.1})
         self.assertEqual((meta["review"], meta["review_p"], meta["review_on"], level), ("judgment", "0.20", "failure", "judgment"))
 

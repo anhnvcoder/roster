@@ -187,7 +187,7 @@ def import_project(root: Path, data: dict) -> int:
                 trees={"base": str(meta["base_tree"]), "head": str(meta["head_tree"])},
                 paths=[owns] if isinstance(owns, str) else owns)
         if meta.get("review_p"):
-            add("gate", run, cid, "", ts=updated, level=meta.get("review"), p=float(meta["review_p"]),
+            add("gate", run, cid, "", ts=updated, level=meta.get("review"), p=float(meta.get("review_on_p") or meta["review_p"]),
                 on=meta.get("review_on"))
         # what the main session did by hand, from the lines roster wrote into the card
         for when, what in re.findall(r"^- (\S+Z) (.*)$", card.section(body, "## Main session fixes"), re.M):

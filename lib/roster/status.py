@@ -17,7 +17,7 @@ import json
 
 from . import active, card, config, events, quota, runner
 from .config import Config, ConfigError
-from .review import asks_cross_final, unreviewed
+from .review import asks_cross_final, gate_p, unreviewed
 
 HEADER = re.compile(r"^# roster run \S+ \S+ · (\S+) \(profile [^)]*\) · (\S+)$")
 HOP = re.compile(r"^# fallback: \S+ → (\S+) · reason:")
@@ -151,7 +151,7 @@ def card_line(run_dir: Path, path: Path, width: int = 16,
     if meta.get("staffing"):
         parts.append(str(meta["staffing"]))
     if meta.get("review"):
-        parts.append(f"gate {meta['review']} {meta.get('review_p', '')}".rstrip())
+        parts.append(f"gate {meta['review']} {gate_p(meta)}".rstrip())
     if meta.get("role") == "tester" and runner.gate_of(body):
         parts.append(f"gate {runner.gate_of(body)}")
     parts.append(f"{f['minutes']:.1f} min")
