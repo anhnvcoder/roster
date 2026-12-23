@@ -10,4 +10,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 from roster.cli import main  # noqa: E402
 
+# into a pipe or a file Python holds its output back in blocks: a monitor of `roster watch` saw nothing
+sys.stdout.reconfigure(line_buffering=True)
 sys.exit(main())

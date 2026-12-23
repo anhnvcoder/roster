@@ -131,6 +131,7 @@ class Job:
     shared: list[str] = field(default_factory=list)  # paths other sessions change while cards run
     recheck: bool = False  # a finished card no review asked to change: not a fix round
     uses: list[str] = field(default_factory=list)  # machine-wide resources it holds while it runs
+    entry: Path | None = None  # its registration in `.roster/active/` while it runs (`holding`)
 
     @property
     def exhausted(self) -> bool:
@@ -354,6 +355,7 @@ def limits_round(cfg: Config, job: Job, outcome: "Outcome", out,
     again = prepare(cfg, job.role, job.card_path, override, staff=False, seat=seat)
     again.tier = job.tier  # a seat given directly is no tier pick; the ledger still counts this one
     again.staffing = f"{job.staffing} · limits fixed" if job.staffing else "limits fixed"
+    again.entry = job.entry  # still the run of `run`: no other card may start in between
     second = execute(again)
     card.set_fields(job.card_path, {"attempts": rounds})  # roster's count, not a fix round
     if second.status != "done":
@@ -414,32 +416,39 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     if why:
         raise ConfigError(f"the run was dropped (`dropped` in its run.json: {why}): remove that to run its "
                           f"cards again")
-    if not dry_run:
-        why = over_budget(cfg.project_root, card_path, cfg.data.get("prices"))
-        if why:
-            raise ConfigError(why)
-    if role in PLANNED_ROLES and not dry_run:
+    refused = [over_budget(cfg.project_root, card_path, cfg.data.get("prices"))]
+    if role in PLANNED_ROLES:
         # a decision the user has not made holds the plan whatever the critique: skipping that skips no question
-        why = unanswered_questions(cfg.project_root, card_path)
-        if why:
-            raise ConfigError(why)
+        refused.append(unanswered_questions(cfg.project_root, card_path))
         why = unreviewed_plan(cfg.project_root, card_path)
         if why and skip_plan_review is not None:
             # 2026-12-16: a main session passed the flag on every card of a plan the critique still held,
             # unasked; the user's words make a skip one they gave, and show who to ask when it was not
-            if not skip_plan_review.strip():
-                raise ConfigError("--skip-plan-review needs what the user said to skip the critique, in quotes")
-            skipped = f"plan review skipped: {' '.join(skip_plan_review.split())}"
-            note = f"{note} · {skipped}" if note else skipped
-        elif why:
-            raise ConfigError(why)
+            if skip_plan_review.strip():
+                skipped = f"plan review skipped: {' '.join(skip_plan_review.split())}"
+                note = f"{note} · {skipped}" if note else skipped
+                why = None
+            else:
+                why = "--skip-plan-review needs what the user said to skip the critique, in quotes"
+        refused.append(why)
+    refused = [why for why in refused if why]
+    if refused and not dry_run:
+        raise ConfigError(refused[0])
+    if role in PLANNED_ROLES and not dry_run:
         settle_answered_leads(card_path)
     job = prepare(cfg, role, card_path, override, seat=seat)
     if note:
         job.staffing = f"{note} · {job.staffing}" if job.staffing else note
+    eased = met_elsewhere(card_path) if role in PLANNED_ROLES else []
     if dry_run:
         show(job, out)
+        for why in refused:
+            out(f"# warning: a real run is refused: {why}")
+        for line in eased:
+            out(f"# warning: {line}")
         return 0
+    for line in eased:
+        out(f"# warning: {line}")
     power = power_problem()
     if power:
         out(f"# warning: {power}")
@@ -464,18 +473,21 @@ def run(cfg: Config, role: str, card_path: Path, override: dict | None = None,
     added = carry_review(job) or carry_changes(job) or carry_written(job)
     if added:
         job.staffing = f"{job.staffing} · {added}" if job.staffing else added
-    outcome = execute(job)
-    limit_note = ""
-    if role == "dev" and outcome.status == "done":
-        outcome, limit_note = limits_round(cfg, job, outcome, out, override)
-    line = outcome.line() + limit_note
-    failed_gate = role == "tester" and gate_of(card.read(job.card_path)[1]) == "FAIL"
-    if failed_gate:
-        line += " · gate FAIL"
-    if role == "dev" and outcome.status == "done":
-        from . import gate  # imported here: the gate uses this module's git helpers
-        note = gate.gate(cfg, job.card_path)
-        line += f" · {note}" if note else ""
+    # one run from the worker's start to the gate: the card says `done` before roster has counted its
+    # limits, and a review or a card on the same paths started then would meet its worker sent back
+    with holding(job):
+        outcome = execute(job)
+        limit_note = ""
+        if role == "dev" and outcome.status == "done":
+            outcome, limit_note = limits_round(cfg, job, outcome, out, override)
+        line = outcome.line() + limit_note
+        failed_gate = role == "tester" and gate_of(card.read(job.card_path)[1]) == "FAIL"
+        if failed_gate:
+            line += " · gate FAIL"
+        if role == "dev" and outcome.status == "done":
+            from . import gate  # imported here: the gate uses this module's git helpers
+            note = gate.gate(cfg, job.card_path)
+            line += f" · {note}" if note else ""
     out(line)
     return 0 if outcome.status == "done" and not failed_gate else 1
 
@@ -984,25 +996,57 @@ def unreviewed_plan(root: Path, card_path: Path) -> str | None:
         return (f"{card_path.stem} needs a judgment review and was added after the plan of {lead.stem} "
                 f"was critiqued: run `roster review {rel(lead, root)}` again (the new round reads the "
                 f"cards added since), or pass --skip-plan-review \"<what the user said>\" if the user said to skip it")
-    # a P0/P1 the latest round names this card in ("P1 50a-cut / 43-tags — …") holds it until the
-    # card changes: running it as planned redoes the work the critique already found wrong
+    # a P0/P1 the latest round names this card in ("P1 50a-cut / 43-tags — …") holds it until the card,
+    # or another one the finding names, changes: running it as planned redoes the work the critique
+    # already found wrong
     for lead, critique in critiques:
-        meta, body = card.read(critique)
-        heads = [ln.split("—")[0] for ln in card.section(body, "## Result").split("\n")
-                 if OPEN_FINDING.match(ln)]
-        if not any(re.search(rf"(?<![\w-]){re.escape(card_path.stem)}(?![\w-])", h) for h in heads):
-            continue
-        seen = plan_seen(critique)
-        if seen is not None and card_path.name in seen:
-            unchanged = seen[card_path.name] == plan_hash(card_path)
-        else:
-            ended = dt.datetime.fromisoformat(str(meta.get("updated")).replace("Z", "+00:00")).timestamp()
-            unchanged = card_path.stat().st_mtime <= ended
-        if unchanged:
-            return (f"the plan critique {critique.stem} has a P1 on {card_path.stem}, and {card_path.stem} has "
-                    f"not changed since: revise the card (and run `roster review {rel(lead, root)}` again), "
-                    f"or pass --skip-plan-review \"<what the user said>\" if the user said to run it as it is")
+        for others, changed in unmet_p1s(critique, card_path):
+            if not changed:
+                elsewhere = f", or {' or '.join(others)} when the whole fix belongs there" if others else ""
+                return (f"the plan critique {critique.stem} has a P1 on {card_path.stem}, and {card_path.stem} has "
+                        f"not changed since: revise the card{elsewhere} (and run `roster review {rel(lead, root)}` "
+                        f"again), or pass --skip-plan-review \"<what the user said>\" if the user said to run it "
+                        f"as it is")
     return None
+
+
+def unmet_p1s(critique: Path, card_path: Path) -> list[tuple[list[str], list[str]]]:
+    """For each open P0/P1 of a plan critique that names this card, when the card has not changed since
+    that round read it: the other dev and tester cards the finding names, and those of them that did
+    change (the fix may lie whole in one of them). The lead card is not one of them: every note and
+    answer written in it changes it."""
+    meta, body = card.read(critique)
+    seen = plan_seen(critique)
+
+    def changed(path: Path) -> bool:
+        if seen is not None and path.name in seen:
+            return seen[path.name] != plan_hash(path)
+        ended = dt.datetime.fromisoformat(str(meta.get("updated")).replace("Z", "+00:00")).timestamp()
+        return path.stat().st_mtime > ended
+
+    def named(path: Path, head: str) -> bool:
+        return bool(re.search(rf"(?<![\w-]){re.escape(path.stem)}(?![\w-])", head))
+    heads = [h for h in (ln.split("—")[0] for ln in card.section(body, "## Result").split("\n")
+                         if OPEN_FINDING.match(ln)) if named(card_path, h)]
+    if not heads or changed(card_path):
+        return []
+    beside = [p for p in sorted(card_path.parent.glob("*.md")) if p.name != card_path.name
+              and any(named(p, h) for h in heads) and role_of(p) in PLANNED_ROLES]
+    return [([p.stem for p in beside if named(p, h)], [p.stem for p in beside if named(p, h) and changed(p)])
+            for h in heads]
+
+
+def met_elsewhere(card_path: Path) -> list[str]:
+    """What to say of a card that starts although a P1 of its plan's critique names it and it has not
+    changed: another card the finding names has, and only a reader can tell whether that was all of it."""
+    card_path = card_path.resolve()
+    found = []
+    for lead in sorted(p for p in card_path.parent.glob("*.md") if role_of(p) == "lead"):
+        for critique in (r for r in review_cards(lead) if card.read(r)[0].get("status") == "done"):
+            found += [f"the plan critique {critique.stem} has a P1 on {card_path.stem} and {', '.join(others)}: "
+                      f"{', '.join(changed)} changed since, {card_path.stem} did not; go on only if the whole fix is "
+                      f"in {', '.join(changed)}" for others, changed in unmet_p1s(critique, card_path) if changed]
+    return found
 
 
 # the checks after a run that fail a card whatever its worker said
@@ -1512,6 +1556,16 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
     When the worker leaves the card unfinished because its model could not work (not available,
     API error, rate limit or quota, refusal), the next model of the fallback chain runs the same
     card. That is still one attempt: a fallback is not a fix round."""
+    if job.entry is None:
+        with holding(job):
+            return execute(job, fallback)
+    return _work(job, job.meta["owns"], engines.child_env(job.cmd), fallback, job.entry, time.time())
+
+
+@contextmanager
+def holding(job: Job):
+    """The card registered as running, with what it uses held, from the checks that may refuse it to
+    the end of the block."""
     owns = job.meta.get("owns")
     if job.resolved.engine == "http":
         raise ConfigError("engine http has no tools, so it cannot work a card; use `roster ask`")
@@ -1534,13 +1588,14 @@ def execute(job: Job, fallback: bool = True) -> Outcome:
                 or (job.uses and active.in_use(job.uses, job.card_path)))
         if busy:
             raise ConfigError(f"{job.card_id} not started: {busy}")
-        entry = active.register(job.root, job.paths.run_id, card_rel, owns, reads)
+        job.entry = active.register(job.root, job.paths.run_id, card_rel, owns, reads)
         held = active.hold(job.uses, job.card_path) if job.uses else None
     try:
         with awake():
-            return _work(job, owns, env, fallback, entry, time.time())
+            yield
     finally:
-        active.finish(entry)
+        active.finish(job.entry)
+        job.entry = None
         if held:
             held.unlink(missing_ok=True)
 

@@ -20,7 +20,7 @@ def watch(cfg: Config, run: str | None = None, every: float = 600, poll: float =
           rounds: int | None = None, clock=time.time, sleep=time.sleep) -> int:
     """Print the changes until stopped (`rounds` bounds the polls, for tests)."""
     run_dir = run_dir_of(cfg, run)
-    seen = _states(run_dir)
+    seen = _states(cfg, run_dir)
     counts: dict[str, int] = {}
     for state in seen.values():
         counts[state[0]] = counts.get(state[0], 0) + 1
@@ -30,7 +30,7 @@ def watch(cfg: Config, run: str | None = None, every: float = 600, poll: float =
     while rounds is None or done < rounds:
         sleep(poll)
         done += 1
-        now = _states(run_dir)
+        now = _states(cfg, run_dir)
         for stem, state in now.items():
             if seen.get(stem) != state:
                 out(_line(stem, state))
@@ -43,15 +43,20 @@ def watch(cfg: Config, run: str | None = None, every: float = 600, poll: float =
     return 0
 
 
-def _states(run_dir: Path) -> dict[str, tuple[str, str]]:
-    """Each card's status and what it came to (verdict, gate, the first blocker)."""
+def _states(cfg: Config, run_dir: Path) -> dict[str, tuple[str, str]]:
+    """Each card's status and what it came to (verdict, gate, the first blocker). A worker marks its
+    card before its run ends: until roster has checked it (its limits, which may send it back once,
+    and the gate), the card is still `doing`."""
     states = {}
+    live = active.running_cards(cfg.project_root)
     for path in sorted((run_dir / "cards").glob("*.md")):
         try:
             meta, body = card.read(path)
         except card.CardError:
             continue
         status = str(meta.get("status"))
+        if status in runner.FINISHED and str(runner.rel(path, cfg.project_root)) in live:
+            status = "doing"
         result = card.section(body, "## Result")
         if status == "done" and meta.get("role") in ("reviewer", "advisor"):
             found = re.search(r"^Verdict:\s*(\S+)", result, re.M)

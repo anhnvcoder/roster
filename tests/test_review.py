@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import card, cli, config, events, review, runner
+from roster import active, card, cli, config, events, review, runner
 from tests.test_runner import CARD, RunnerBase
 
 SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
@@ -186,6 +186,16 @@ class ReviewCommandTest(RunnerBase):
         lead.write_text(CARD.format(attempts=1).replace("role: dev", "role: lead").replace("id: T-1", "id: L-1"))
         _, out, _ = self.roster("review", str(lead), "--provider", "company", "--dry-run")
         self.assertIn("advisor → claude/company/opus", out)
+
+    def test_a_card_still_running_is_not_reviewed(self):
+        # its status says done while roster still sends it back over its limits or asks the gate
+        rel = self.card.resolve().relative_to(self.w.project.resolve()).as_posix()
+        entry = active.register(self.w.project.resolve(), "r1", rel, ["src/"])
+        code, _, err = self.roster("review", str(self.card), "--dry-run")
+        self.assertEqual(code, 2)
+        self.assertIn("still runs", err)
+        active.finish(entry)
+        self.assertEqual(self.roster("review", str(self.card), "--dry-run")[0], 0)
 
     def test_dry_run_leaves_nothing_behind(self):
         code, out, _ = self.roster("review", str(self.card), "--dry-run")

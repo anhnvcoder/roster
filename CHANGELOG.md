@@ -77,6 +77,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- Dev and reviewer: code that every request, job or log line passes is tested failing itself, and must
+  not stop its caller unless it is a security guard; such a failure on bad data is P0 or P1, not
+  "contrived". Advisor: the cards named before a finding's dash are the ones to change.
+
 - The `opus` and `sonnet` model names are now Claude Opus 5.6 and Sonnet 5.6 (`claude-opus-5-6`,
   `claude-sonnet-5-6`; were 5.5), at the same API price; seats and efforts stay. Run `roster build`
   in each project to put the new ids into its `.claude/agents/roster-*.md`.
@@ -160,6 +164,18 @@ config, the card format or a command's behaviour; the line here says how to move
   `allow_providers` does nothing.
 
 ### Fixed
+
+- `roster watch`, and every other command, hands each line to a pipe as it is printed: a monitor saw
+  nothing before.
+- `roster run --dry-run` says why a real run would be refused: a question with no answer, a plan its
+  critique holds, a spent budget.
+- A card counts as running until roster has checked its limits and asked the gate: `roster watch` reports
+  it done once, at the end, `roster review` refuses it until then, and no card on the same paths starts
+  in between.
+- A plan critique's P0/P1 that names several cards is met when one of them changes, not only when each
+  does; the one left as it was runs with a warning that names the other.
+- `roster status` and `roster followup` leave out a P2 whose lines all changed after its review (counted
+  apart), and show the main session's later `roster fixed` note beside the ones still listed.
 
 - A section a lead drops from its own plan (a draft its card files replaced) is no longer put back;
   its brief, and any section of another role's card, still is.

@@ -576,6 +576,24 @@ class RunnerTest(RunnerBase):
             runner.limits_round(self.w.load(), job, done, lambda *_: None)
         self.assertEqual(seen[0].tier, "senior")  # the ledger counts the seat mix by it
 
+    def test_a_card_counts_as_running_until_its_limits_and_gate_are_through(self):
+        from roster import active, gate, limits
+        rel, seen = ".roster/runs/r1/cards/T-1.md", []
+
+        def look(what, result):
+            def f(*_):
+                seen.append((what, active.running(self.w.project, rel),
+                             bool(active.conflict(self.w.project, "c/T-9.md", ["src/a.py"]))))
+                return result.pop(0)
+            return f
+        with mock.patch.object(limits, "check", side_effect=look("limits", [["src/a.py:1: x"], []])), \
+                mock.patch.object(gate, "gate", side_effect=look("gate", [""])):
+            code, out, err = self.run_card("done")
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 over limits fixed", out)
+        self.assertEqual(seen, [("limits", True, True), ("limits", True, True), ("gate", True, True)])
+        self.assertFalse(active.running(self.w.project, rel))
+
     def test_a_project_without_limits_is_not_measured(self):
         code, out, err = self.run_card("long-comment")
         self.assertEqual(code, 0, err)
@@ -1172,7 +1190,16 @@ class PlanReviewTest(RunnerBase):
         self.assertIn("the plan of L-1 has not been critiqued: run `roster review .roster/runs/r1/cards/L-1.md` "
                       "first, or pass --skip-plan-review \"<what the user said>\" if the user said to skip it", err)
         self.assertEqual((self.meta()["status"], self.meta()["attempts"]), ("todo", "0"))
-        self.assertEqual(self.run_card("done", "--dry-run")[0], 0)  # a dry run shows the command anyway
+        code, out, _ = self.run_card("done", "--dry-run")  # a dry run shows the command, and what stops it
+        self.assertEqual(code, 0)
+        self.assertIn("# warning: a real run is refused: the plan of L-1 has not been critiqued", out)
+        self.assertNotIn("is refused", self.run_card("done", "--dry-run", "--skip-plan-review", "skip it")[1])
+        lead = self.card.parent / "L-1.md"
+        asked = lead.read_text()
+        lead.write_text(asked + "- Q1: which store? — recommended: S3\n")
+        out = self.run_card("done", "--dry-run", "--skip-plan-review", "skip it")[1]
+        self.assertIn("# warning: a real run is refused: L-1 has questions for the user with no answer: Q1", out)
+        lead.write_text(asked)
         self.advisor("doing")  # an unfinished critique does not count
         self.assertEqual(self.run_card("done")[0], 2)
         self.advisor("done", "L-1-review-codex-sub")  # any advisor's finished critique does
@@ -1632,14 +1659,42 @@ class PlanReviewTest(RunnerBase):
             "Verdict: approve\n", "Verdict: revise\nP1 T-2 / T-1 — the Goal contradicts ADR-1\n"
             "P2 T-1 — a typo\n"))
         os.utime(self.card, (1, 1))  # written before the critique ended
+        os.utime(self.card.parent / "T-2.md", (1, 1))
         code, _, err = self.run_card("done")
         self.assertEqual(code, 2)
         self.assertIn("the plan critique L-1-review has a P1 on T-1, and T-1 has not changed since: revise "
-                      "the card (and run `roster review .roster/runs/r1/cards/L-1.md` again), or pass "
+                      "the card, or T-2 when the whole fix belongs there (and run `roster review .roster/runs/r1/cards/L-1.md` again), or pass "
                       "--skip-plan-review \"<what the user said>\" if the user said to run it as it is", err)
         self.assertEqual(self.run_card("done", "--skip-plan-review", "run it as it is")[0], 0)
         self.card.write_text(CARD.format(attempts=0))  # revised since
         self.assertEqual(self.run_card("done")[0], 0)
+
+    def test_a_p1_on_two_cards_is_met_by_a_change_of_either(self):
+        # 2026-12-22: the fix lay whole in one of the two cards; the other had to be edited to start
+        self.plan()
+        self.advisor("done")
+        critique = self.card.parent / "L-1-review.md"
+        critique.write_text(critique.read_text().replace(
+            "Verdict: approve\n", "Verdict: revise\nP1 [plan-card] T-2, T-1 — nobody shows the 429\n"))
+        other = self.card.parent / "T-2.md"
+        for path in (self.card, other):
+            os.utime(path, (1, 1))
+        self.assertEqual(self.run_card("done")[0], 2)
+        other.write_text(other.read_text() + "revised\n")
+        for extra in (("--dry-run",), ()):
+            code, out, err = self.run_card("done", *extra)
+            self.assertEqual(code, 0, err)
+            self.assertIn("# warning: the plan critique L-1-review has a P1 on T-1 and T-2: T-2 changed since, T-1 "
+                          "did not; go on only if the whole fix is in T-2", out)
+
+    def test_a_change_of_the_lead_card_does_not_meet_a_p1_on_a_card(self):
+        self.plan()  # the lead card changes with every note and answer written in it
+        self.advisor("done")
+        critique = self.card.parent / "L-1-review.md"
+        critique.write_text(critique.read_text().replace(
+            "Verdict: approve\n", "Verdict: revise\nP1 L-1, T-1 — a wrong definition\n"))
+        os.utime(self.card, (1, 1))
+        self.assertEqual(self.run_card("done")[0], 2)
 
     def test_a_card_rewritten_as_it_was_stays_held_by_its_p1(self):
         self.plan()

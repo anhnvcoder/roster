@@ -291,6 +291,70 @@ class OpenP2Test(unittest.TestCase):
         self.assertEqual(self.lines(), ["P2 left in the latest reviews (the user decides):",
                                         "  10-api.review: P2 api.go:3 — a name"])
 
+    def test_a_p2_whose_lines_changed_since_its_review_is_no_longer_left(self):
+        git = lambda *a: subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                        check=True, capture_output=True, text=True).stdout.strip()
+        git("init", "-q")
+        api, other = self.root / "api.go", self.root / "other.go"
+        api.write_text("".join(f"line {n}\n" for n in range(1, 31)))
+        other.write_text("a\nb\n")
+        git("add", "api.go", "other.go")
+        git("commit", "-qm", "old")
+        old = git("rev-parse", "HEAD^{tree}")
+        text = api.read_text().replace("line 3\n", "a better name\n").replace("line 20\n", "fixed\n")
+        api.write_text(text.replace("line 10\n", "line 10\nnew\n"))
+        git("add", "api.go")
+        git("commit", "-qm", "new")
+        new = git("rev-parse", "HEAD^{tree}")
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("10-api.review", "Verdict: approve\nP2 [style] api.go:3 — a name\n"
+                    "P2 api.go:20, other.go:1 — the same slip twice\nP2 api.go:30 — a comment\n"
+                    "P2 api.go:10-11 — a check is missing here\nP2 api.go:3, :20 — one pattern\n"
+                    "P2 no line at all — a doc", "2026-10-10T09:10:00Z")
+        review = self.run / "cards" / "10-api.review.md"
+        card.set_fields(review, {"reviewed_tree": old, "updated": "2026-10-10T09:15:00Z"})
+        dev = self.run / "cards" / "10-api.md"
+        card.set_fields(dev, {"head_tree": old})
+        self.assertEqual(len(self.lines()), 7)  # nothing changed since the review
+        card.set_fields(dev, {"head_tree": new})
+        card.set_section(dev, "## Main session fixes", "- 2026-10-10T09:05:00Z an older one\n"
+                         "- 2026-10-10T09:30:00Z 3 P2 of the review: the names", before="## Result")
+        note = " (main-session fix since: 3 P2 of the review: the names)"
+        self.assertEqual(self.lines(), [
+            "P2 left in the latest reviews (the user decides):",
+            f"  10-api.review: P2 api.go:20, other.go:1 — the same slip twice{note}",
+            f"  10-api.review: P2 api.go:30 — a comment{note}",
+            f"  10-api.review: P2 no line at all — a doc{note}",
+            "  (3 more P2 name lines that changed after their review: taken as fixed)"])
+
+    def test_a_p2_that_names_its_path_from_the_worktree_is_found_there(self):
+        # 2026-12-23: the project was a folder of repositories; the reviewer wrote `tests/a.php:2`
+        repo = self.root / "trees" / "fix"
+        repo.mkdir(parents=True)
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                        check=True, capture_output=True, text=True).stdout.strip()
+        git("init", "-q")
+        trees = []
+        for text in ("a\nold\nc\n", "a\nnew\nc\n"):
+            (repo / "a.php").write_text(text)
+            git("add", "a.php")
+            git("commit", "-qm", "x")
+            trees.append("trees/fix=" + git("rev-parse", "HEAD^{tree}"))
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("10-api.review", "Verdict: approve\nP2 a.php:2 — old\nP2 trees/fix/a.php:2 — old\n"
+                    "P2 a.php:3 — c", "2026-10-10T09:10:00Z")
+        card.set_fields(self.run / "cards" / "10-api.review.md", {"reviewed_tree": trees[0]})
+        card.set_fields(self.run / "cards" / "10-api.md", {"head_tree": trees[1]})
+        self.assertEqual(self.lines(), ["P2 left in the latest reviews (the user decides):",
+                                        "  10-api.review: P2 a.php:3 — c",
+                                        "  (2 more P2 name lines that changed after their review: taken as fixed)"])
+
+    def test_a_p2_a_later_round_calls_resolved_is_not_left(self):
+        self.dev("10-api", "2026-10-10T09:00:00Z")
+        self.review("10-api.review", "Verdict: approve\nP2 resolved [style] api.go:3 — renamed\n"
+                    "- P2 (the retry) resolved — a test now", "2026-10-10T09:10:00Z")
+        self.assertEqual(self.lines(), [])
+
     def test_no_p2_no_section(self):
         self.dev("10-api", "2026-10-10T09:00:00Z")
         self.review("10-api.review", "Verdict: approve", "2026-10-10T09:10:00Z")

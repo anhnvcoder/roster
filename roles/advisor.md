@@ -55,7 +55,9 @@ the fact the user did not have when they answered (a line of code, a rule of the
 a finding that only prefers another choice is P2.
 
 In "## Result" the first line is `Verdict: approve` or `Verdict: revise`, then one line per
-finding, most severe first: `P1 [kind] <card id> — what is wrong — what to change`. The kind is one
+finding, most severe first: `P1 [kind] <card id> — what is wrong — what to change`. Before the first
+dash name only the cards whose text has to change (roster holds each until one of them does); a card
+the finding only touches is named after it. The kind is one
 of: `plan-order` (`after:`, shared paths or resources), `plan-dod` (a Definition of Done that cannot
 prove the goal or cannot fail), `plan-card` (a card's text: missing, restated or contradicting
 definitions, wrong owns), `plan-spec` (the plan builds something other than the goal), or one of the

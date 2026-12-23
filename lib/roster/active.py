@@ -105,7 +105,12 @@ def overlap(a: str, b: str) -> bool:
 
 def running(root: Path, card_rel: str) -> bool:
     """Whether a live roster process runs this card now."""
-    return any(entry.get("end") is None and entry["card"] == card_rel for _, entry in _entries(root))
+    return card_rel in running_cards(root)
+
+
+def running_cards(root: Path) -> set[str]:
+    """The cards a live roster process runs now."""
+    return {entry["card"] for _, entry in _entries(root) if entry.get("end") is None}
 
 
 def heavy(card_rel: str) -> bool:

@@ -217,14 +217,16 @@ def status(cfg: Config, run: str | None = None, out=print) -> int:
     out(f"total {minutes:.1f} min of worker time · {'~' if estimated else ''}${cost:.2f} · "
         + ", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
         + (f" · unpriced: {tokens_text(tokens)}" if tokens else ""))
-    left, earlier = open_p2(run_dir, cards)
-    if left or earlier:
+    left, earlier, touched = open_p2(cfg.project_root, run_dir, cards)
+    if left or earlier or touched:
         out("P2 left in the latest reviews (the user decides):")
         for line in left:
             out(f"  {line}")
         if earlier:
             out(f"  ({earlier} P2 of reviews before the follow-up round went into it or were left on purpose: "
                 "its cards' Goal says which)")
+        if touched:
+            out(f"  ({touched} more P2 name lines that changed after their review: taken as fixed)")
     skipped = unreviewed(cfg.data, run_dir / "cards")
     if skipped:
         out(f"not reviewed: {skipped}: roster review {runner.rel(run_dir / 'cards', cfg.project_root)}/<card>.md")
@@ -278,6 +280,10 @@ PHASED = re.compile(r"^\d{2}[a-z]?-")
 FOLLOW_UP = re.compile(r"^9\d[a-z]?-")  # the run's follow-up round: 90-followup, 90a-…, 91-final-fixes
 # a finding as the reviewer writes it, `P2 path:line — what`; a note about earlier P2s has no dash
 P2_LINE = re.compile(r"^\s*[-*]?\s*\**P2\**\s+\S.*?\s[—–]\s")
+DASH = re.compile(r"\s[—–]\s")
+RESOLVED = re.compile(r"^\W*P2\W+resolved\b|\bresolved\W*$", re.I)  # before the dash: an earlier one, closed
+# the places a finding names before its dash: `a.go:3`, `a.go:3-5`, `a.go:3, :20`
+PLACES = re.compile(r"([^\s`:,\[\]()]+\.\w+)((?:(?:,\s*)?:\d+(?:[-–]\d+)?|,\s*\d+(?:[-–]\d+)?)+)")
 
 
 def _run_start(run_dir: Path, cid: str, first: bool) -> str | None:
@@ -289,25 +295,59 @@ def _run_start(run_dir: Path, cid: str, first: bool) -> str | None:
     return (starts[0] if first else starts[-1]) if starts else None
 
 
-def open_p2(run_dir: Path, cards: list[Path]) -> tuple[list[str], int]:
+def _touched(root: Path, line: str, read: str, now: str) -> bool:
+    """Whether every place a finding names changed between the tree its review read and the card's
+    tree now. One that names no line, or one the trees cannot tell, did not."""
+    places = [(path, int(a), int(b or a)) for path, lines in PLACES.findall(DASH.split(line)[0])
+              for a, b in re.findall(r"(\d+)(?:[-–](\d+))?", lines)]
+    if not places or not read or not now or read == now:
+        return False
+    for path, first, last in places:
+        # the lines as the review saw them; an empty range is where lines were put in, after line `a`
+        # (a reviewer often writes the path from the repository or worktree it read, not from the root)
+        ranges = next(filter(None, (runner.changed_lines(root, now, read, p) for p in
+                                    (path, *(f"{repo}/{path}" for repo in runner.tree_pairs(now))))), [])
+        if not any(first <= (b if b >= a else a + 1) and last >= a for a, b in ranges):
+            return False
+    return True
+
+
+def _fixes_since(dev: Path, at: str) -> str:
+    """What the main session recorded with `roster fixed` in a card after `at`, for its reviews' P2s:
+    a note names the findings it took in its own words, so a person reads it."""
+    if not at or not dev.is_file():
+        return ""
+    notes = [m.group(2) for m in re.finditer(r"^- (\S+Z) (.+)$", card.section(card.read(dev)[1], "## Main session fixes"),
+                                             re.M) if m.group(1) > at]
+    return f" (main-session fix since: {'; '.join(notes)[:160]})" if notes else ""
+
+
+def open_p2(root: Path, run_dir: Path, cards: list[Path]) -> tuple[list[str], int, int]:
     """The P2 findings of each card's latest reviews: no fix round takes them, so they are the
     user's to decide. Once the run's follow-up round started, the P2s of earlier reviews went into
-    it or were left on purpose (its cards' Goal says which), so those are only counted."""
+    it or were left on purpose (its cards' Goal says which), so those are only counted, and so are
+    those whose lines changed since (`roster fixed`, a later run of the card)."""
     starts = [s for p in cards if FOLLOW_UP.match(p.stem) and runner.role_of(p) not in runner.REVIEW_ROLES
               for s in [_run_start(run_dir, p.stem, first=True)] if s]
     since = min(starts) if starts else None
-    left, earlier = [], 0
+    left, earlier, touched = [], 0, 0
     for path in cards:
         meta, body = card.read(path)
         if meta.get("role") != "reviewer" or meta.get("status") != "done":
             continue
-        found = [ln.strip() for ln in card.section(body, "## Result").splitlines() if P2_LINE.match(ln)]
+        found = [ln.strip() for ln in card.section(body, "## Result").splitlines() if P2_LINE.match(ln)
+                 and not RESOLVED.search(DASH.split(ln)[0])]
         cid = str(meta.get("id") or path.stem)
         if since and (_run_start(run_dir, cid, first=False) or "") < since:
             earlier += len(found)
             continue
-        left += [f"{cid}: {ln[:160]}" for ln in found]
-    return left, earlier
+        dev = path.with_name(re.sub(r"^(.+)[.-]review(?:-.*)?$", r"\1", path.stem) + ".md")
+        now = str(card.read(dev)[0].get("head_tree") or "") if dev.is_file() else ""
+        still = [ln for ln in found if not _touched(root, ln, str(meta.get("reviewed_tree") or ""), now)]
+        touched += len(found) - len(still)
+        fixes = _fixes_since(dev, str(meta.get("updated") or ""))
+        left += [f"{cid}: {ln[:160]}{fixes}" for ln in still]
+    return left, earlier, touched
 
 
 def run_dir_of_card(cfg: Config, card_path: Path) -> Path | None:
@@ -614,7 +654,7 @@ def followup(cfg: Config, run: str | None = None, out=print) -> int:
     says so."""
     run_dir = run_dir_of(cfg, run)
     cards = sorted((run_dir / "cards").glob("*.md"))
-    left, _ = open_p2(run_dir, cards)
+    left, *_ = open_p2(cfg.project_root, run_dir, cards)
     if not left:
         out(f"no P2 left in the latest reviews of {run_dir.name}")
         return 0

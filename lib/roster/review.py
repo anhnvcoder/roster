@@ -203,13 +203,15 @@ def plan_card(lead_path: Path, meta: dict, advisor: str = "") -> Path:
         listed = "\n".join(f"- `{p}`{m}" for p, m in zip(others, marks))
         # the earlier rounds read the rest: this one reads what changed, not the whole plan again
         scope = ("\n\nA later round: critique in full the cards marked added or changed since the last "
-                 "round, and say for each P0/P1 under \"## Previous review\" whether it is resolved. Read the "
+                 "round, and say for each P0/P1 under \"## Previous review\" whether it is resolved, on a line that "
+                 "starts with `Resolved:` or `Still open:`, not with its severity. Read the "
                  "other cards only where the marked ones meet them (shared paths, `after:`, contracts "
                  "between them); the earlier rounds critiqued them.") if any(marks) or lead_mark else ""
         # a round with no card changed still checks the open P0/P1: they may be resolved elsewhere
         if not scope and runner.OPEN_FINDING.search(_result_of(old_body)):
             scope = ("\n\nA later round, and no card of this plan changed since the last: say for each P0/P1 "
                      "under \"## Previous review\" whether it is resolved (it may be, outside these cards), "
+                     "on a line that starts with `Resolved:` or `Still open:`, "
                      "reading only what that takes; the earlier rounds critiqued the rest.")
         card.set_section(path, "## Read first",
                          f"- `{lead_path}` (the lead card: the goal and its Result){lead_mark}\n{listed}{scope}{order}")
@@ -599,6 +601,9 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         raise ConfigError(f"{meta.get('id', dev_path.stem)} has not run yet: review it after `roster run dev` "
                           f"has finished it")
     cid = str(meta.get("id") or dev_path.stem)
+    if active.running(cfg.project_root, str(runner.rel(dev_path, cfg.project_root))):
+        raise ConfigError(f"{cid} still runs (its worker, or roster's check of its limits and the gate after it): "
+                          f"review it once its `roster run` has ended")
     # a card stopped blocked on its Blockers has not done its work yet; one waiting on CI has
     if meta.get("status") == "blocked" and not runner.WAITING.match(
             runner.last_reply(cfg.project_root, dev_path, cid).strip()):

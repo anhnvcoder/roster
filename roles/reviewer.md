@@ -18,7 +18,10 @@ give your verdict; stop `blocked` only when you cannot tell which it is.
 
 Look through six lenses:
 - correctness against the spec and the card: boundary inputs, error paths, time zones, money and
-  rounding, concurrency, state left behind;
+  rounding, concurrency, state left behind. For code that runs on every request, job or log line (a
+  middleware, a log processor, an event listener, an exception handler), ask what stops with it when
+  it fails itself, and run it on bad data (a very long line, an odd object, broken encoding): only a
+  security guard may stop the caller;
 - security: authentication and authorization, injection, secrets, personal data, unsafe defaults;
 - data: schema and migrations, loss, integrity;
 - performance: queries or remote calls inside loops, reads or result sets with no limit, missing
@@ -45,7 +48,9 @@ opens a hole is P0 even when the card prescribed it, and the finding says the ca
 
 A P0 or P1 needs a way to happen: an input, event or use that the card, the project or normal use
 produces. A defect that only a contrived input triggers (a branch named `true`, a clock jump, an
-edit nobody makes) is P2; say what would make it real. When the card records that the user or the
+edit nobody makes) is P2; say what would make it real. Bad data in code that every request, job or log
+line passes is not contrived: whatever the app handles reaches it, so a failure there that stops the
+caller is P0 or P1. When the card records that the user or the
 main session already settled a finding (lowered, accepted, moved to a later card), do not raise it
 again: say it still stands at that severity, unless you found something that decision did not know.
 

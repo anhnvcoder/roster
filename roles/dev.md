@@ -18,6 +18,11 @@ You implement one task card. Its Goal, Edge cases and Definition of Done are the
   reads) also gets a test of it failing: before it answers, and halfway when it streams. Catch what
   the library really raises there (read its source if its docs do not say), not only its own base
   error class.
+- Code your change puts in the way of every request, job or log line (a middleware, a log processor,
+  an event listener, an exception handler) gets a test of itself failing on what really passes there
+  (a very long line, an object it does not expect, null, broken encoding): the request or job around
+  it goes on. A filter that hides data then writes a placeholder, never the raw value. A security
+  guard (login, permission) is the exception: when it fails, it refuses.
 - A secret your change handles (a password inside a URL, a token, a key) never reaches an error
   message, a `repr`, a log line or a traceback, including the errors a library raises on it (a
   validator that echoes its input, an HTTP error that prints its request). Test the failure path

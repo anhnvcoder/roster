@@ -1,9 +1,13 @@
 import json
+import os
+import select
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from roster import config, watch
+from roster import active, config, watch
 
 
 def write(path: Path, cid: str, role: str, status: str, result: str = "", blockers: str = ""):
@@ -43,3 +47,41 @@ class WatchTest(unittest.TestCase):
         self.assertIn("10-a done", out)
         self.assertIn("10-a.review done: changes-requested, 1 P0/P1", out)
         self.assertIn("20-b blocked: port 3002 is taken", out)
+
+    def test_a_card_is_done_only_once_its_run_has_ended(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r1" / "cards"
+        cards.mkdir(parents=True)
+        write(cards / "10-a.md", "10-a", "dev", "doing")
+        entry = active.register(root, "r1", ".roster/runs/r1/cards/10-a.md", [])
+        steps = iter([lambda: write(cards / "10-a.md", "10-a", "dev", "done"),  # roster counts its limits now
+                      lambda: write(cards / "10-a.md", "10-a", "dev", "doing"),  # and sends it back once
+                      lambda: write(cards / "10-a.md", "10-a", "dev", "done"),
+                      lambda: active.finish(entry)])
+        out, polls = [], []
+        watch.watch(config.Config({}, root, None), "r1", out=out.append, rounds=4, clock=lambda: 0,
+                    sleep=lambda _: (polls.append(len(out)), next(steps)()))
+        self.assertEqual(out, ["watching r1: 1 doing", "10-a done"])
+        self.assertEqual(polls, [1, 1, 1, 1])
+
+    def test_a_line_reaches_a_pipe_as_it_is_printed(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        cards = root / ".roster" / "runs" / "r1" / "cards"
+        cards.mkdir(parents=True)
+        (root / ".roster.json").write_text("{}")
+        write(cards / "10-a.md", "10-a", "dev", "todo")
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+        proc = subprocess.Popen([sys.executable, str(config.ROOT / "bin" / "roster"), "watch", "r1"], cwd=root,
+                                env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            ready = select.select([proc.stdout], [], [], 15)[0]
+            self.assertTrue(ready, "nothing came through the pipe")
+            self.assertEqual(proc.stdout.readline(), b"watching r1: 1 todo\n")
+        finally:
+            proc.kill()
+            proc.wait()
+            proc.stdout.close()

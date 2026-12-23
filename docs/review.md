@@ -32,7 +32,9 @@ Terms used below:
   A card added after the run already has a final review (a card that fixes a finding) does not need
   this: its own judgment review takes that part.
 - A card that the latest critique names in a P0/P1 is refused until the card changes (then critique again,
-  or `--skip-plan-review "<what you said>"` if you say to run it as it is).
+  or `--skip-plan-review "<what you said>"` if you say to run it as it is). When the finding names several
+  dev or tester cards, a change of one of them meets it: the others run with a warning naming the one that
+  changed, so read the finding again if its fix is not all there.
 - **Round limit:** when the critique has asked for changes in each of its 3 rounds (2 in a
   [lite run](lite.md#lite-runs)), `roster review <lead>` refuses another (exit 3) and the main session asks
   you: split the plan, accept the findings, or allow one more round with `--another-round`.
