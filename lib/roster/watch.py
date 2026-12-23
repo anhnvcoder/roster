@@ -62,6 +62,8 @@ def _states(cfg: Config, run_dir: Path) -> dict[str, tuple[str, str]]:
             found = re.search(r"^Verdict:\s*(\S+)", result, re.M)
             severe = len(runner.OPEN_FINDING.findall(result))
             what = (found.group(1) if found else "done") + (f", {severe} P0/P1" if severe else "")
+        elif status == "doing":  # a gate line its tester has just written is news once the run ends
+            what = ""
         elif meta.get("role") == "tester" and runner.gate_of(body):
             what = f"gate {runner.gate_of(body)}"
         elif status in ("blocked", "failed"):

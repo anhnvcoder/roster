@@ -165,6 +165,7 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Fixed
 
+- `roster watch` no longer says a final check `started` at the moment it writes its gate line.
 - `roster status | head` no longer ends in a traceback: when the reader of its output goes away, a command
   finishes its work in silence, and `roster watch` ends.
 - `roster status` and the review show the probability of the question that decided the gate (new card field

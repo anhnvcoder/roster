@@ -66,6 +66,20 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(out, ["watching r1: 1 doing", "10-a done"])
         self.assertEqual(polls, [1, 1, 1, 1])
 
+    def test_a_final_check_that_wrote_its_gate_is_reported_once_when_its_run_ends(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        path = root / ".roster" / "runs" / "r1" / "cards" / "80-c.md"
+        path.parent.mkdir(parents=True)
+        write(path, "80-c", "tester", "doing")
+        steps = iter([lambda: write(path, "80-c", "tester", "doing", "Gate: PASS"),
+                      lambda: write(path, "80-c", "tester", "done", "Gate: PASS")])
+        out = []
+        watch.watch(config.Config({}, root, None), "r1", out=out.append, rounds=2, clock=lambda: 0,
+                    sleep=lambda _: next(steps)())
+        self.assertEqual(out, ["watching r1: 1 doing", "80-c done: gate PASS"])
+
     def test_a_line_reaches_a_pipe_as_it_is_printed(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
