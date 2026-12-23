@@ -167,6 +167,7 @@ config, the card format or a command's behaviour; the line here says how to move
 
 - A sandboxed claude worker can write the `uv` cache roster points it at; on macOS every `uv run` failed
   until the worker found another folder.
+- `roster status` of a final check that runs again no longer shows the gate of its last run.
 - `roster watch` no longer says a final check `started` at the moment it writes its gate line.
 - `roster status | head` no longer ends in a traceback: when the reader of its output goes away, a command
   finishes its work in silence, and `roster watch` ends.

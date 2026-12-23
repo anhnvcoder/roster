@@ -60,6 +60,15 @@ class StatusTest(unittest.TestCase):
         status.status(self.cfg, "r1", lines.append)
         self.assertIn(" · gate judgment 0.70 · ", lines[1])
 
+    def test_a_final_check_running_again_does_not_show_its_last_gate(self):
+        for state, shown in (("done", True), ("doing", False)):
+            write_card(self.run / "cards" / "D-1.md", "D-1", "tester", state)
+            path = self.run / "cards" / "D-1.md"
+            path.write_text(path.read_text().replace("## Result\n", "## Result\nGate: FAIL\n", 1))
+            lines = []
+            status.status(self.cfg, "r1", lines.append)
+            self.assertEqual("gate FAIL" in lines[1], shown, state)
+
     def test_an_open_run_says_which_other_open_runs_can_run_beside_it(self):
         def run(name, owns, uses="[]", state="todo"):
             cards = self.root / ".roster" / "runs" / name / "cards"

@@ -152,7 +152,7 @@ def card_line(run_dir: Path, path: Path, width: int = 16,
         parts.append(str(meta["staffing"]))
     if meta.get("review"):
         parts.append(f"gate {meta['review']} {gate_p(meta)}".rstrip())
-    if meta.get("role") == "tester" and runner.gate_of(body):
+    if meta.get("role") == "tester" and meta.get("status") != "doing" and runner.gate_of(body):  # not its last run's
         parts.append(f"gate {runner.gate_of(body)}")
     parts.append(f"{f['minutes']:.1f} min")
     parts.append(f"{'~' if f['estimated'] else ''}${f['cost']:.2f}" if f["cost"] is not None else "$?")
