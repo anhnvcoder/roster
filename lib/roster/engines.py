@@ -42,10 +42,17 @@ CLAUDE_SANDBOX = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUna
 SESSION_GUIDE = str(ROOT / "session.md")
 
 
+def uv_cache() -> str:
+    """Where a sandboxed claude worker's `uv` keeps its cache: ~/.cache is closed to it, and the
+    temp folder open to it is its own (/tmp/claude-<uid>), not this one, so its settings open this
+    path. By its real name: the sandbox compares those, and macOS's /var is a link."""
+    return os.path.join(os.path.realpath(tempfile.gettempdir()), "roster-uv-cache")
+
+
 def claude_settings(r: Resolved) -> str:
     settings: dict = {"permissions": {"deny": GIT_DENY}, "claudeMdExcludes": [SESSION_GUIDE]}
     if r.sandbox:
-        settings["sandbox"] = CLAUDE_SANDBOX
+        settings["sandbox"] = {**CLAUDE_SANDBOX, "filesystem": {"allowWrite": [uv_cache()]}}
     return json.dumps(settings, separators=(",", ":"))
 
 
@@ -95,9 +102,8 @@ def claude(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
     else:
         cmd.env_unset = list(CLAUDE_AUTH_VARS)
     if r.sandbox:
-        # the sandbox lets a worker write only in the project and temp: uv's cache under ~/.cache
-        # fails with "Could not acquire lock" and every `uv run` / `make test` with it
-        cmd.env_set["UV_CACHE_DIR"] = os.path.join(tempfile.gettempdir(), "roster-uv-cache")
+        # without a cache it can write, every `uv run` / `make test` of a worker fails
+        cmd.env_set["UV_CACHE_DIR"] = uv_cache()
     return cmd
 
 

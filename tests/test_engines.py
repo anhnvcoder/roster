@@ -59,9 +59,12 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(settings["claudeMdExcludes"], [str(config.ROOT / "session.md")])
         self.assertEqual(settings["sandbox"], {"enabled": True, "allowUnsandboxedCommands": False,
                                                "failIfUnavailable": True,
-                                               "network": {"allowLocalBinding": True}})
-        # uv's cache moves to temp, the one place outside the project the sandbox lets it write
-        self.assertTrue(self.build("claude", "max", "sonnet").env_set["UV_CACHE_DIR"].endswith("roster-uv-cache"))
+                                               "network": {"allowLocalBinding": True},
+                                               "filesystem": {"allowWrite": [engines.uv_cache()]}})
+        # uv's cache is the one path the settings open beside the project, by its real name
+        cache = self.build("claude", "max", "sonnet").env_set["UV_CACHE_DIR"]
+        self.assertEqual((cache, Path(cache).name), (os.path.realpath(cache), "roster-uv-cache"))
+        self.assertIn(cache, settings["sandbox"]["filesystem"]["allowWrite"])
 
     def test_sandbox_can_be_turned_off_for_a_role_but_git_stays_denied(self):
         data = config.deep_merge(self.data, {"profiles": {"default": {"overrides": {"dev": {"sandbox": False}}}}})
