@@ -414,6 +414,10 @@ class GateTest(RunnerBase):
         _, meta, level = self.trial_run({"failure": 0.75, "auth": 0.2, "money": 0.1, "contract": 0.1})
         self.assertEqual((meta["review"], meta["review_p"], meta["review_on"], level), ("judgment", "0.20", "failure", "judgment"))
 
+    def test_a_level_the_gate_raised_itself_is_not_called_borderline(self):
+        _, meta, _ = self.trial_run({"failure": 0.86, "auth": 0.4, "money": 0.1, "contract": 0.1})
+        self.assertEqual(review.level_of(self.settings, meta, ""), ("judgment", "review judgment (gate 0.86 failure)"))
+
     def test_a_projects_own_question_of_the_same_name_wins_over_the_trial_one(self):
         self.trial_run({"contract": 0.4, "auth": 0.1, "money": 0.1, "failure": 0.1},
                        project_questions={"contract": "The project's own contract question?"})

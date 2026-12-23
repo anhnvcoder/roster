@@ -172,7 +172,8 @@ config, the card format or a command's behaviour; the line here says how to move
   finishes its work in silence, and `roster watch` ends.
 - `roster status` and the review show the probability of the question that decided the gate (new card field
   `review_on_p`); a trial question outside the borderline band was named beside another question's number,
-  such as `judgment 0.04 failure` for a failure answer of 0.70.
+  such as `judgment 0.04 failure` for a failure answer of 0.70. `is borderline` now stands only beside an
+  answer the band raised, not one the gate sent to judgment itself.
 - `roster watch`, and every other command, hands each line to a pipe as it is printed: a monitor saw
   nothing before.
 - `roster run --dry-run` says why a real run would be refused: a question with no answer, a plan its

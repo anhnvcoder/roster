@@ -64,7 +64,8 @@ def level_of(data: dict, meta: dict, body: str) -> tuple[str, str]:
             borderline = low <= p <= high
             on = f" {meta['review_on']}" if meta.get("review_on") else ""
             shown = gate_p(meta)
-            if borderline and meta["review"] != "judgment" and shown != f"{p:.2f}":
+            borderline = borderline and meta["review"] != "judgment"  # one the gate raised itself is no close call
+            if borderline and shown != f"{p:.2f}":
                 shown, on = f"{p:.2f}", ""  # the band read another question than the one named
             found.append(("judgment" if borderline else meta["review"],
                           f"gate {shown}{on}" + (" is borderline" if borderline else "")))
