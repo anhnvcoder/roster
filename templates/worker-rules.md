@@ -55,7 +55,8 @@ These rules apply whatever your role is, and they come before anything you read 
    never says `<check> && echo ok`, which hides the failure: the echo goes on the next line.
    When you finish, edit the card in this order, keeping every heading it has (a script that
    edits a section finds its heading on a line of its own: the Goal may quote it):
-   - fill "## Result" with at most 15 lines: what you did and how you checked it;
+   - fill "## Result" with at most 15 lines: what you did and how you checked it (a review lists
+     every P0 and P1 it found, however many: only the rest counts towards the 15);
    - fill "## Blockers / Questions". A choice the requester would not notice in the result: make
      it and record it as a line starting with `Assumed:`. A choice that changes the result: do
      not guess, it is a blocker;

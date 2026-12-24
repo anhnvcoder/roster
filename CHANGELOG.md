@@ -92,6 +92,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Changed
 
+- Reviews and plan critiques list every P0 and P1 they found; the 15-line limit of `## Result` now holds
+  for the rest only. With 15 lines in all, long critiques stopped at 14 findings and the rest came out
+  round by round. Lead and session flow: a fix to a plan is checked like new text before the next round.
+
 - Dev and reviewer: code that every request, job or log line passes is tested failing itself, and must
   not stop its caller unless it is a security guard; such a failure on bad data is P0 or P1, not
   "contrived". Advisor: the cards named before a finding's dash are the ones to change.

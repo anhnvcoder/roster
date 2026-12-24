@@ -40,6 +40,7 @@ again. Add the new data to that entry rather than starting from scratch.
 | [One reviewer instead of cross review](#one-reviewer-instead-of-cross-review) | dropped | 2026-12-13 |
 | [Cross final review on risky runs, by agy](#cross-final-review-on-risky-runs) | applied | 2026-12-13 |
 | [A final reviewer that tries to break the change (`review.breaker`)](#a-final-reviewer-that-tries-to-break-the-change) | trial | 2026-12-24 |
+| [Fewer plan critique rounds](#fewer-plan-critique-rounds) | applied | 2026-12-24 |
 
 ## Leaner worker session
 
@@ -403,6 +404,36 @@ again. Add the new data to that entry rather than starting from scratch.
   split into product faults and test gaps, and how many the run fixed.
 - **Bar (suggested):** keep it if, over 10 runs, at least a third have a real product P0/P1 only the breaker
   raised. If it finds test gaps alone, move that check to the per-card review instead.
+
+## Fewer plan critique rounds
+
+- **Question:** why does a plan take several critique rounds? No run since 2026-12-13 had every advisor
+  approve in round 1.
+- **Data** (249 advisor rounds of 34 runs since 2026-12-13; P0/P1 per round, mean):
+
+  | Model | round 1 | round 2 | round 3 |
+  |---|---|---|---|
+  | Fable | 2.5 | 0.7 | 0.2 |
+  | Opus | 4.2 | 2.3 | 0.9 |
+  | Neon | 4.1 | 1.9 | 0.9 |
+  | Astra | 8.4 | 6.9 | 6.5 |
+
+- **Cause 1, roster's own limit:** a review's `## Result` had at most 15 lines, so a verdict and 14 findings.
+  26 of Astra's 61 rounds hold exactly 14, and no round of any model, here or in the 391 before, holds more.
+  After a round at the limit Astra raised 8.3 P0/P1 in the next one, after a shorter round 2.9.
+- **Cause 2, the fixes:** of the 81 P0/P1 Opus and Fable raised in round 2 or later, about 58% were in text a
+  fix had written or left half changed, about 32% had been there and were missed, and about 10% came from
+  outside (a rebase, another run, a new decision). The findings were real. Typical fix faults: a wrong path,
+  value, figure or library behaviour; a new mechanism not followed on existing data or on failure; a check
+  that cannot pass or cannot fail.
+- **Limits:** one reader sorted the 81 by hand. The limit's effect is a correlation: a plan with more faults
+  also fills the limit more often. Astra's later findings were not sorted this way.
+- **Status: applied:** a review lists every P0 and P1, and the 15 lines hold for the rest; the lead and the
+  session flow take the smallest fix and check its claims before the next round.
+- **Measure:** Astra's rounds with 14 or more findings, P0/P1 per round, rounds per plan, and the share of
+  later findings that sit in a fix. First critiques should get longer and later ones shorter.
+- **Bar (suggested):** at the end of January 2027, Astra's round 2 mean under 4 P0/P1. If round 1 grows and
+  round 2 does not shrink, the limit was not the cause: look at the seat instead.
 
 ## Rules borrowed from another agent kit
 

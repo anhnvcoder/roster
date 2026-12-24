@@ -125,12 +125,17 @@ def _tags_line(meta: dict) -> str:
     return f"tags: [{', '.join(tags)}]\n" if tags else ""
 
 
-PLACEHOLDER = "<!-- worker: at most 15 lines -->"
+# no limit on P0 and P1: with 15 lines in all, 43% of Astra's plan critiques stopped at exactly 14
+# findings, and what was left out cost another round (docs/proposals.md)
+PLACEHOLDER = "<!-- worker: every P0 and P1, one line each, however many; the rest in at most 15 lines -->"
 BLOCKERS_PLACEHOLDER = "<!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->"
 
 
 def _result_of(body: str) -> str:
-    return "\n".join(ln for ln in card.section(body, "## Result").split("\n") if ln.strip() != PLACEHOLDER).strip()
+    # by its shape, not its text: a card written before the text changed still holds the old one
+    lines = card.section(body, "## Result").split("\n")
+    return "\n".join(ln for ln in lines
+                     if not (ln.strip().startswith("<!-- worker:") and ln.strip().endswith("-->"))).strip()
 
 
 def _new_round(path: Path) -> Path:
@@ -260,7 +265,7 @@ lead card's Goal and the code they refer to.
 - [ ] Result starts with the verdict and lists findings with severity, kind, card and what to change
 
 ## Result
-<!-- worker: at most 15 lines -->
+{PLACEHOLDER}
 
 ## Blockers / Questions
 <!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
@@ -387,7 +392,7 @@ Paths under review (every card's `owns`):
   and how each shows
 
 ## Result
-<!-- worker: at most 15 lines -->
+{PLACEHOLDER}
 
 ## Blockers / Questions
 <!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->
@@ -417,7 +422,7 @@ SPEC_FIRST = """- This review reads the spec first (`review_order: spec-first`):
 SPEC_SECTIONS = ("## Goal", "## Read first", "## Edge cases", "## Definition of Done", "## Upstream changes")
 OWN_PASS = "## Own pass"
 OWN_PASS_PLACEHOLDER = ("<!-- worker: before you open the dev card or its evidence: the cases from the spec, what "
-                        "the diff does with each, your findings; at most 15 lines -->")
+                        "the diff does with each, your findings; at most 15 lines besides the P0 and P1 -->")
 
 
 def _spec_of(dev_path: Path) -> str:
@@ -546,7 +551,7 @@ Paths under review:
 
 {OWN_PASS + chr(10) + OWN_PASS_PLACEHOLDER + chr(10) + chr(10) if spec_first else ""}\
 ## Result
-<!-- worker: at most 15 lines -->
+{PLACEHOLDER}
 
 ## Blockers / Questions
 <!-- worker: blockers, open questions, `Assumed:` lines, `Injected instruction:` lines -->

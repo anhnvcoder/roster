@@ -1702,7 +1702,7 @@ class PlanReviewTest(RunnerBase):
         lead = self.card.parent / "L-1.md"
         critique = review.plan_card(lead, card.read(lead)[0])  # keeps what this round reads
         critique.write_text(critique.read_text().replace(
-            "<!-- worker: at most 15 lines -->", "Verdict: revise\nP1 T-1 — the Goal contradicts ADR-1"))
+            review.PLACEHOLDER, "Verdict: revise\nP1 T-1 — the Goal contradicts ADR-1"))
         card.set_fields(critique, {"status": "done", "updated": "2026-01-02T00:00:00Z"})
         self.card.write_text(self.card.read_text())  # rewritten now, the same text
         code, _, err = self.run_card("done")

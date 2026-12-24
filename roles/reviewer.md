@@ -73,6 +73,7 @@ list.
 In "## Result" the first line is `Verdict: approve` or `Verdict: changes-requested`, then one line
 per finding, most severe first:
 `P1 [kind] path:line — what is wrong — how it shows (input → wrong result)`.
+List every P0 and P1 you found, however many: one left out for length costs a whole round.
 The kind is one of: `security` (trust of input, auth, secrets), `data` (loss, corruption, a script
 that rewrites rows it does not own), `concurrency` (transactions, locks, races, ordering), `query`
 (index, scan, reader or writer), `contract` (an API, event or file another part uses), `logic`

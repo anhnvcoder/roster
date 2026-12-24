@@ -133,6 +133,20 @@ class ReviewCommandTest(RunnerBase):
             code, _, err = self.roster("review", str(self.card))
         self.assertEqual(code, 0, err)  # its work is done; the wait is outside
 
+    def test_no_line_limit_holds_a_serious_finding_back(self):
+        # 2026-12-24: 26 of 61 plan critiques by one model stopped at exactly 14 findings, the 15 lines
+        # the card allowed less its verdict; the rest came out in the rounds after
+        self.roster("review", str(self.card))
+        self.assertIn("every P0 and P1, one line each, however many", self.review_card.read_text())
+        self.assertNotIn("<!-- worker: at most 15 lines -->", self.review_card.read_text())
+
+    def test_a_round_on_a_card_from_before_drops_its_old_placeholder(self):
+        self.roster("review", str(self.card))
+        self.review_card.write_text(self.review_card.read_text().replace(
+            review.PLACEHOLDER, "<!-- worker: at most 15 lines -->"))
+        self.roster("review", str(self.card))
+        self.assertEqual(card.section(card.read(self.review_card)[1], "## Previous review"), "Verdict: approve")
+
     def test_a_second_review_reuses_the_card(self):
         self.roster("review", str(self.card))
         self.roster("review", str(self.card))
@@ -140,7 +154,7 @@ class ReviewCommandTest(RunnerBase):
         self.assertEqual(meta["attempts"], "2")
         # the first verdict moved aside; this round wrote its own (opus55: it ended up in the DoD)
         self.assertEqual(card.section(body, "## Previous review"), "Verdict: approve")
-        self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n<!-- worker: at most 15 lines -->")
+        self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n" + review.PLACEHOLDER)
         self.assertNotIn("## Result", card.section(body, "## Definition of Done"))
 
     def test_review_follows_the_projects_review_profile_unless_the_run_names_one(self):
@@ -974,7 +988,7 @@ class ReviewCommandTest(RunnerBase):
         self.assertIn("- `web/`", body)  # a card added since is in scope
         self.assertIn("review those cards in full", body)
         self.assertEqual(card.section(body, "## Previous review"), "Verdict: approve")
-        self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n<!-- worker: at most 15 lines -->")
+        self.assertEqual(card.section(body, "## Result"), "Verdict: approve\n" + review.PLACEHOLDER)
 
     def test_the_final_review_is_told_what_runs_still_open_beside_it_own(self):
         self.run_with_two_cards()

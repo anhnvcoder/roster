@@ -38,6 +38,8 @@ Terms used below:
 - **Round limit:** when the critique has asked for changes in each of its 3 rounds (2 in a
   [lite run](lite.md#lite-runs)), `roster review <lead>` refuses another (exit 3) and the main session asks
   you: split the plan, accept the findings, or allow one more round with `--another-round`.
+- **Length:** a critique, like every review, lists every P0 and P1 it found; the 15 lines of `## Result`
+  hold for the rest only ([why](proposals.md#fewer-plan-critique-rounds)).
 - **Shared definitions:** metric formulas, field ↔ column mappings and contracts between cards are
   written by the lead once, in the `## Definitions` section of the lead card; other cards point there and
   do not copy them. The advisor checks every card against that section in one round and names every

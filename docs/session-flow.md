@@ -40,6 +40,10 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    fact, and the options with what each costs; change it only when they say so. Before running the
    critique again, list what this round changed (a term, a figure, an assumption, a card's scope)
    and search every card of the run for the old wording: a card still saying it costs one more round.
+   A fix is plan text nobody has checked: make the smallest change that meets the finding, and before
+   the next round open the code behind each path, symbol, value or library behaviour it names, and
+   follow a new rule on data that exists already and when it fails. About half of the P0 and P1 of
+   later rounds were faults in an earlier round's fix.
    roster enforces this step: while such a plan has no finished critique, `roster run dev`
    refuses its cards (exit 2). A card that needs a judgment review or is tagged `security` and
    was added after the critique (by you or the lead) is refused the same way until another
