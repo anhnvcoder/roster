@@ -190,6 +190,17 @@ work no card holds.
      shape, other cards included; is each unfixed finding (usually a P2) at the right level (a security
      hole rated P2 is raised again at the right level).
 - It runs checks only to confirm a suspicion, not the whole suite again.
+- **A second one that tries to break the change** (trial, off by default): `"review": {"breaker": true}` in
+  `.roster.json`, or in `~/.config/roster/roster.json` for every project, seats one more reviewer on the same
+  `final` seat, side by side with the main one, in `<id>.final-review-breaker.md`. Its job is different:
+  - find a place that breaks each rule the plan states;
+  - put wrong code in a copy and see whether the test for that case notices (one that stays green is a P1);
+  - follow each outside call, write and delete that fails or hangs.
+
+  Its findings and verdict count like the main one's. It sits only while that subscription has
+  [quota to spare](#plan-critique), and not in a lite run, with `--no-cross` or with `"cross": false`. It costs
+  about as much as the main final review. It adds to a second model family and does not replace one
+  ([what the trial showed](proposals.md#a-final-reviewer-that-tries-to-break-the-change)).
 - **Fixes after the final review:** P0/P1 are always fixed, in the run's follow-up round (`90-…`, with the
   P2s you choose to fix); if that round already ran, in one more card `91-final-fixes`
   ([card numbers](cards.md#naming)).

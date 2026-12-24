@@ -269,6 +269,27 @@ lead card's Goal and the code they refer to.
     return path
 
 
+# the second final reviewer `review.breaker` seats: the same seat with another job. Reading for
+# contracts and flows passes over what trying to break the change finds (docs/proposals.md)
+BREAKER = "breaker"
+BREAKER_GOAL = """Another reviewer reads this run as one whole for contracts and flows between its cards. Your job is
+different: assume something in the change is broken, and find it by trying. Three passes, each over
+the whole change, before you read the cards' reviews (`*{sep}review.md`):
+1. Rules. List every rule the plan states: the lead's Definitions and threat model, the user's
+   answers, each card's Edge cases and Definition of Done, and the rules on how the work itself is
+   run and checked. For each, find what keeps it in the code, the tests and the evidence scripts,
+   and look for a place that breaks it.
+2. Tests. For each rule or edge case a test is there to pin, think of wrong code that would still
+   pass it, then try: put that wrong code in a copy under $TMPDIR and run that one test. A test that
+   stays green on code that breaks a case the card names is a P1.
+3. Failures. For each call to something outside (a process, a service, a database, a file) and each
+   write or delete: what happens when it fails, at once or halfway, and when normal use gives it an
+   input the author did not think of. Follow it to what the user sees, pays or loses, and reproduce
+   it with a stub where you can.
+Then read the reviews, and drop what they already reported at its true severity. A finding is
+something you reproduced or can show line by line; a rule you checked and found kept is not one."""
+
+
 def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     """Write (or refresh) the card of one final reviewer of a run: the change of every card the
     lead planned, reviewed as one whole. A run that merges in parts gets one at each merge point:
@@ -314,18 +335,7 @@ def final_card(lead_path: Path, meta: dict, reviewer: str = "") -> Path:
     later = ('- A card marked "since the previous final review" was finished after the earlier final review\n'
              '  of this run, whose verdict is under "## Previous review": review those cards in full, and the\n'
              '  rest where they meet them.\n') if since else ""
-    path.write_text(f"""---
-id: {cid}{suffix}
-role: reviewer
-status: todo
-updated: {card.now_utc()}
-attempts: {old[0].get("attempts", 0) if old else 0}
-{_tags_line(meta)}owns: []
----
-# {cid}{suffix} — review the whole change of the run planned in card {cid}
-
-## Goal
-{first}Review the run's change as one
+    goal = BREAKER_GOAL.format(sep=sep) if reviewer == BREAKER else f"""{first}Review the run's change as one
 whole, against the lead card's Goal and the decisions it points to (ADRs, design documents), and
 look for what falls between the cards: contracts between parts (names, fields, events, topics,
 environment variables, error codes, ports), code that departs from those decisions, flows that
@@ -338,7 +348,24 @@ Work in two passes:
    everywhere it occurs, including in other cards' code? A fix made in one card and missing from
    the same pattern in another is a finding. Does each finding left unfixed (most often a P2)
    carry the severity your table gives it? One that is really a security hole, data loss or a
-   departure from the spec is a finding again, at its true severity, saying it was rated lower.
+   departure from the spec is a finding again, at its true severity, saying it was rated lower."""
+    effort = ("- Run single tests, one at a time, on your copy; never the whole suite, containers or drills: those\n"
+              "  belong to the run's final check card.\n") if reviewer == BREAKER else (
+              "- Read the code rather than rerun everything: run a check only to confirm or rule out a finding\n"
+              "  you suspect. The full checks (whole test suite, containers, drills) belong to the run's final\n"
+              "  check card.\n")
+    path.write_text(f"""---
+id: {cid}{suffix}
+role: reviewer
+status: todo
+updated: {card.now_utc()}
+attempts: {old[0].get("attempts", 0) if old else 0}
+{_tags_line(meta)}owns: []
+---
+# {cid}{suffix} — review the whole change of the run planned in card {cid}
+
+## Goal
+{goal}
 
 Paths under review (every card's `owns`):
 {scope}{others}
@@ -352,10 +379,7 @@ Paths under review (every card's `owns`):
 - Changes outside these paths are findings, not part of the work, except in the paths of the
   other runs listed above.
 - A card that is not done yet: say so in Result and review what is there.
-{later}- Read the code rather than rerun everything: run a check only to confirm or rule out a finding
-  you suspect. The full checks (whole test suite, containers, drills) belong to the run's final
-  check card.
-- Other reviewers may review the same run on their own: do not read the other
+{later}{effort}- Other reviewers may review the same run on their own: do not read the other
   `{lead_path.stem}{sep}final-review*.md` cards; your verdict is yours.
 
 ## Definition of Done
@@ -568,9 +592,11 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         seat = lambda c: ("review", "final")
         beside = _beside(cfg, meta, "reviewer", seat, "final", dev_path, also, cross, out)
         workers = _workers(cfg, meta, "reviewer", seat, override, [*also, *beside])
+        if _seats_breaker(cfg, meta, seat, dev_path, cross, out):
+            workers.append((BREAKER, cfg, None, seat(cfg)))
         write, target = (lambda name: final_card(dev_path, meta, name)), _target(dev_path, "final-review")
         code = _side_by_side(workers, "reviewer", write, target, "every card of the run", "final review",
-                             dry_run, out, optional=[*also, *beside])
+                             dry_run, out, optional=[*also, *beside, BREAKER])
         if not cross or not asks_cross_final(cfg, dev_path, meta, picked):
             return _verdict_line(dev_path, code, dry_run, out)
         # the run's code may come from both families: the other one than the family the main final
@@ -793,15 +819,31 @@ def _no_spare(r) -> str | None:
     return f"no {r.engine} quota to spare ({why})" if why else None
 
 
+def _one_alone(cfg: Config, lead_path: Path, cross: bool) -> bool:
+    """Whether nobody sits beside the main reviewer unasked: cross review is off (`--no-cross`,
+    `"cross": false`, a reviewer named outright) or the run is lite (it saves quota)."""
+    return not cross or runner.run_setting(lead_path, "cross") is False or runner.lite(cfg.data, lead_path)
+
+
+def _seats_breaker(cfg: Config, meta: dict, seat_of, lead_path: Path, cross: bool, out) -> bool:
+    """Whether `review.breaker` seats a second final reviewer, on the main one's own seat, that tries
+    to break the change (`BREAKER_GOAL`); with a note when that subscription has no quota to spare."""
+    if not config.section(cfg.data, "review").get("breaker") or _one_alone(cfg, lead_path, cross):
+        return False
+    problem = _no_spare(config.resolve(cfg.data, "reviewer", None, _tags(meta), seat_of(cfg)))
+    if problem:
+        out(f"# no breaker beside the final review: {problem}")
+    return not problem
+
+
 def _beside(cfg: Config, meta: dict, role: str, seat_of, step: str, lead_path: Path, also, cross: bool,
             out) -> list[str]:
     """The profiles `review.beside.<step>` seats beside the main advisor of a plan (`plan`) or
     reviewer of a final review (`final`), side by side: another family reads what one alone missed.
-    Left out: one already in `also` or on the main seat's engine; all of them when cross review is
-    off (`--no-cross`, `"cross": false`, a reviewer named outright) or the run is lite (it saves
-    quota); with a note, one this project does not allow, this machine cannot seat or whose
-    subscription has no quota to spare (`--also` seats that one anyway)."""
-    if not cross or runner.run_setting(lead_path, "cross") is False or runner.lite(cfg.data, lead_path):
+    Left out: one already in `also` or on the main seat's engine; all of them when the main one
+    works alone (`_one_alone`); with a note, one this project does not allow, this machine cannot
+    seat or whose subscription has no quota to spare (`--also` seats that one anyway)."""
+    if _one_alone(cfg, lead_path, cross):
         return []
     main = config.resolve(cfg.data, role, None, _tags(meta), seat_of(cfg)).engine
     picked = []

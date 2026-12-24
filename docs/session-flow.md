@@ -134,7 +134,8 @@ reviewer, tester). A worker started on a task card ("Card: <path>") never reads 
    --final`: a reviewer on the `final` seat reads the run's whole change for what falls between
    the cards (contracts between parts, code that departs from the decisions, flows that cross
    cards, work no card owned) and writes `<lead id>.final-review.md`; a cross reviewer, when the run
-   has one, writes `<lead id>.final-review-<profile>.md` beside it. Read every final review of the
+   has one, writes `<lead id>.final-review-<profile>.md` beside it, and the one that tries to break the
+   change (`review.breaker`) `<lead id>.final-review-breaker.md`. Read every final review of the
    round: the run's verdict is the worst of them (the command and `roster status` print it as
    `final verdict of <lead>`), and the findings of each count (the command exits 0 whatever they say). Each forms its own view before
    reading the cards' reviews, then reads them only to check each fix was made everywhere it

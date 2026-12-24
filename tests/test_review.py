@@ -576,6 +576,49 @@ class ReviewCommandTest(RunnerBase):
             _, out, _ = self.roster("review", str(self.card), "--also", "cx", "--another-round")
             self.assertIn("T-1.review-cx advisor codex/", out)
 
+    def breaker_setup(self, run=None):
+        self.beside_setup(run=run)
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["review"] = {**data["review"], "breaker": True, "beside": {}}
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        self.breaker = self.card.with_name("T-1.final-review-breaker.md")
+
+    def test_a_breaker_sits_beside_the_final_review_on_the_same_seat_with_its_own_goal(self):
+        self.breaker_setup()
+        code, out, err = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0, err)
+        main = re.search(r"T-1\.final-review reviewer (\S+)", out).group(1)
+        self.assertIn(f"T-1.final-review-breaker reviewer {main} → done", out)
+        self.assertIn("T-1.final-review-breaker approve", out)  # its verdict counts in the run's
+        body = card.read(self.breaker)[1]
+        self.assertIn("assume something in the change is broken", body)
+        self.assertIn("(`*.review.md`)", body)
+        self.assertIn("Run single tests, one at a time, on your copy", body)
+        self.assertNotIn("Read the code rather than rerun everything", body)
+        self.assertIn("D-1.md` (done)", body)
+        other = card.read(self.card.with_name("T-1.final-review.md"))[1]
+        self.assertIn("look for what falls between the cards", other)
+        self.assertIn("Read the code rather than rerun everything", other)
+        self.assertNotIn("assume something in the change is broken", other)
+
+    def test_no_breaker_when_off_alone_lite_or_without_quota_to_spare(self):
+        self.breaker_setup()
+        with mock.patch.object(quota, "windows_left", lambda engine: {"week": (7, None)}):
+            code, out, _ = self.roster("review", str(self.card), "--final")
+        self.assertEqual(code, 0)
+        self.assertIn("# no breaker beside the final review: no claude quota to spare (week 7% left)", out)
+        self.roster("review", str(self.card), "--final", "--no-cross")
+        self.roster("review", str(self.card))  # a plan critique has none
+        for run in ({"cross": False}, {"lite": True}):
+            (self.card.parent.parent / "run.json").write_text(json.dumps(run))
+            self.roster("review", str(self.card), "--final")
+        (self.card.parent.parent / "run.json").unlink()
+        data = json.loads((self.w.project / ".roster.json").read_text())
+        data["review"]["breaker"] = False
+        (self.w.project / ".roster.json").write_text(json.dumps(data))
+        self.roster("review", str(self.card), "--final")
+        self.assertEqual(list(self.card.parent.glob("*breaker*")), [])
+
     def test_a_lead_asked_cross_final_waits_for_spare_quota_and_a_run_asked_one_does_not(self):
         self.cross_setup()
         self.lead_for_cross()

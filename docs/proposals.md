@@ -39,6 +39,7 @@ again. Add the new data to that entry rather than starting from scratch.
 | [Pick the model from history](#pick-the-model-from-history) | paused | 2026-12-13 |
 | [One reviewer instead of cross review](#one-reviewer-instead-of-cross-review) | dropped | 2026-12-13 |
 | [Cross final review on risky runs, by agy](#cross-final-review-on-risky-runs) | applied | 2026-12-13 |
+| [A final reviewer that tries to break the change (`review.breaker`)](#a-final-reviewer-that-tries-to-break-the-change) | trial | 2026-12-24 |
 
 ## Leaner worker session
 
@@ -368,6 +369,40 @@ again. Add the new data to that entry rather than starting from scratch.
   the main final review of the same round did not raise, and how many of them the run fixed.
 - **Bar (suggested):** keep agy in the seat if, over 10 cross final reviews, at least a third find a
   real P0/P1 the main review missed; otherwise try another family in the seat before dropping it.
+
+## A final reviewer that tries to break the change
+
+- **Trigger:** over 8 final reviews that Opus and Astra both did on the same change, Astra raised 24 P0/P1 and
+  Opus 3. The final card asks for contracts and flows between cards, and Opus did just that. Codex is often
+  short of quota, so the question was whether Opus finds more when given another job.
+- **Trial (2026-12-24):** three past runs of one personal project, rebuilt as they were when their final review
+  started. All three were approved by Opus then, while Astra raised 13 P0/P1 (4 P0). Each was reviewed again
+  twice by Opus xhigh, blind to the earlier finals: once with the usual card (control), once with a card that
+  says "assume something is broken, and find it by trying" (rules, tests, failures).
+
+  | | Control | Breaker |
+  |---|---|---|
+  | P0/P1 raised | 1 | 10 |
+  | of Astra's 13, raised as P0/P1 | 1 | 6 |
+  | of Astra's 4 P0, found | 1 | 1 |
+  | runs approved | 2 of 3 | 0 of 3 |
+  | time, cost for all three | 30 min, $12.5 | 25 min, $11.2 |
+
+  - All 10 are real: the wrong code each test finding names was put in a copy and the tests stayed green; the
+    others were reproduced or read in the source.
+  - By kind: 6 are tests that do not catch a case the card names, 3 are faults in the product (the control
+    found 1 of them), 1 is an evidence script that breaks the rule on heavy jobs.
+- **Limits:** the breaker's card was written after reading Astra's findings on these runs, so the numbers
+  flatter it. One project, one try per side. Its card itself says a test that stays green is a P1; the control
+  saw one of the same gaps and rated it P2. Both missed 3 P0 and most of Astra's faults in the product
+  (input deleted when two paths coincide, a failed write counted as zero spend), so it does not replace a
+  second model family.
+- **Status: trial**, `review.breaker`, off by default, on for all of the owner's projects. It sits beside the
+  main final reviewer and only with quota to spare.
+- **Measure:** cards `*.final-review-breaker`: the P0/P1 the main final review of the same round did not raise,
+  split into product faults and test gaps, and how many the run fixed.
+- **Bar (suggested):** keep it if, over 10 runs, at least a third have a real product P0/P1 only the breaker
+  raised. If it finds test gaps alone, move that check to the per-card review instead.
 
 ## Rules borrowed from another agent kit
 

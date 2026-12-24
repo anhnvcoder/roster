@@ -9,6 +9,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- `review.breaker` (trial, off by default): a second final reviewer, on the same seat as the main one, tries
+  to break the change: it looks for a place that breaks each rule of the plan, for wrong code the tests let
+  through, and for what happens when an outside call fails or hangs. It sits only with quota to spare.
+
 - Extra reviewers nobody asked for by name (`review.beside`, a lead's `cross: [final]`) now sit only while
   their subscription has quota to spare; before, `review.beside` seated them every time. `--also` and
   `"cross"` in `run.json` still seat them always. `roster quota` prints what is left of each subscription.
