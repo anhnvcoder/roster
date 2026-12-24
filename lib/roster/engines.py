@@ -91,6 +91,15 @@ def claude(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
     cmd.argv += ["--permission-mode", "bypassPermissions", "--settings", claude_settings(r),
                  "--output-format", "stream-json", "--verbose",
                  "--append-system-prompt-file", str(prompt_file), card_message(card)]
+    claude_auth(cmd, r)
+    if r.sandbox:
+        # without a cache it can write, every `uv run` / `make test` of a worker fails
+        cmd.env_set["UV_CACHE_DIR"] = uv_cache()
+    return cmd
+
+
+def claude_auth(cmd: Command, r: Resolved) -> None:
+    """Point the claude CLI at the seat's provider and hide the credentials of the others."""
     base_url = r.provider_cfg.get("base_url")
     if base_url and r.provider_cfg.get("auth") == "x-api-key":  # the Anthropic API itself
         cmd.env_unset = ["ANTHROPIC_AUTH_TOKEN"]
@@ -101,10 +110,6 @@ def claude(r: Resolved, *, card: Path, prompt_file: Path, **_) -> Command:
                        "ANTHROPIC_AUTH_TOKEN": "$" + r.provider_cfg["key_env"]}
     else:
         cmd.env_unset = list(CLAUDE_AUTH_VARS)
-    if r.sandbox:
-        # without a cache it can write, every `uv run` / `make test` of a worker fails
-        cmd.env_set["UV_CACHE_DIR"] = uv_cache()
-    return cmd
 
 
 def codex(r: Resolved, *, project: Path, card: Path, prompt: str, prompt_file: Path,

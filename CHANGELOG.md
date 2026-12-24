@@ -9,6 +9,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- `gate.fallback` (default `haiku@claude-sub`): when Jev does not answer (refused, out of credit, down), the
+  review gate asks this second model, on another provider. When neither answers, the card gets a judgment
+  review; before, it kept the level the lead wrote, so a risky change could get the light review unseen.
+
 - A run's final review and final check run alone among the project's other runs (another run's card
   that changes files, or its final step, waits), and `roster status` of an open run says which other
   open runs can run beside it.

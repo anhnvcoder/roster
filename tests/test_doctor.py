@@ -102,7 +102,7 @@ class DoctorTest(unittest.TestCase):
                 mock.patch.object(http_call, "list_models", lambda p, env: ["t/jev"]):
             doctor.doctor(config.Config(data, self.w.project, None), lines.append)
         jev = next(l for l in lines if l.startswith("Jev"))
-        self.assertIn('✗ gate: 400: {"error":"cannot be relayed"} (roster runs without it)', jev)
+        self.assertIn('✗ gate: 400: {"error":"cannot be relayed"} (every card gets a judgment review)', jev)
         self.assertIn("✗ staffing: 400", jev)
         self.assertEqual(calls, ["https://dec.test/api/decisions"])  # one probe for the model both use
 

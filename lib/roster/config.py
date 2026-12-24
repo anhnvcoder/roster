@@ -409,8 +409,9 @@ def _resolve_in(data: dict, profile: str, role: str, override: dict | None, tags
     return first
 
 
-def resolve_model(data: dict, spec: str, effort: str | None = None) -> Resolved:
-    """`alias` or `alias@provider` for a one-shot http call (`roster ask`)."""
+def resolve_model(data: dict, spec: str, effort: str | None = None, engine: str = "http") -> Resolved:
+    """`alias` or `alias@provider` for a one-shot call: over http (`roster ask`), or through the claude
+    CLI (`engine`), which needs the provider named."""
     alias, _, provider = spec.partition("@")
     providers = data.get("providers", {})
     if provider:
@@ -427,6 +428,6 @@ def resolve_model(data: dict, spec: str, effort: str | None = None) -> Resolved:
     name = candidates[0]
     cfg = provider_cfg(data, name)
     model_id = model_id_for(name, cfg, alias)
-    check_engine("http", name, cfg)
+    check_engine(engine, name, cfg)
     check_allowed(data, name)
-    return Resolved("ask", chain(data)[0], "http", name, cfg, alias, model_id, effort)
+    return Resolved("ask", chain(data)[0], engine, name, cfg, alias, model_id, effort)

@@ -360,7 +360,10 @@ def _summary(cfg: Config, out, live_calls: bool) -> int:
             except http_call.HttpError as exc:
                 probed[r.label] = str(exc).split(" answered ", 1)[-1][:90]
         if probed.get(r.label):
-            jev.append(f"✗ {label}: {probed[r.label]} (roster runs without it)")
+            backup = ("roster runs by its fixed rules" if key == "staffing" else
+                      f"{settings['fallback']} answers instead" if settings.get("fallback") else
+                      "every card gets a judgment review")
+            jev.append(f"✗ {label}: {probed[r.label]} ({backup})")
             continue
         jev.append(f"✓ {label} ({detail})")
     if jev:

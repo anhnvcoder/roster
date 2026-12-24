@@ -3,9 +3,11 @@ import io
 import json
 import os
 import subprocess
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from unittest import mock
 
 from roster import card, cli, config, events, gate, review
@@ -215,13 +217,64 @@ class GateTest(RunnerBase):
         [g] = [e for e in events.read() if e["kind"] == "gate"]
         self.assertNotIn("failed_parts", g)
 
-    def test_when_no_part_answers_the_gate_fails_and_the_card_keeps_the_leads_decision(self):
+    def test_when_nobody_answers_the_change_gets_a_judgment_review(self):
+        self.lead_says("review: pattern — small change.")
         (self.w.project / "src" / "a.py").write_text("FAIL HERE\n")
         FakeDecisions.fail_on = "FAIL HERE"
         self.assertTrue(gate.gate(config.load(self.w.project), self.card).startswith("gate failed"))
-        self.assertNotIn("review", self.meta())
+        self.assertEqual((self.meta()["review"], self.meta()["review_on"]), ("judgment", "unread"))
         self.assertEqual([e for e in events.read() if e["kind"] == "gate"], [])
         self.assertEqual(len(FakeDecisions.states), 2)  # one retry
+
+    def with_fallback(self, reply: str) -> Path:
+        """A second judge behind a `claude` that prints `reply` and keeps what it was given."""
+        self.settings["providers"]["sub"] = {"api": "anthropic", "models": {"small": "claude-small"}}
+        self.settings["gate"]["fallback"] = "small@sub"
+        self.write_settings()
+        bin_dir = Path(tempfile.mkdtemp(dir=self.w.project.parent))
+        (bin_dir / "reply").write_text(reply)
+        (bin_dir / "claude").write_text(f'#!/bin/sh\ncat > "{bin_dir}/stdin"\necho "$@" > "{bin_dir}/args"\n'
+                                        f'cat "{bin_dir}/reply"\n')
+        (bin_dir / "claude").chmod(0o755)
+        path = mock.patch.dict(os.environ, {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
+        path.start()
+        self.addCleanup(path.stop)
+        (self.w.project / "src" / "a.py").write_text(f"FAIL HERE\nkey = '{self.TOKEN}'\n")
+        FakeDecisions.fail_on, FakeDecisions.fail_status = "FAIL HERE", 403  # refused by region
+        return bin_dir
+
+    def test_a_refused_gate_asks_the_second_judge(self):
+        bin_dir = self.with_fallback(json.dumps({"structured_output": {"auth": 0.1, "money": 0.9}}))
+        note = gate.gate(config.load(self.w.project), self.card)
+        self.assertTrue(note.startswith("review judgment (small 0.90 secrets, 1 secret-like value removed"), note)
+        self.assertIn("jev did not answer", note)
+        self.assertEqual((self.meta()["review"], self.meta()["review_on"]), ("judgment", "secrets"))
+        [g] = [e for e in events.read() if e["kind"] == "gate"]
+        self.assertEqual(g["fallback"], "small")
+        self.assertIn("403", g["down"])
+        sent = (bin_dir / "stdin").read_text()
+        self.assertIn("Does it touch money?", sent)
+        self.assertNotIn(self.TOKEN, sent)
+        self.assertIn("--model claude-small", (bin_dir / "args").read_text())
+
+    def test_when_the_second_judge_fails_too_the_change_gets_a_judgment_review(self):
+        self.with_fallback("Not logged in")
+        self.lead_says("review: pattern — small change.")
+        note = gate.gate(config.load(self.w.project), self.card)
+        self.assertIn("fallback: claude/sub/small: no answer: Not logged in", note)
+        self.assertEqual((self.meta()["review"], self.meta()["review_on"]), ("judgment", "unread"))
+
+    def test_the_second_judge_is_left_alone_while_the_gate_answers(self):
+        bin_dir = self.with_fallback("{}")
+        FakeDecisions.fail_on = None
+        gate.gate(config.load(self.w.project), self.card)
+        self.assertFalse((bin_dir / "stdin").exists())
+
+    def test_a_project_that_does_not_allow_the_second_judge_never_sends_it_the_change(self):
+        bin_dir = self.with_fallback("{}")
+        self.write_settings(allow_providers=["max", "decide"])
+        self.assertIn("not in allow_providers", gate.gate(config.load(self.w.project), self.card))
+        self.assertFalse((bin_dir / "stdin").exists())
 
     def test_a_refusal_is_not_asked_again(self):
         (self.w.project / "src" / "a.py").write_text("FAIL HERE\n")

@@ -57,8 +57,7 @@ gate read their first 60k only, so a risky file later in the diff went unasked.
   4xx: no credit, a bad key) is not. A part still without an answer counts as unread (`failed_parts` in the
   ledger): what the other parts found stands, with its seat (an `auth` at 0.95 in part 1 still sends the
   review to the security seat when part 3 fails), and with nothing found the card goes to judgment,
-  `review_on: unread`. Only when no part answers does the gate fail (`gate failed: …`) and the card keep
-  the lead's decision.
+  `review_on: unread`. Only when no part answers does the gate [ask its second judge](#when-jev-does-not-answer).
 - On 518 real gated diffs (replayed offline, 2026-12-13): calls 518 → 850 (×1.64), characters sent ×1.6,
   about $0.0005 → $0.0009 a card; Jev now covers 91% of the characters instead of 29%; 6 diffs (1.2%) still
   run past 8 parts, and one of them was a pattern card that now gets a judgment review.
@@ -97,16 +96,28 @@ moved 11 of the 128 that went to pattern review (8.6%) up to judgment. They stay
 them show the cost is worth it (the gate event's `signals` keep every probability, so a later look needs no
 new calls).
 
+## When Jev does not answer
+
+- **Gate**: `gate.fallback` (default `haiku@claude-sub`) is asked the same questions, with the same
+  credential-like values removed and the same parts, through the claude CLI on your subscription: no tools,
+  no settings, no project rules. The note says `jev did not answer: <error>` and the ledger's `gate` event
+  has `fallback` and `down`. The provider must be in the project's `allow_providers`, as for any seat.
+- When the second judge fails too, or the project does not allow it, nobody read the change: the card goes
+  to judgment review (`review_on: unread`), whatever level the lead wrote.
+- On the 66 labelled diffs (2026-12-24, `roster eval gate --model haiku@claude-sub`) Haiku 5.5 has 66 right, like
+  Jev; about 4 seconds a call instead of 1. The diffs are short and clear, so on real ones expect less.
+- **Tiering** writes `no Jev: <error>` into the card's `staffing` line and uses the fixed rules below. It has no
+  second judge: replayed on 694 real cards, the card's text did not predict which ones failed their first round.
+
 ## Without Jev, and the data sent out
 
 - No `OPENROUTER_API_KEY`, or the project does not allow `openrouter-decisions` in `allow_providers`:
   roster skips Jev. Cards run at tier `mid` (`senior` with the floors above), and the review level follows
   the `review:` line in the card (`judgment` when the card has none).
-- Jev returns an error (out of credit, the endpoint refuses): roster still runs. Tiering writes
-  `no Jev: <error>` into the card's `staffing` line and uses the rules above; the gate prints
-  `gate failed: <error>` and the card keeps the lead's review level. `roster doctor` asks Jev one real
-  question (a few thousandths of a cent), so it reports `✗` right away rather than only checking that the
-  model is listed.
+- Jev returns an error (out of credit, refused in your region, down): see
+  [below](#when-jev-does-not-answer). `roster doctor` asks Jev one real question (a few thousandths of a
+  cent), so it reports `✗` right away rather than only checking that the model is listed, and names what
+  answers instead.
 - No files outside `owns` are sent, and no environment variables.
 - Before the diff is split, the gate removes every value that looks like a credential (`gate.redact`): a
   private key block, a cloud key, an API token (`sk-…`, `ghp_…`, `xox…`), the value of a `password`,

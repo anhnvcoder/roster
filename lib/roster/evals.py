@@ -168,9 +168,10 @@ def eval_gate(threshold: float | None = None, out=print, model: str | None = Non
     settings = cfg.data.get("gate")
     if not settings:
         raise ConfigError("no `gate` in config")
-    r = config.resolve_model(cfg.data, settings["model"])
-    if not os.environ.get(r.provider_cfg["key_env"]):
-        raise ConfigError(f"environment variable {r.provider_cfg['key_env']} is not set")
+    r = gate_module.judge(cfg.data, settings["model"])
+    key = r.provider_cfg.get("key_env")  # a model behind the claude CLI has none
+    if key and not os.environ.get(key):
+        raise ConfigError(f"environment variable {key} is not set")
     threshold = settings.get("threshold", 0.5) if threshold is None else threshold
     cases = gate_cases(cfg)
 

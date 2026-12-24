@@ -39,6 +39,7 @@
   },
   "gate": {
     "model": "jev",
+    "fallback": "haiku@claude-sub",
     "questions": {
       "auth": "Does this change add or alter code that authenticates the software's users or the requests it receives (login, passwords, sessions, issuing or verifying tokens) or decides what they are allowed to do (roles, permissions)?",
       "infra": "Does this change alter infrastructure or deployment itself: servers, networks or firewall rules, containers, CI/CD pipelines, or cloud resources (not only documentation that describes them)?",
