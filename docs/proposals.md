@@ -15,7 +15,8 @@ again. Add the new data to that entry rather than starting from scratch.
 - **Data:** the machine's event ledger and the cards of the owner's personal projects (no client data).
   One project holds about 78% of all dev cards, so totals lean towards it.
 - **Data point:** ledger as of 2026-12-13 (about 9,600 events), roster at `b370b6d` plus the commit that adds
-  this page.
+  this page. Entries marked 2026-12-24 add the 36 runs (219 reviewed
+  dev cards) since then, the owner's work projects included, as counts only.
 - How each number was counted stays in local working notes (not in the repository).
 
 ## Index
@@ -23,18 +24,18 @@ again. Add the new data to that entry rather than starting from scratch.
 | Proposal | Status | Date |
 |---|---|---|
 | [Leaner worker session (MCP, skills, plugins off)](#leaner-worker-session) | dropped | 2026-12-13 |
-| [Lead card sizing](#lead-card-sizing) | applied | 2026-12-13 |
+| [Lead card sizing](#lead-card-sizing) | applied, kept | 2026-12-24 |
 | [Red/green evidence on the base tree](#redgreen-evidence-on-the-base-tree) | dropped | 2026-12-13 |
 | [Independent tester per card](#independent-tester-per-card) | paused | 2026-12-13 |
 | [Lessons in the prompt](#lessons-in-the-prompt) | dropped | 2026-12-13 |
 | [More recovery after quota or failures](#more-recovery) | paused | 2026-12-13 |
 | [Check: names removed from code still in docs (`stale-name`)](#check-stale-name) | dropped | 2026-12-13 |
-| [Check: scripts that hide a failure (`masked-exit`)](#check-masked-exit) | paused | 2026-12-13 |
+| [Check: scripts that hide a failure (`masked-exit`)](#check-masked-exit) | applied (evidence scripts) | 2026-12-24 |
 | [Check: changes no test pins (mutation)](#check-untested-change-mutation) | paused | 2026-12-13 |
 | [Ledger keeps each card's trees and paths](#ledger-keeps-card-trees) | applied | 2026-12-13 |
 | [Three plan warnings](#three-plan-warnings) | paused (code in, off) | 2026-12-13 |
 | [Gate trial questions (`gate_trial`)](#gate-trial-questions) | trial | 2026-12-13 |
-| [Spec-first review (`review_spec_first`)](#spec-first-review) | trial | 2026-12-13 |
+| [Spec-first review (`review_spec_first`)](#spec-first-review) | trial, kept on | 2026-12-24 |
 | [Pick the model from history](#pick-the-model-from-history) | paused | 2026-12-13 |
 | [One reviewer instead of cross review](#one-reviewer-instead-of-cross-review) | dropped | 2026-12-13 |
 | [Cross final review on risky runs, by agy](#cross-final-review-on-risky-runs) | applied | 2026-12-13 |
@@ -78,6 +79,21 @@ again. Add the new data to that entry rather than starting from scratch.
   first-review approval and cost per card (`roster stats --by run`).
 - **Bar for the next look (suggested):** keep it unless cost per card rises or first-review approval falls
   against the runs before 2026-12-13.
+- **Look of 2026-12-24** (25 runs with a lead and three or more dev cards, against 41 from 2026-12-01 to
+  12-12; then the one project with enough runs on both sides, 14 against 8):
+
+| | All, before | All, after | One project, before | One project, after |
+|---|---|---|---|---|
+| planned dev cards per run (median) | 8 | 6 | 10 | 4 |
+| first review approved | 79% | 78% | 75% | 89% |
+| dev minutes per card (median) | 10.2 | 12.5 | 17.9 | 11.8 |
+| dev tokens per card (median, millions) | 5.5 | 7.9 | 9.9 | 8.7 |
+
+  - Kept: approval did not fall, and in the same project a card got cheaper. The rise over all projects comes
+    with a different mix of projects and models, so it says little either way.
+  - Smaller runs pay more for planning: lead and critique went from 13% to 23% of worker hours (11% to
+    29% in the one project). The other cause is more advisors: 7.8 critique turns per run against 3.2, at
+    about the same number of rounds, since other model families sit beside the main one.
 
 ## Red/green evidence on the base tree
 
@@ -174,10 +190,18 @@ again. Add the new data to that entry rather than starting from scratch.
 - **Outside probe:** v2 caught the 3 lines of one finding a reviewer had written. It missed a `jq -e` that
   only reports its last input.
 - **Limits:** v2 was tuned after seeing the sample, so its numbers are optimistic.
-- **Status: paused.**
-- **Measure:** run v2 on the next 10 finished runs and compare with their reviews.
 - **Bar (suggested):** at least 70% of flags right and at least one real catch, the same bar the plan
   warnings use.
+- **Look of 2026-12-24** (v2, 36 runs, 212 dev cards): 14 lines flagged in 4 scripts, 13 lines (3 scripts)
+  right. All were `<check> && echo ok` in evidence scripts that had `set -euo pipefail`, which does not stop
+  there. A reviewer had noted one of the three; another printed its final OK whatever the six checks before
+  it said. The other two rules of v2 flagged nothing. The 7 project scripts changed had no hit.
+- **Status: applied** to evidence scripts, that one rule only: roster's check of evidence scripts names such
+  lines and the worker fixes them before review. It leaves out the script's last command, quoted strings
+  and `[ … ]` conditions. Over the 636 strict evidence scripts on the machine it flags 36 (59 lines); the
+  exclusions were tuned on that same set.
+- **Limits:** no flagged script is known to have hidden a check that really failed.
+- **Look again when** workers are sent back for lines that were right.
 
 ### Check: untested change (mutation)
 
@@ -248,8 +272,10 @@ again. Add the new data to that entry rather than starting from scratch.
     false raise.
   - Replayed on 518 cards, they moved 11 of 128 pattern reviews (8.6%) up to judgment.
 - **Status: trial.** On in every project's `.roster.json` since 2026-12-13.
-- **Data so far:** no gate call has been recorded since then (the ledger holds 0 gate events with trial
-  questions).
+- **Data so far (2026-12-24):** 164 dev cards gated with the trial questions. One fired on 103 of them, but
+  **none** was raised by it alone: a core question, the lead's `review:` line or a tag already asked for
+  judgment each time (the lead asks for it on 121 of the 164). At this rate the 20 raised cards the bar needs
+  will not come by the end of January.
 - **Measure:** the gate event's `signals` keep every probability. For cards a trial question raised,
   compare the judgment review's P0/P1 findings with the extra review cost.
 - **Bar (suggested):** keep the questions if at least a third of raised cards get a real P0/P1 a pattern
@@ -261,7 +287,27 @@ again. Add the new data to that entry rather than starting from scratch.
   Result and evidence ([review](review.md)).
 - **Baseline:** 740 of 740 earlier reviewer runs saw the Result first.
 - **Status: trial.** On in every project since 2026-12-13.
-- **Data so far:** 10 spec-first reviewer runs (1 changes-requested) and 2 default.
+- **Look of 2026-12-24** (219 dev cards after, 393 from 2026-12-01 to 12-12, main reviewer only):
+
+| | All, before | All, after | Same reviewer (Opus), before | Same reviewer, after |
+|---|---|---|---|---|
+| findings in the first round, per card | 1.65 | 1.55 | 1.56 | 1.65 |
+| cards with a P0/P1 in a later round | 5% | 1% | 4% | 2% |
+| rounds per card | 1.20 | 1.18 | 1.22 | 1.11 |
+| runs whose first Opus final review found a P0/P1 | | | 59% (19/32) | 36% (9/25) |
+
+  - The bar is met: fewer blocking findings come late, with no more rounds. In the one project with enough
+    cards on both sides, the same reviewer took as long as before (7.0 and 6.9 minutes a round).
+  - **It does not show that spec-first is the cause.** On the same day reviewers began to rate findings against
+    the plan's threat model and unusual inputs as P2, which alone lowers P0/P1. The first round does not
+    find more. "Later round" counts every P0/P1 there, not only missed ones (the earlier cards have no
+    `missed` count).
+  - 25 of the 252 spec-first runs with a reading opened the Result or evidence before their own pass.
+  - Reviews still miss: in runs with several families at the final review, the GPT seats found a P0/P1 in
+    12 of 14, Opus in 7 of 20.
+- **Status: trial, kept on** in the owner's projects; the default stays off.
+- **To settle the cause:** review the same 20 or so past cards both ways, with one reviewer, and compare real
+  findings.
 - **Data caveat:** until 2026-12-13 the spec-first card's diff command took the paths under review,
   which hold the dev's evidence folder when the dev card owns it; reviewers who followed it saw evidence
   before their own pass (2 of the first 19 spec-first reviews; a third listed the evidence folder). One

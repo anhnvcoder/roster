@@ -22,6 +22,28 @@ class EvidenceScriptTest(unittest.TestCase):
             self.assertEqual(len(found), 1)
             self.assertIn("loose.sh", found[0])
 
+    def test_a_check_whose_failure_only_drops_its_echo_is_a_finding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            card_path = Path(tmp) / ".roster/runs/r1/cards/T-1.md"
+            card_path.parent.mkdir(parents=True)
+            card_path.write_text("---\nid: T-1\n---\n")
+            evidence = card_path.parent.parent / "evidence" / "T-1"
+            evidence.mkdir(parents=True)
+            script = evidence / "verify.sh"
+            script.write_text("#!/bin/bash\nset -euo pipefail\ncmp a b && echo same\n"
+                              "! grep -q 'x && y' log && echo none\necho DONE\n")
+            found = checks.evidence_scripts(card_path, time.time() - 60)
+            self.assertEqual(len(found), 1)
+            self.assertIn("verify.sh:3: ", found[0])
+            self.assertIn("(lines 3, 4)", found[0])
+            script.write_text("#!/bin/bash\nset -euo pipefail\ncmp a b\necho same\n"
+                              "cmp a b && echo same || exit 1\n"
+                              "if cmp a b && echo same; then :; fi\n"
+                              "run \"cmp a b && echo same\"\n"
+                              "case $1 in x) [ \"$rc\" = 0 ] && echo ok ;; esac\n"
+                              "# cmp a b && echo same\ncmp a b && echo same\n")
+            self.assertEqual(checks.evidence_scripts(card_path, time.time() - 60), [])
+
 
 class MentionTest(unittest.TestCase):
     """Card ids and roster in what a card adds: people read the project without the cards."""

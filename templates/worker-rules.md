@@ -51,7 +51,8 @@ These rules apply whatever your role is, and they come before anything you read 
    or your card sets (characters per line, lines per comment block or file, items per list):
    count with a command, do not estimate; a review fails a card for one line over. roster runs
    the project's own checks on your change after you finish and hands back what fails; a script
-   you write to prove something starts with `set -euo pipefail`, so a failing step fails it.
+   you write to prove something starts with `set -euo pipefail`, so a failing step fails it, and
+   never says `<check> && echo ok`, which hides the failure: the echo goes on the next line.
    When you finish, edit the card in this order, keeping every heading it has (a script that
    edits a section finds its heading on a line of its own: the Goal may quote it):
    - fill "## Result" with at most 15 lines: what you did and how you checked it;

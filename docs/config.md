@@ -188,6 +188,7 @@ roster runs itself after each dev card, before review, in the same pass as `limi
   races, check scripts), and the reviewer reads it before the diff.
 - Even without `checks`, roster checks the shell scripts a card writes into the run's `evidence/<card>/`:
   missing `set -e` and `pipefail` in the first 30 lines is a finding, because a failing step (or a step inside
-  a pipe such as `cmd | grep -v x`) still ends in success and the check cannot fail.
+  a pipe such as `cmd | grep -v x`) still ends in success and the check cannot fail. So is a line
+  `<check> && echo ok`: `set -e` ignores a failure left of `&&`.
 - Add a check when the same mistake has to be fixed a second time (`roster lessons` gathers repeated
   mistakes).

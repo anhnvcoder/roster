@@ -13,6 +13,9 @@ config, the card format or a command's behaviour; the line here says how to move
   review gate asks this second model, on another provider. When neither answers, the card gets a judgment
   review; before, it kept the level the lead wrote, so a risky change could get the light review unseen.
 
+- roster's check of evidence scripts also names `<check> && echo ok` lines: `set -e` ignores a failure left
+  of `&&`, so the script ended in success with the check failed. The worker fixes them before review.
+
 - A run's final review and final check run alone among the project's other runs (another run's card
   that changes files, or its final step, waits), and `roster status` of an open run says which other
   open runs can run beside it.

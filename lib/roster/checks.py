@@ -19,8 +19,8 @@ roster also checks, on its own, that no line the card added names a card of its 
 (people read the project without the cards; the `.roster/` folder in an ignore list is a path),
 and the card's evidence folder (`<run>/evidence/<card>/`): when the
 card owns it, it may not be left empty, and a shell script there that proves something must stop
-at its first failure (`set -e` with `pipefail`), or a failing step inside a pipe still reports
-success.
+at its first failure (`set -e` with `pipefail`, no `<check> && echo ok`), or a failing step still
+reports success.
 """
 from __future__ import annotations
 
@@ -38,6 +38,9 @@ OUTPUT_LINES = 25
 DEFAULT_TIMEOUT = 300
 ERREXIT = re.compile(r"^\s*set\s+(-[a-zA-Z]*e|.*-o\s+errexit\b)", re.M)  # `set -e…` or `set -o errexit`
 PIPEFAIL = re.compile(r"pipefail")
+SAYS_OK = re.compile(r"&&\s*(echo|printf)\b")
+# a line whose `&&` is a condition or fills a variable: its failure is meant
+CONDITION = re.compile(r"^(if|elif|while|until|\[|test\b|\(|\{|\w+=)")
 
 
 def _changed(root: Path, owns: list[str], base: str, head: str) -> list[tuple[str, str, list[str], list[str]]]:
@@ -91,7 +94,7 @@ def project_checks(cfg, card_path: Path) -> list[str]:
 
 def evidence_scripts(card_path: Path, since: float) -> list[str]:
     """Shell scripts the card wrote into its evidence folder (`<run>/evidence/<card>/`) since its run
-    started that do not stop at the first failure of a step or a pipe."""
+    started that do not stop at the first failure of a step or a pipe, or that hide one behind `&&`."""
     folder = card_path.parent.parent / "evidence" / card_path.stem
     if not folder.is_dir():
         return []
@@ -107,12 +110,36 @@ def evidence_scripts(card_path: Path, since: float) -> list[str]:
         if not shell:
             continue
         head = "\n".join(text.splitlines()[:30])
-        if ERREXIT.search(head) and PIPEFAIL.search(head):
-            continue
         rel = os.path.relpath(path, card_path.parent.parent.parent.parent.parent)
+        if ERREXIT.search(head) and PIPEFAIL.search(head):
+            masked = masked_lines(text)
+            if masked:
+                found.append(f"{rel}:{masked[0]}: `<check> && echo ok` hides a failed check (line"
+                             f"{'s' * (len(masked) > 1)} {', '.join(map(str, masked))}): `set -e` ignores a failure "
+                             "left of `&&`, so the script still ends in success; put the check and the echo on "
+                             "lines of their own")
+            continue
         found.append(f"{rel}:1: an evidence script must stop at its first failure: put `set -euo pipefail` "
                      "near the top (without it a failing step, or one inside a pipe such as `cmd | grep -v x`, "
                      "still ends in success and the check cannot fail)")
+    return found
+
+
+def masked_lines(text: str) -> list[int]:
+    """The lines of a `set -e` script written `<check> && echo ok`: when the check fails, only the
+    message is missing and the script goes on to success, since `set -e` ignores a failure left of
+    `&&`. Left out: the last command (its status is the script's), an `&&` inside a quoted string
+    (another shell runs it and hands back its status), and a `[ … ]` condition."""
+    lines = [(n, ln.strip()) for n, ln in enumerate(text.splitlines(), 1)
+             if ln.strip() and not ln.lstrip().startswith("#")]
+    found = []
+    for n, line in lines[:-1]:
+        says = SAYS_OK.search(line)
+        if not says or "||" in line or CONDITION.match(line):
+            continue
+        before = re.sub(r"\\.|'[^']*'", "", line[:says.start()])
+        if before.count('"') % 2 == 0 and "'" not in before and not before.rstrip().endswith("]"):
+            found.append(n)
     return found
 
 
