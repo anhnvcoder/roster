@@ -9,6 +9,10 @@ config, the card format or a command's behaviour; the line here says how to move
 
 ### Added
 
+- Extra reviewers nobody asked for by name (`review.beside`, a lead's `cross: [final]`) now sit only while
+  their subscription has quota to spare; before, `review.beside` seated them every time. `--also` and
+  `"cross"` in `run.json` still seat them always. `roster quota` prints what is left of each subscription.
+
 - `gate.fallback` (default `haiku@claude-sub`): when Jev does not answer (refused, out of credit, down), the
   review gate asks this second model, on another provider. When neither answers, the card gets a judgment
   review; before, it kept the level the lead wrote, so a risky change could get the light review unseen.

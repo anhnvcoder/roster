@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import checks, config, doctor, engines, evals, events, gate, http_call, project, review, runner, status, update
+from . import checks, config, doctor, engines, evals, events, gate, http_call, project, quota, review, runner, status, update
 from .card import CardError
 from .config import ConfigError
 
@@ -147,6 +147,8 @@ def parser() -> argparse.ArgumentParser:
                                       "sandbox start while the tunnels open now stay open")
     p.add_argument("action", nargs="?", choices=["allow"])
 
+    sub.add_parser("quota", help="what is left of each subscription (claude, codex, agy) and whether it can carry "
+                                 "extra reviewers")
     sub.add_parser("update", help="update roster itself (a fast-forward pull of its clone); refused while runs work")
     p = sub.add_parser("doctor", help="check CLIs, keys, providers and what the profile resolves to")
     p.add_argument("--profile", help="check this profile instead of the configured one")
@@ -183,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
                     note_session(cfg, args.card)
         if args.cmd == "tunnel":
             return tunnel(args.action)
+        if args.cmd == "quota":
+            return quota.report()
         if args.cmd == "update":
             return update.update()
         if args.cmd == "accept":

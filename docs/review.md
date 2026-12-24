@@ -57,11 +57,18 @@ Terms used below:
   `Q<n>` questions ([card](cards.md#what-roster-does-itself-when-code-can)): answer them first, then critique.
 - **More opinions:** `--also <profile>` (repeatable) adds an advisor on that profile's `plan` seat, for
   example `--also codex-sub` is Astra high. Before each critique the main session offers the families the
-  project allows: Codex first (it found P0 and P1 in plans Claude approved), agy (`--also agy`) when Codex
-  is out of quota or for one more opinion, both, or none.
+  project allows that have quota to spare: Codex first (it found P0 and P1 in plans Claude approved), agy
+  (`--also agy`) for one more opinion, both, or none.
+- **Quota to spare:** a reviewer nobody asked for by name (`review.beside`, a lead's `cross: [final]`) sits
+  only when its subscription has at least 30% of its five hours left, and of its week at least half or no
+  less than the share of the week still to go (33% left with one day to go would go unused; with five days
+  to go the main work needs it); under 10% of the week is never spare. Otherwise a note says what is left
+  and the main reviewer works alone. What you name yourself (`--also`, `"cross": true`) always sits.
+  `roster quota` prints what is left of each. Claude's figure is the last one a roster run saw; a
+  subscription nobody reported on does not hold a reviewer back.
 - **Every time, for a project:** `"review": {"beside": {"plan": ["codex-sub"], "final": ["codex-sub"]}}` in
   `.roster.json` seats those profiles beside the main advisor (and final reviewer) unasked, side by side,
-  when the project allows them and their CLI is installed and logged in; otherwise a `# no codex-sub
+  when the project allows them, their CLI is installed and logged in and they have quota to spare; otherwise a `# no codex-sub
   beside …` line says why and the main one works alone. One whose engine stops (quota, login, outage) is
   closed `failed` and the main one decides. None sits beside on the main seat's own engine, in a lite run,
   with `--no-cross` or `"cross": false` in `run.json`.

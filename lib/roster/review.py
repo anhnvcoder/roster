@@ -27,7 +27,7 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
-from . import active, card, config, runner
+from . import active, card, config, quota, runner
 from .config import Config, ConfigError
 
 LEVELS = ("judgment", "pattern")
@@ -579,7 +579,8 @@ def review(cfg: Config, dev_path: Path, level: str | None = None, dry_run: bool 
         ran, cut = worked_by(cfg.project_root, main_card, str(card.read(main_card)[0].get("id") or main_card.stem),
                              ("reviewer",)) if main_card.is_file() else (None, set())
         code = _then_cross(cfg, meta, "reviewer", seat, workers, ran or main, write, target,
-                           "final review", code, dry_run, out, cut)
+                           "final review", code, dry_run, out, cut,
+                           asked=runner.run_setting(dev_path, "cross") is not None)
         return _verdict_line(dev_path, code, dry_run, out)
     if final:
         raise ConfigError("--final reviews the whole run; it takes the run's lead card")
@@ -708,7 +709,7 @@ def worked_by(root: Path, card_path: Path, card_id: str, roles=("dev", "tester")
 
 
 def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: str | None, write, target,
-                why: str, code: int, dry_run: bool, out, cut: set[str] = frozenset()) -> int:
+                why: str, code: int, dry_run: bool, out, cut: set[str] = frozenset(), asked: bool = True) -> int:
     """After the main reviewers (or advisors), one from the other model family than `against` (who
     wrote the card, or the main final reviewer), when none sits already and this project and
     machine can seat one; out of quota or unreachable, it is skipped and the main review decides.
@@ -725,7 +726,7 @@ def _then_cross(cfg: Config, meta: dict, role: str, seat_of, workers, against: s
         ran = worked_by(cfg.project_root, done, str(card.read(done)[0].get("id") or done.stem),
                         ("reviewer", "advisor"))[0] if done.is_file() else None
         engines.add(ran or config.resolve(c.data, role, o, _tags(meta), s).engine)
-    extra, note = _cross_reviewer(cfg, meta, role, seat_of, engines, against, cut)
+    extra, note = _cross_reviewer(cfg, meta, role, seat_of, engines, against, cut, asked)
     if note:
         out(f"# {note}")
     if extra is None:
@@ -754,12 +755,13 @@ def _engine_stopped(path: Path, who: str, main: str, out) -> bool:
 
 
 def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, engines: set[str], against: str | None,
-                    cut: set[str] = frozenset()):
+                    cut: set[str] = frozenset(), asked: bool = True):
     """The profile, config and seat of a reviewer from the other family than `against`
     (`review.cross.profiles`): each family reviews the other's work harder than its own. None when
     a reviewer of that family sits already, and None with a note when this project or machine
     cannot seat one (provider not allowed, CLI missing, not logged in, a tunnel open beside a
-    reviewer with no sandbox, or its engine in `cut`: just cut off in the run before)."""
+    reviewer with no sandbox, its engine in `cut`: just cut off in the run before; or, when only the
+    lead's `cross: [final]` wants it and not the user's `asked`, no quota to spare)."""
     name = (config.section(cfg.data, "review").get("cross", {}).get("profiles") or {}).get(against or "")
     if not name:
         return None, ""
@@ -774,7 +776,7 @@ def _cross_reviewer(cfg: Config, meta: dict, role: str, seat_of, engines: set[st
         return None, ""
     if r.engine in cut:
         return None, f"no cross review on {name}: {r.engine} was just cut off (quota, login or outage)"
-    problem = _machine_problem(r)
+    problem = _machine_problem(r) or (None if asked else _no_spare(r))
     if problem:
         return None, f"no cross review on {name}: {problem}"
     return (name, extra, seat_of(extra)), ""
@@ -785,13 +787,20 @@ def _machine_problem(r) -> str | None:
         or runner.tunnel_problem(r)
 
 
+def _no_spare(r) -> str | None:
+    """Why a reviewer nobody asked for by name does not sit now: its subscription has no quota to spare."""
+    why = quota.tight(quota.windows_left(r.engine))
+    return f"no {r.engine} quota to spare ({why})" if why else None
+
+
 def _beside(cfg: Config, meta: dict, role: str, seat_of, step: str, lead_path: Path, also, cross: bool,
             out) -> list[str]:
     """The profiles `review.beside.<step>` seats beside the main advisor of a plan (`plan`) or
     reviewer of a final review (`final`), side by side: another family reads what one alone missed.
     Left out: one already in `also` or on the main seat's engine; all of them when cross review is
     off (`--no-cross`, `"cross": false`, a reviewer named outright) or the run is lite (it saves
-    quota); with a note, one this project does not allow or this machine cannot seat."""
+    quota); with a note, one this project does not allow, this machine cannot seat or whose
+    subscription has no quota to spare (`--also` seats that one anyway)."""
     if not cross or runner.run_setting(lead_path, "cross") is False or runner.lite(cfg.data, lead_path):
         return []
     main = config.resolve(cfg.data, role, None, _tags(meta), seat_of(cfg)).engine
@@ -805,7 +814,7 @@ def _beside(cfg: Config, meta: dict, role: str, seat_of, step: str, lead_path: P
         except ConfigError as exc:
             out(f"# no {name} beside the {step} review: {exc}")
             continue
-        problem = None if r.engine == main else _machine_problem(r)
+        problem = None if r.engine == main else _machine_problem(r) or _no_spare(r)
         if problem:
             out(f"# no {name} beside the {step} review: {problem}")
         elif r.engine != main:

@@ -18,6 +18,9 @@ Codex writes the same into its own session file (`$CODEX_HOME/sessions/**/rollou
 `token_count` events, `rate_limits.primary` / `.secondary`); its `--json` stream has none. A window
 is named by its `window_minutes` (300: 5h, 10080: week), not by its slot: a plan with only a weekly
 window has it as `primary`, and a plan with no limit has neither.
+
+Extra reviewers (a second family nobody asked for by name) sit only on a subscription with quota to
+spare (`tight`): the main work goes first.
 """
 from __future__ import annotations
 
@@ -28,10 +31,14 @@ import re
 import subprocess
 from pathlib import Path
 
+from . import events
+
 ROW = re.compile(r"^Gemini Models\t(Weekly|Five Hour) Limit Remaining\t(\d+)%\t(\S+)", re.M)
 WINDOWS = {"Five Hour": "5h", "Weekly": "week"}
 CLAUDE_WINDOWS = {"five_hour": "5h", "seven_day": "week"}
 CODEX_WINDOWS = {300: "5h", 10080: "week"}
+WEEK = 7 * 24 * 3600
+SESSIONS_READ = 20  # Codex session files looked through for the last one that names its windows
 
 
 def _usage() -> list[tuple[str, str, str]]:
@@ -82,8 +89,12 @@ def codex_windows(thread_id: str | None, seen: dict) -> str | None:
     model it names (its `--json` stream names none)."""
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     files = sorted((home / "sessions").rglob(f"rollout-*-{thread_id}.jsonl")) if thread_id else []
+    return _codex_file(files[-1], seen) if files else None
+
+
+def _codex_file(path: Path, seen: dict) -> str | None:
     model = None
-    for line in files[-1].read_text(encoding="utf-8", errors="replace").splitlines() if files else []:
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if '"turn_context"' in line or '"rate_limits"' in line:
             try:
                 payload = json.loads(line).get("payload") or {}
@@ -111,13 +122,76 @@ def windows_spent(seen: dict, alone: bool) -> dict | None:
     used = {k: last - first for k, (first, last, _) in seen.items() if last >= first}
     if not used:
         return None
-    return {**used, **{f"left_{k}": 100 - seen[k][1] for k in used}, "alone": alone}
+    resets = {k: seen[k][2] for k in used if seen[k][2]}
+    return {**used, **{f"left_{k}": 100 - seen[k][1] for k in used}, "alone": alone,
+            **({"resets": resets} if resets else {})}
 
 
 def windows_refills(seen: dict) -> str:
     """`week 0% full at Sun 13/12 08:26` from the last event, or ""."""
     return ", ".join(f"{k} {100 - last}% full at {_shown(dt.datetime.fromtimestamp(at).astimezone())}"
                      for k, (_, last, at) in seen.items() if at)
+
+
+def windows_left(engine: str) -> dict:
+    """{"5h": (62, 1798121796), "week": (85, 1798349435)}: percent left of each window of the engine's
+    subscription and when it is full again (epoch, None when not known), as last seen: agy says it now,
+    Codex in its newest session file, Claude in the ledger's last run. {} when nothing says."""
+    if engine == "agy":
+        rows = {}
+        for name, pct, at in _usage():
+            try:
+                when = dt.datetime.fromisoformat(at.replace("Z", "+00:00"))
+            except ValueError:
+                when = None
+            rows[WINDOWS[name]] = (int(pct), when.timestamp() if when and when.year >= 2000 else None)
+        return rows
+    seen: dict = {}
+    if engine == "codex":
+        home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+        files = sorted((home / "sessions").rglob("rollout-*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)
+        for path in files[:SESSIONS_READ]:
+            _codex_file(path, seen)
+            if seen:
+                break
+        found = {k: (100 - last, at) for k, (_, last, at) in seen.items()}
+    else:
+        last = next((e["quota"] for e in reversed(events.read())
+                     if e.get("kind") == "run" and e.get("engine") == engine and e.get("quota")), {})
+        found = {k: (last[f"left_{k}"], (last.get("resets") or {}).get(k)) for k in WINDOWS.values()
+                 if f"left_{k}" in last and (last.get("resets") or {}).get(k)}  # with no refill time it may be long past
+    now = dt.datetime.now().timestamp()
+    return {k: (100, None) if at and at <= now else (left, at) for k, (left, at) in found.items()}
+
+
+def tight(windows: dict) -> str | None:
+    """Why a subscription has nothing to spare for an extra reviewer, or None when it has: at least
+    30% of its five hours (one long review takes up to a quarter), and of its week at least half, or
+    no less than the share of the week still to go (what is left would go unused). Under 10% of the
+    week is never spare. Windows nobody reported do not hold a reviewer back."""
+    short, at = windows.get("5h", (100, None))
+    if short < 30:
+        return _left_text("5h", short, at)
+    week, at = windows.get("week", (100, None))
+    to_go = 100 * (at - dt.datetime.now().timestamp()) / WEEK if at else 100
+    return _left_text("week", week, at) if week < 10 or (week < 50 and week < to_go) else None
+
+
+def _left_text(window: str, left: int, at: float | None) -> str:
+    return f"{window} {left}% left" + (f", full at {_shown(dt.datetime.fromtimestamp(at).astimezone())}" if at else "")
+
+
+def report(out=print) -> int:
+    """`roster quota`: what is left of each subscription, and whether it can carry extra reviewers."""
+    for engine in ("claude", "codex", "agy"):
+        windows = windows_left(engine)
+        if not windows:
+            out(f"{engine}: not known (not logged in, or no run has reported it yet)")
+            continue
+        why = tight(windows)
+        shown = " · ".join(_left_text(k, *windows[k]) for k in WINDOWS.values() if k in windows)
+        out(f"{engine}: {shown} → " + ("no quota to spare: main work only" if why else "quota to spare"))
+    return 0
 
 
 def _shown(when: dt.datetime) -> str:

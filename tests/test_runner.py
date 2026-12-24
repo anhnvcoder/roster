@@ -2706,7 +2706,8 @@ class FallbackTest(RunnerBase):
         text = "\n".join([event(None, 0.40), event(0.10, 0.41), event(0.14, 0.43)])
         seen = runner.read_output("claude", text, Path("/nonexistent")).windows
         self.assertEqual(quota.windows_spent(seen, False),
-                         {"week": 3, "5h": 4, "left_week": 57, "left_5h": 86, "alone": False})
+                         {"week": 3, "5h": 4, "left_week": 57, "left_5h": 86, "alone": False,
+                          "resets": {"week": 1796889600, "5h": 1796300000}})
         self.assertEqual(quota.note(quota.windows_spent(seen, False), "claude"), "claude 5h −4% week −3% (shared)")
 
     def test_what_a_codex_run_spent_is_read_from_its_own_session_file(self):
@@ -2730,8 +2731,10 @@ class FallbackTest(RunnerBase):
             only = runner.read_output("codex", json.dumps({"type": "thread.started", "thread_id": "t-week"}),
                                       Path("/nonexistent")).windows
         self.assertEqual(quota.windows_spent(both, True),
-                         {"5h": 4, "week": 1, "left_5h": 91, "left_week": 97, "alone": True})
-        self.assertEqual(quota.windows_spent(only, True), {"week": 4, "left_week": 56, "alone": True})
+                         {"5h": 4, "week": 1, "left_5h": 91, "left_week": 97, "alone": True,
+                          "resets": {"5h": 1796391433, "week": 1796954227}})
+        self.assertEqual(quota.windows_spent(only, True), {"week": 4, "left_week": 56, "alone": True,
+                                                              "resets": {"week": 1796954227}})
         # the model that answered, which codex's --json stream does not name
         (day / "rollout-2026-12-06T10-00-00-t-model.jsonl").write_text(json.dumps(
             {"type": "turn_context", "payload": {"model": "gpt-6.1-terra"}}))

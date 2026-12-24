@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from roster import active, card, cli, config, events, review, runner
+from roster import active, card, cli, config, events, quota, review, runner
 from tests.test_runner import CARD, RunnerBase
 
 SEATS = {"judgment": {"engine": "claude", "provider": "max", "model": "opus", "effort": "high"},
@@ -564,6 +564,28 @@ class ReviewCommandTest(RunnerBase):
                                else None):
             _, out, _ = self.roster("review", str(self.card), "--final")
         self.assertIn("# no cx beside the final review: codex is not logged in", out)
+
+    def test_a_seat_beside_without_quota_to_spare_is_left_out_unless_named(self):
+        self.beside_setup()
+        low = mock.patch.object(quota, "windows_left", lambda engine: {"week": (7, None)} if engine == "codex" else {})
+        with low:
+            code, out, err = self.roster("review", str(self.card))
+            self.assertEqual(code, 0, err)
+            self.assertIn("# no cx beside the plan review: no codex quota to spare (week 7% left)", out)
+            self.assertFalse(self.card.with_name("T-1.review-cx.md").exists())
+            _, out, _ = self.roster("review", str(self.card), "--also", "cx", "--another-round")
+            self.assertIn("T-1.review-cx advisor codex/", out)
+
+    def test_a_lead_asked_cross_final_waits_for_spare_quota_and_a_run_asked_one_does_not(self):
+        self.cross_setup()
+        self.lead_for_cross()
+        self.card.write_text(self.card.read_text().replace("role: lead", "role: lead\ncross: [final]"))
+        with mock.patch.object(quota, "windows_left", lambda engine: {"week": (7, None)} if engine == "codex" else {}):
+            _, out, _ = self.roster("review", str(self.card), "--final")
+            self.assertIn("# no cross review on cx: no codex quota to spare (week 7% left)", out)
+            (self.card.parent.parent / "run.json").write_text(json.dumps({"cross": ["final"]}))
+            _, out, _ = self.roster("review", str(self.card), "--final")
+            self.assertIn("(cross review: cx)", out)
 
     def test_a_plan_gets_an_advisor_from_the_other_family_when_the_run_asks(self):
         self.cross_setup(run={"cross": True})
